@@ -639,10 +639,134 @@ function record(w      ,kind       ,f       ,reason       ,actor=0,other=0,site=
   c.log.push([w.tick,kind,f,g,actor,other,site,reason,value])
   if(c.log.length>64)c.log.shift()
 }
-function daily(w      ){
-  const c=w.civ
-  ensure(w.tick===(c.day+1)*DAY)
-  c.day++
+
+
+
+
+
+const clamp=(v       ,lo=0,hi=100)=>Math.min(hi,Math.max(lo,v))
+const rival=(p     ,f       )=>p.a===f?p.b:p.a
+const involves=(p     ,f       )=>p.a===f||p.b===f
+const council=(w      ,f       ,guests                    )=>{
+  const id=w.crowns[f]
+  return id&&w.heroes[id-1].mode==='auto'&&!guests.has(id)?id:0
+}
+function service(w      ,h     ,r       ){
+  const a=w.civ.sites[r].service
+  if(a[h.faction]<3){
+    a[h.faction]++
+    w.civ.members[h.id-1].work++
+  }
+}
+// Only test observers consume the transient daily accounts. The simulation never reads them back.
+
+const audit                                ={}
+function daily(w      ,guests                    ,act        ){
+  const c=w.civ,t=w.tick
+  ensure(t===(c.day+1)*DAY)
+  const day=++c.day,{realms:F,members:M,sites:S,pairs:P}=c
+  const live=w.heroes.filter(h=>h.mode!=='dormant')
+  const npc=(h     )=>h.mode==='auto'&&!guests.has(h.id)
+  const busy=(h     )=>w.duels.some(d=>d.fighters.some(a=>a.id===h.id))
+  const on=(f       ,r       )=>live.some(h=>h.faction===f&&h.regionId===w.regions[r].id)
+  const war=(f       )=>P.find(p=>p.war&&involves(p,f))
+  const crisis=(f       )=>c.crises.find(q=>q.f===f)
+  const chair=F.map((_,f)=>council(w,f,guests))
+  const land=F.map((_,f)=>S.map((s,i)=>s.tier&&w.regions[i].controller===f?i:-1).filter(i=>i>=0))
+  const upkeep=(f       )=>land[f].reduce((n,r)=>n+Math.ceil(S[r].homes/2),0)
+  const subjects=(f       )=>live.filter(h=>h.faction===f&&npc(h))
+  const books         =F.map(a=>({open:[a.food,a.wood],earned:[0,0],overflow:[0,0],paid:[0,0],received:0,sent:0,unpaid:0}))
+  function pay(f       ,x       ,y=0){
+    F[f].food-=x;F[f].wood-=y;books[f].paid[0]+=x;books[f].paid[1]+=y
+  }
+  const afford=(f       ,x       ,y=0)=>F[f].food>=x+upkeep(f)&&F[f].wood>=y
+  // Production and compulsory costs use the preceding day's ownership.
+  for(const [f,a] of F.entries()){
+    const l=land[f],book=books[f],work=S.reduce((n,s)=>n+s.service[f],0)
+    const staffed=live.some(h=>h.faction===f)
+    a.idle=staffed?0:clamp(a.idle+1)
+    const forage=+(staffed&&!l.length)
+    let food=forage+ +(work>0)+ +(work>=3),wood=forage+ +(work>0)
+    // harvest
+    book.earned=[food,wood]
+    book.overflow=[Math.max(0,a.food+food-99),Math.max(0,a.wood+wood-99)]
+    a.food=Math.min(99,a.food+food);a.wood=Math.min(99,a.wood+wood)
+    // expenses
+    a.loss=Math.max(0,a.loss-1)
+  }
+  for(const h of live)if(npc(h)){
+    const a=F[h.faction],m=M[h.id-1]
+    m.loyal=clamp(m.loyal+(a.short?-12:3)+2*m.shared-6*m.beaten)
+    m.anger=100-m.loyal
+  }
+  // mandatory outcomes
+  const origins=()=>M.filter(m=>m.origin>=0).map(m=>m.origin)
+  function room(f       ){
+    const used=origins()
+    return !used.includes(f)&&used.length<2&&(f<2||used.length+[0,1].filter(i=>!used.includes(i)&&F[i].idle<5).length<2)
+  }
+  const movable=(h     )=>npc(h)&&!w.crowns.includes(h.id)&&!busy(h)&&!h.journey&&
+    !crisis(h.faction)&&!war(h.faction)&&t-M[h.id-1].changed>=3000
+
+  const pending        =[]
+  const priority=(i       ,n       )=>(i+day)%n
+  // Build the complete shortlist before any voluntary expenditure.
+  for(const [f,a] of F.entries()){
+    const id=chair[f],people=subjects(f),king=w.heroes[id-1]
+    const style=king?.persona??people[0]?.persona
+    const empty=a.idle>0&&!land[f].length
+    const ideas        =[]
+    function offer(score       ,order       ,apply            ,g=-1){
+      ideas.push({score,order,apply,f,g})
+    }
+    if(!empty){
+      const next=a.short?'relief':war(f)?'campaign':style==='Warden'?'defend':style==='Explorer'?'build':'gather'
+      if(next!==a.policy){a.policy=next;a.why=a.short?'hunger':war(f)?'dispute':'service'}
+      if(day>=2&&w.crowns[f]&&room(f)&&afford(f,3,2)){
+        offer(75+(!people.some(h=>h.id!==id)?10:0),2,()=>{
+          if(!room(f)||!afford(f,3,2))return false
+          const recruit=act.commission(w,f)
+          if(!recruit)return false
+          pay(f,3,2);record(w,'commission',f,'charter',id,recruit);return true
+        })
+      }
+      // proposals
+    }
+    const refuge=empty&&f>=2&&day>=5
+    if((refuge||!empty&&afford(f,2))&&t>=a.next&&!war(f)&&!crisis(f)){
+      const targets=live.filter(h=>h.faction!==f&&movable(h)&&
+        (refuge||on(f,w.regions.findIndex(r=>r.id===h.regionId))||P.some(p=>involves(p,f)&&involves(p,h.faction))))
+      targets.sort((x,y)=>M[x.id-1].loyal-M[y.id-1].loyal||priority(x.id,M.length)-priority(y.id,M.length))
+      const h=targets[0]
+      if(h){
+        const g=h.faction,m=M[h.id-1]
+        const welcome=refuge||a.food>F[g].food||people.some(b=>h.life.ties.some(k=>k.id===b.id&&k.hunts))
+        const accepts=m.loyal<40&&welcome&&subjects(g).length>1
+        if(!refuge||accepts)offer(accepts?74:18,2,()=>{
+          if(!movable(h)||h.faction!==g||war(f)||crisis(f)||(!refuge&&!afford(f,2)))return false
+          a.next=t+3000
+          if(!accepts||subjects(g).length<2){record(w,'refuse',f,'loyalty',id,h.id,-1,g);return true}
+          if(!act.pledge(w,h,f,refuge?'refuge':'safety',id))return false
+          if(!refuge)pay(f,2)
+          return true
+        },g)
+      }
+    }
+    ideas.sort((x,y)=>y.score-x.score||x.order-y.order)
+    if(ideas.length)pending.push(ideas[0])
+  }
+  const used=new Set        ()
+  pending.sort((a,b)=>a.order-b.order||b.score-a.score||priority(a.f,F.length)-priority(b.f,F.length))
+  for(const p of pending){
+    if(p.g>=0&&(used.has(p.f)||used.has(p.g)))continue
+    if(p.apply()&&p.g>=0){used.add(p.f);used.add(p.g)}
+  }
+  audit.close?.(books)
+  for(const h of live){
+    const m=M[h.id-1]
+    m.work=m.shared=m.beaten=0
+  }
+  for(const s of S)s.service.fill(0)
 }
 const range=(n       ,max       )=>bounded(n,0,max)
 function validateCiv(w      ){
@@ -658,9 +782,14 @@ function validateCiv(w      ){
     ensure(range(a.next,w.tick+3000)&&range(a.cool,w.tick+3000)&&(a.claim===-1||site(a.claim)))
     ensure(['gather','build','defend','relief','peace','campaign','contact','recruit'].includes(a.policy)&&reasons.includes(a.why))
   }
-  for(const m of c.members){
+  const issued=new Set        ()
+  for(const [i,m] of c.members.entries()){
     only(m,'origin loyal changed anger days work shared beaten')
-    ensure(m.origin===-1&&bounded(m.changed,-3000,w.tick)&&[m.loyal,m.anger,m.days].every(n=>range(n,100))&&range(m.work,24)&&range(m.shared,1)&&range(m.beaten,1))
+    if(m.origin!==-1){
+      ensure(i>=3&&faction(m.origin)&&!issued.has(m.origin)&&issued.size<2&&!w.heroes[i].owned&&w.heroes[i].mode==='auto')
+      issued.add(m.origin)
+    }
+    ensure(bounded(m.changed,-3000,w.tick)&&[m.loyal,m.anger,m.days].every(n=>range(n,100))&&range(m.work,24)&&range(m.shared,1)&&range(m.beaten,1))
   }
   c.sites.forEach((s,i)=>{
     only(s,'tier homes unrest fed hungry empty protected service')
@@ -682,7 +811,7 @@ function validateCiv(w      ){
   }
 }
 
-return {DAY,events,reasons,newRealm,newMember,newSite,initialize,record,daily,validateCiv}
+return {DAY,events,reasons,newRealm,newMember,newSite,initialize,record,council,service,audit,daily,validateCiv}
 })();
 modules.extensions = (() => {
 // API 2 adds definitions to a world without requiring another map or executable scripts.
@@ -850,6 +979,10 @@ function sharedHunt(w      ,r       ,b      ,h     ){
   const a=b.assist,other=a&&w.heroes[a.id-1]
   delete b.assist
   if(!a||!other||other===h||a.until<r.clock||other.regionId!==r.id||other.mode==='dormant')return
+  if(h.faction===other.faction){
+    w.civ.members[h.id-1].shared=1
+    w.civ.members[other.id-1].shared=1
+  }
   tie(h,other,w.tick).hunts++
   tie(other,h,w.tick).hunts++
 }
@@ -1077,7 +1210,7 @@ modules.engine = (() => {
 const { data, BASE, VALE, spec, species, camp, gates, dist, key, tile, open, nextStep, neighbours, flood, validatePack, ensure } = modules.regions
 const { factionsIn, elementsIn, affinityOf, bossOf, creature, equipped, pinned } = modules.extensions
 const { freshBuild, skillVersion, learn, put, trainingGoal, lookup, available, reach, offensive, bonus, incoming, cast, tactic } = modules.skills
-const { initialize, newSite, newMember, record, daily, DAY } = modules.civ
+const { initialize, newSite, newMember, record, daily, DAY, service } = modules.civ
 
 const { inscribe } = modules.fields
 
@@ -1232,6 +1365,36 @@ function install(w      ,pack     ){
   announce(w,spec(r).name+' joined the world.')
   return r
 }
+function commission(w      ,f       ){
+  const home=w.regions[0],id=w.heroes.length+1
+  if(id>MAX+4)return 0
+  const bits=Math.imul(w.seed+id*137+f,0x9e3779b1)>>>0
+  const race=bits>>>31,affinity=(bits>>>20)%elements.length
+  const persona=['Hunter','Explorer','Warden'][(bits>>>9)%3]
+  const start=camp(home,race)
+  const tile=[...neighbours(home,start),start].find(p=>open(home,p)&&
+    !w.heroes.some(h=>h.regionId===home.id&&!dist(h,p))&&!home.beasts.some(b=>!b.spawn&&!dist(b,p)))
+  if(!tile)return 0
+  const root=['Ari','Tala','Corin','Bryn','Yara','Juno','Neri','Riven'][bits%8]
+  let name=root
+  for(let i=2;w.heroes.some(h=>h.name.toLowerCase()===name.toLowerCase());i++)name=root+' '+i
+  const captain=hero(home,id,name,race,affinity,false)
+  Object.assign(captain,{faction:f,x:tile.x,y:tile.y,persona,life:newLife(persona),nextTrip:w.tick+300})
+  captain.exploration.stays[0].at=w.tick
+  w.heroes.push(captain);w.civ.members.push(newMember(f))
+  return id
+}
+function pledge(w      ,h     ,f       ,why       ,actor       ){
+  if(f<0||f>=w.crowns.length||f===h.faction||w.crowns.includes(h.id)||duelFor(w,h)||h.mode==='dormant')return false
+  const old=h.faction,m=w.civ.members[h.id-1]
+  if(m.changed>=0&&Math.floor(m.changed/DAY)===Math.floor(w.tick/DAY))return false
+  h.faction=f
+  Object.assign(m,{changed:w.tick,loyal:55,days:0,anger:0})
+  remember(h,'Joined '+factionsIn(w)[f].name+' on day '+day(w))
+  h.life.goal=aim(w,h)
+  record(w,why==='safety'?'defect':'join',f,why,actor,h.id,-1,old)
+  return true
+}
 function switchHero(w      ,choice                                                      ,leave                 ){
   const old=player(w)
   if(duelFor(w,old))return false
@@ -1243,7 +1406,7 @@ function switchHero(w      ,choice                                              
     next=found
   }else{
     const {name,race,affinity}=choice
-    if(!validName(name)||!factions[race]||!elements[affinity]||w.heroes.length>=MAX+2||w.heroes.some(h=>h.name.toLowerCase()===name.toLowerCase()))return false
+    if(!validName(name)||!factions[race]||!elements[affinity]||w.heroes.filter(h=>h.owned).length>=MAX||w.heroes.some(h=>h.name.toLowerCase()===name.toLowerCase()))return false
     next=hero(w.regions[0],w.heroes.length+1,name,race,affinity)
     w.heroes.push(next)
     w.civ.members.push(newMember())
@@ -1299,6 +1462,7 @@ function settle(w      ,d     ,id       ,humanControlled        ){
   if(!defended)victor.wins++
   w.crowns[d.faction]=id
   battle(w,victor,loser,defended)
+  w.civ.members[loser.id-1].beaten=1
   record(w,defended?'defend':'succession',d.faction,'trial',id,loser.id)
   victor.trial=w.tick+(humanControlled?900:300)
   loser.trial=w.tick+300
@@ -1314,10 +1478,7 @@ function command(w      ,h     ,cmd       ){
   const r=region(w,h)
   if(cmd.startsWith('pledge-')){
     const i=factionsIn(w).findIndex(f=>f.id===cmd.slice(7))
-    if(i<0||i===h.faction||w.crowns.includes(h.id))return false
-    h.faction=i
-    remember(h,'Joined '+factionsIn(w)[i].name+' on day '+day(w))
-    h.life.goal=aim(w,h)
+    return pledge(w,h,i,'pledge',h.id)
   }else if(cmd.startsWith('attune-')){
     const i=elementsIn(w).findIndex(e=>e.id===cmd.slice(7))
     if(i<0||i===h.affinity||w.regions.some(a=>a.bolts.some(b=>b.owner===h.id)))return false
@@ -1359,6 +1520,7 @@ function reward(w      ,r       ,h     ){
     const msg=h.name+' completed a hunt in '+spec(r).name+'.'
     remember(h,msg);announce(w,msg)
   }
+  service(w,h,w.regions.indexOf(r))
   if(w.pactUntil>w.tick)return
   const ally=h.faction
   r.influence[ally]=Math.min(10,r.influence[ally]+1)
@@ -1667,7 +1829,7 @@ function tick(w      ,input       ={},guests=new Map               ())         {
       return !id
     })
   }
-  if(w.tick%DAY===0)daily(w)
+  if(w.tick%DAY===0)daily(w,guests,{commission,pledge,trial})
   return lead.regionId===view?visible:[]
 }
 
@@ -1746,7 +1908,7 @@ function decode(raw       )      {
   ensure(w.pack===BASE&&uint(w.tick,1e12)&&uint(w.seed,4294967295)&&uint(w.pactUntil))
   ensure(typeof w.worldId==='string'&&/^[a-zA-Z0-9-]{1,64}$/.test(w.worldId))
   ensure(Array.isArray(w.regions)&&w.regions.length>=1&&w.regions.length<=MAX_REGIONS)
-  ensure(Array.isArray(w.heroes)&&w.heroes.length>=3&&w.heroes.length<=MAX+2)
+  ensure(Array.isArray(w.heroes)&&w.heroes.length>=3&&w.heroes.length<=MAX+(old?2:4)&&w.heroes.filter(h=>h.owned).length<=MAX)
   ensure(w.heroes.filter(h=>h.mode==='active').length===1)
   ensure(new Set(w.heroes.map(h=>h.name.toLowerCase())).size===w.heroes.length)
   if(!Object.hasOwn(w,'addons'))w.addons=[]
@@ -1769,7 +1931,7 @@ function decode(raw       )      {
     ensure(uint(h.homeCamp,data.factions.length-1))
     if(!Object.hasOwn(h,'skill'))h.skill=''
     ensure(h.skill===''||typeof h.skill==='string'&&(equipped(w,h)?.level??Infinity)<=h.level)
-    ensure(['active','auto','dormant'].includes(h.mode)&&h.owned===(i!==1&&i!==2)&&(h.owned||h.mode==='auto'))
+    ensure(['active','auto','dormant'].includes(h.mode)&&h.owned===(i!==1&&i!==2&&(old||w.civ.members[i].origin===-1))&&(h.owned||h.mode==='auto'))
     ensure(['Explorer','Warden','Hunter'].includes(h.persona)&&['','ward','fury'].includes(h.path))
     ensure(h.journey===''||gates(w.regions,h.regionId).some(g=>g.to===h.journey))
     // Old saves recorded the current region and next gate but no complete itinerary.
@@ -2956,8 +3118,8 @@ function legacy(){
     (a===h?'You':duelFor(w,a)?'Dueling':a.owned?'<div><small>'+ (a.mode==='auto'?'Roaming':'Dormant')+'</small>'+btn('take'+a.id,'Reclaim')+'</div>':'NPC')+'</div>').join('')
   dialog('Your legacy',list+'<h3>When you switch</h3><p>Choose what happens to '+html(h.name)+'.</p><div class="pair">'+
     btn('auto','Roam freely',leave==='auto'?'selected':'')+btn('dormant','Go dormant',leave==='dormant'?'selected':'')+'</div><p>'+
-    (leave==='auto'?'Your hero hunts, spends points, can fall in battle and can win or lose a crown.':'Your hero stops acting and gives up any title. Their skills, stats and history stay intact.')+'</p>'+
-    (w.heroes.length<MAX+2?btn('newhero','Create another hero','primary'):'<p>This world holds eight playable heroes.</p>'))
+    (leave==='auto'?'Your hero can hunt, spend points, change allegiance, rebel and win or lose a crown.':'Your hero stops acting and gives up any title. Their skills, stats and history stay intact.')+'</p>'+
+    (w.heroes.filter(a=>a.owned).length<MAX?btn('newhero','Create another hero','primary'):'<p>This world holds eight playable heroes.</p>'))
 }
 function exportWorld(){
   if(!world)return

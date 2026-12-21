@@ -210,3 +210,27 @@ test('both hosted seats get 90 seconds after taking or defending a crown, NPCs g
     }finally{server.close()}
   }
 })
+
+test('idle guest is never an NPC and the hosted room admits two permanent captains on restart',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'wob-captains-')),file=join(dir,'world.json')
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const w=createWorld(7,'Rowan',0,0)
+  install(w,bundled)
+  switchHero(w,{name:'Mira',race:1,affinity:1},'auto')
+  switchHero(w,{id:1},'auto')
+  const {civ,...old}=w
+  const raw=JSON.stringify({...old,v:2})
+  writeFileSync(file,raw)
+  const g=room({file})
+  for(let i=0;i<2400;i++){g.seats[0].last=Date.now();g.step()}
+  g.persist()
+  assert.equal(readFileSync(file+'.pre-v3','utf8'),raw)
+  const saved=decode(readFileSync(file,'utf8'))
+  assert.deepEqual(saved.heroes[3],w.heroes[3])
+  assert.deepEqual(saved.heroes[0],w.heroes[0])
+  assert.equal(saved.heroes.length,6)
+  assert.deepEqual(room({file}).seats.map(s=>s.id),[1,4])
+  saved.heroes[4].owned=true;saved.civ.members[4].origin=-1
+  writeFileSync(file,JSON.stringify(saved))
+  assert.throws(()=>room({file}))
+})

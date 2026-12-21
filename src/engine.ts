@@ -2,7 +2,7 @@
 import { data, BASE, VALE, spec, species, camp, gates, dist, key, tile, open, nextStep, neighbours, flood, validatePack, ensure } from './regions.ts'
 import { factionsIn, elementsIn, affinityOf, bossOf, creature, equipped, pinned } from './extensions.ts'
 import { freshBuild, skillVersion, learn, put, trainingGoal, lookup, available, reach, offensive, bonus, incoming, cast, tactic } from './skills.ts'
-import { initialize, newSite, newMember, record, daily, DAY } from './civ.ts'
+import { initialize, newSite, newMember, record, daily, DAY, service } from './civ.ts'
 import type { Civ } from './civ.ts'
 import { inscribe } from './fields.ts'
 import type { Field } from './fields.ts'
@@ -157,6 +157,36 @@ export function install(w:World,pack:Pack){
   announce(w,spec(r).name+' joined the world.')
   return r
 }
+function commission(w:World,f:number){
+  const home=w.regions[0],id=w.heroes.length+1
+  if(id>MAX+4)return 0
+  const bits=Math.imul(w.seed+id*137+f,0x9e3779b1)>>>0
+  const race=bits>>>31,affinity=(bits>>>20)%elements.length
+  const persona=['Hunter','Explorer','Warden'][(bits>>>9)%3]
+  const start=camp(home,race)
+  const tile=[...neighbours(home,start),start].find(p=>open(home,p)&&
+    !w.heroes.some(h=>h.regionId===home.id&&!dist(h,p))&&!home.beasts.some(b=>!b.spawn&&!dist(b,p)))
+  if(!tile)return 0
+  const root=['Ari','Tala','Corin','Bryn','Yara','Juno','Neri','Riven'][bits%8]
+  let name=root
+  for(let i=2;w.heroes.some(h=>h.name.toLowerCase()===name.toLowerCase());i++)name=root+' '+i
+  const captain=hero(home,id,name,race,affinity,false)
+  Object.assign(captain,{faction:f,x:tile.x,y:tile.y,persona,life:newLife(persona),nextTrip:w.tick+300})
+  captain.exploration.stays[0].at=w.tick
+  w.heroes.push(captain);w.civ.members.push(newMember(f))
+  return id
+}
+function pledge(w:World,h:Hero,f:number,why:string,actor:number){
+  if(f<0||f>=w.crowns.length||f===h.faction||w.crowns.includes(h.id)||duelFor(w,h)||h.mode==='dormant')return false
+  const old=h.faction,m=w.civ.members[h.id-1]
+  if(m.changed>=0&&Math.floor(m.changed/DAY)===Math.floor(w.tick/DAY))return false
+  h.faction=f
+  Object.assign(m,{changed:w.tick,loyal:55,days:0,anger:0})
+  remember(h,'Joined '+factionsIn(w)[f].name+' on day '+day(w))
+  h.life.goal=aim(w,h)
+  record(w,why==='safety'?'defect':'join',f,why,actor,h.id,-1,old)
+  return true
+}
 export function switchHero(w:World,choice:{id:number}|{name:string,race:number,affinity:number},leave:'auto'|'dormant'){
   const old=player(w)
   if(duelFor(w,old))return false
@@ -168,7 +198,7 @@ export function switchHero(w:World,choice:{id:number}|{name:string,race:number,a
     next=found
   }else{
     const {name,race,affinity}=choice
-    if(!validName(name)||!factions[race]||!elements[affinity]||w.heroes.length>=MAX+2||w.heroes.some(h=>h.name.toLowerCase()===name.toLowerCase()))return false
+    if(!validName(name)||!factions[race]||!elements[affinity]||w.heroes.filter(h=>h.owned).length>=MAX||w.heroes.some(h=>h.name.toLowerCase()===name.toLowerCase()))return false
     next=hero(w.regions[0],w.heroes.length+1,name,race,affinity)
     w.heroes.push(next)
     w.civ.members.push(newMember())
@@ -224,6 +254,7 @@ function settle(w:World,d:Duel,id:number,humanControlled:boolean){
   if(!defended)victor.wins++
   w.crowns[d.faction]=id
   battle(w,victor,loser,defended)
+  w.civ.members[loser.id-1].beaten=1
   record(w,defended?'defend':'succession',d.faction,'trial',id,loser.id)
   victor.trial=w.tick+(humanControlled?900:300)
   loser.trial=w.tick+300
@@ -239,10 +270,7 @@ export function command(w:World,h:Hero,cmd:string){
   const r=region(w,h)
   if(cmd.startsWith('pledge-')){
     const i=factionsIn(w).findIndex(f=>f.id===cmd.slice(7))
-    if(i<0||i===h.faction||w.crowns.includes(h.id))return false
-    h.faction=i
-    remember(h,'Joined '+factionsIn(w)[i].name+' on day '+day(w))
-    h.life.goal=aim(w,h)
+    return pledge(w,h,i,'pledge',h.id)
   }else if(cmd.startsWith('attune-')){
     const i=elementsIn(w).findIndex(e=>e.id===cmd.slice(7))
     if(i<0||i===h.affinity||w.regions.some(a=>a.bolts.some(b=>b.owner===h.id)))return false
@@ -284,6 +312,7 @@ function reward(w:World,r:Region,h:Hero){
     const msg=h.name+' completed a hunt in '+spec(r).name+'.'
     remember(h,msg);announce(w,msg)
   }
+  service(w,h,w.regions.indexOf(r))
   if(w.pactUntil>w.tick)return
   const ally=h.faction
   r.influence[ally]=Math.min(10,r.influence[ally]+1)
@@ -592,6 +621,6 @@ export function tick(w:World,input:Action={},guests=new Map<number,Action>()):Ef
       return !id
     })
   }
-  if(w.tick%DAY===0)daily(w)
+  if(w.tick%DAY===0)daily(w,guests,{commission,pledge,trial})
   return lead.regionId===view?visible:[]
 }

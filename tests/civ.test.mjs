@@ -36,3 +36,26 @@ test('legacy recovery is explicit, bad versions and oversized migration leave al
     const b=structuredClone(w);edit(b.civ);assert.throws(()=>reload(b))
   }
 })
+test('two lifetime commissions preserve all eight owned slots in either order',()=>{
+  for(const early of [true,false]){
+    const w=createWorld(1,'Juno',0,0)
+    if(early)run(w,1200)
+    for(let i=1;i<8;i++)assert.ok(switchHero(w,{name:'Sky'+i,race:0,affinity:0},'dormant'))
+    if(!early)run(w,1200)
+    assert.equal(w.heroes.length,12)
+    assert.equal(w.heroes.filter(h=>h.owned).length,8)
+    const captains=w.heroes.filter(h=>w.civ.members[h.id-1].origin!==-1)
+    assert.equal(captains.length,2)
+    assert.equal(new Set(w.heroes.map(h=>h.name)).size,12)
+    for(const h of captains){
+      assert.equal(h.level,1);assert.equal(h.points,0)
+      assert.equal(switchHero(w,{id:h.id},'auto'),false)
+    }
+    assert.equal(switchHero(w,{name:'Last',race:0,affinity:1},'auto'),false)
+    assert.deepEqual(reload(w),w)
+    const bad=structuredClone(w);bad.heroes[captains[0].id-1].owned=true
+    assert.throws(()=>reload(bad))
+    run(w,2400);assert.equal(w.heroes.length,12)
+    for(const h of captains)assert.ok(h.level>=3&&Object.keys(h.build.ranks).length)
+  }
+})

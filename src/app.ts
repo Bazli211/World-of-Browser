@@ -413,8 +413,8 @@ function legacy(){
     (a===h?'You':duelFor(w,a)?'Dueling':a.owned?'<div><small>'+ (a.mode==='auto'?'Roaming':'Dormant')+'</small>'+btn('take'+a.id,'Reclaim')+'</div>':'NPC')+'</div>').join('')
   dialog('Your legacy',list+'<h3>When you switch</h3><p>Choose what happens to '+html(h.name)+'.</p><div class="pair">'+
     btn('auto','Roam freely',leave==='auto'?'selected':'')+btn('dormant','Go dormant',leave==='dormant'?'selected':'')+'</div><p>'+
-    (leave==='auto'?'Your hero hunts, spends points, can fall in battle and can win or lose a crown.':'Your hero stops acting and gives up any title. Their skills, stats and history stay intact.')+'</p>'+
-    (w.heroes.length<MAX+2?btn('newhero','Create another hero','primary'):'<p>This world holds eight playable heroes.</p>'))
+    (leave==='auto'?'Your hero can hunt, spend points, change allegiance, rebel and win or lose a crown.':'Your hero stops acting and gives up any title. Their skills, stats and history stay intact.')+'</p>'+
+    (w.heroes.filter(a=>a.owned).length<MAX?btn('newhero','Create another hero','primary'):'<p>This world holds eight playable heroes.</p>'))
 }
 function exportWorld(){
   if(!world)return

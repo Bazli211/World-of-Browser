@@ -29,6 +29,10 @@ export function sharedHunt(w:World,r:Region,b:Beast,h:Hero){
   const a=b.assist,other=a&&w.heroes[a.id-1]
   delete b.assist
   if(!a||!other||other===h||a.until<r.clock||other.regionId!==r.id||other.mode==='dormant')return
+  if(h.faction===other.faction){
+    w.civ.members[h.id-1].shared=1
+    w.civ.members[other.id-1].shared=1
+  }
   tie(h,other,w.tick).hunts++
   tie(other,h,w.tick).hunts++
 }

@@ -70,7 +70,7 @@ export function decode(raw:string):World{
   ensure(w.pack===BASE&&uint(w.tick,1e12)&&uint(w.seed,4294967295)&&uint(w.pactUntil))
   ensure(typeof w.worldId==='string'&&/^[a-zA-Z0-9-]{1,64}$/.test(w.worldId))
   ensure(Array.isArray(w.regions)&&w.regions.length>=1&&w.regions.length<=MAX_REGIONS)
-  ensure(Array.isArray(w.heroes)&&w.heroes.length>=3&&w.heroes.length<=MAX+2)
+  ensure(Array.isArray(w.heroes)&&w.heroes.length>=3&&w.heroes.length<=MAX+(old?2:4)&&w.heroes.filter(h=>h.owned).length<=MAX)
   ensure(w.heroes.filter(h=>h.mode==='active').length===1)
   ensure(new Set(w.heroes.map(h=>h.name.toLowerCase())).size===w.heroes.length)
   if(!Object.hasOwn(w,'addons'))w.addons=[]
@@ -93,7 +93,7 @@ export function decode(raw:string):World{
     ensure(uint(h.homeCamp,data.factions.length-1))
     if(!Object.hasOwn(h,'skill'))h.skill=''
     ensure(h.skill===''||typeof h.skill==='string'&&(equipped(w,h)?.level??Infinity)<=h.level)
-    ensure(['active','auto','dormant'].includes(h.mode)&&h.owned===(i!==1&&i!==2)&&(h.owned||h.mode==='auto'))
+    ensure(['active','auto','dormant'].includes(h.mode)&&h.owned===(i!==1&&i!==2&&(old||w.civ.members[i].origin===-1))&&(h.owned||h.mode==='auto'))
     ensure(['Explorer','Warden','Hunter'].includes(h.persona)&&['','ward','fury'].includes(h.path))
     ensure(h.journey===''||gates(w.regions,h.regionId).some(g=>g.to===h.journey))
     // Old saves recorded the current region and next gate but no complete itinerary.

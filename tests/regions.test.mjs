@@ -80,9 +80,9 @@ test('a former player travels, earns XP, survives a reload and can be reclaimed 
   assert.equal(before.regionId,reach)
   assert.ok(switchHero(w,{id:1},'dormant'))
   assert.deepEqual(player(w),{...before,mode:'active'})
-  const dormant=structuredClone(w.heroes.at(-1))
+  const dormant=structuredClone(w.heroes.find(h=>h.name==='Ayla'))
   step(w,700)
-  assert.deepEqual(w.heroes.at(-1),dormant)
+  assert.equal(dormant.mode,'dormant');assert.deepEqual(w.heroes[dormant.id-1],dormant)
 })
 test('foreign coordinates, bad links and invalid regional saves cannot rotate snapshots',()=>{
   const w=fresh()
