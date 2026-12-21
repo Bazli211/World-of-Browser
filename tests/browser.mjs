@@ -71,6 +71,18 @@ async function smoke(){
       check(q('#name').textContent.startsWith('Rowan'),'Active hero replaced')
       key('Escape');click('view')
     }
+    const boxed=structuredClone(candidate),camp=engine.player(boxed)
+    for(const [dx,dy] of [[0,1],[0,-1],[1,0],[-1,0]]){
+      const r=engine.region(boxed),row=[...r.terrain[camp.y+dy]]
+      row[camp.x+dx]='#'
+      r.terrain[camp.y+dy]=row.join('')
+    }
+    key('Escape')
+    const savedBeforeIsland=snapshots()
+    await chooseSave(boxed)
+    check(q('dialog h2').textContent==='Cannot import','Disconnected camp accepted')
+    check(savedBeforeIsland===snapshots(),'Island import rotated a save slot')
+    click('close')
     key('Escape')
     await chooseSave(candidate)
     click('confirmImport')

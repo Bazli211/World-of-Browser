@@ -8,7 +8,7 @@ import {createWorld,install,tick,switchHero,command,player} from '../src/engine.
 import {bundled,BASE,ensure} from '../src/regions.ts'
 import {decode} from '../src/storage.ts'
 const token=()=>randomBytes(32).toString('hex')
-const protocol='wob-coop-1'
+const protocol='wob-coop-2'
 const content=BASE+'+'+bundled.id+'@'+bundled.version
 const options=new Set(['power','guard','trial','fury','ward','contract','abandon','drink','buy','sell','forge','pact'])
 const fields=new Set(['attack','burst','dx','dy','prey','goal','travel'])
@@ -24,6 +24,40 @@ function input(value){
   ensure([dx||dy,goal,travel,prey!==undefined].filter(Boolean).length<=1)
   return {dx,dy,goal,prey,travel,attack,burst}
 }
+// The current client sends one numbered command until it is acknowledged.
+// Existing v1 clients have no sequence numbers. Preserve their button presses in FIFO order.
+function accept(seat,msg){
+  const legacy=msg.protocol==='wob-coop-1'
+  ensure(Object.keys(msg).every(k=>['protocol','content','action','command','seq'].includes(k)))
+  const action=input(msg.action)
+  const hasCommand=Object.hasOwn(msg,'command')
+  if(hasCommand)ensure(options.has(msg.command)||!legacy&&['attack','burst'].includes(msg.command))
+  if(legacy){
+    ensure(!Object.hasOwn(msg,'seq'))
+    if(hasCommand||action.attack||action.burst){
+      if(seat.queue.length>=32)return 429
+      seat.queue.push({command:msg.command,attack:action.attack,burst:action.burst})
+      action.attack=false;action.burst=false
+    }
+  }else{
+    ensure(!action.burst&&hasCommand===Object.hasOwn(msg,'seq'))
+    if(hasCommand){
+      ensure(Number.isSafeInteger(msg.seq)&&msg.seq>0)
+      if(msg.seq>seat.ack+1)return 409
+      if(msg.seq>seat.ack){
+        const pending=seat.queue.find(v=>v.seq===msg.seq)
+        if(pending&&pending.command!==msg.command)return 409
+        if(!pending){
+          if(seat.queue.length>=32)return 429
+          seat.queue.push({seq:msg.seq,command:msg.command})
+        }
+      }
+    }
+  }
+  seat.last=Date.now()
+  seat.action=action
+  return 200
+}
 function initial(){
   const w=createWorld(randomBytes(4).readUInt32LE(),'Rowan',0,0,token())
   install(w,bundled)
@@ -36,7 +70,7 @@ export function room({file,cert,key}={}){
   const w=file&&existsSync(file)?decode(readFileSync(file,'utf8')):initial()
   ensure(w.heroes.length===4&&player(w).id===1&&w.heroes[3].mode==='auto'&&w.regions.length===2&&
     JSON.stringify(w.regions[1].pack)===JSON.stringify(bundled),'Incompatible hosted world')
-  const seats=[1,4].map(id=>({id,token:token(),last:0,action:{},pending:''}))
+  const seats=[1,4].map(id=>({id,token:token(),last:0,action:{},queue:[],ack:0}))
   const read=path=>readFileSync(new URL(path,import.meta.url),'utf8')
   const page=read('../index.html').replace('<script>',()=>'<script>'+read('./client.js')+'</script><script>')
   let saved=w.tick,failed=false
@@ -52,9 +86,15 @@ export function room({file,cert,key}={}){
     const now=Date.now()
     if(failed||seats.every(s=>now-s.last>2500))return
     const actions=seats.map(s=>{
-      const action=now-s.last<600?s.action:{}
-      if(s.pending)command(w,w.heroes[s.id-1],s.pending)
-      s.action={};s.pending=''
+      const action=now-s.last<600?{...s.action}:{}
+      s.action={}
+      const next=s.queue.shift()
+      if(next){
+        if(next.attack||next.command==='attack')action.attack=true
+        if(next.burst||next.command==='burst')action.burst=true
+        if(next.command&&!['attack','burst'].includes(next.command))command(w,w.heroes[s.id-1],next.command)
+        if(next.seq)s.ack=next.seq
+      }
       return action
     })
     tick(w,actions[0],new Map([[4,actions[1]]]))
@@ -79,13 +119,10 @@ export function room({file,cert,key}={}){
       let raw=''
       for await(const chunk of req){raw+=chunk;if(raw.length>1024)return reply(413)}
       const msg=JSON.parse(raw)
-      if(msg.protocol!==protocol||msg.content!==content)return reply(409)
-      ensure(Object.keys(msg).every(k=>['protocol','content','action','command'].includes(k)))
-      ensure(!Object.hasOwn(msg,'command')||options.has(msg.command))
-      const action=input(msg.action)
-      if(msg.command&&seat.pending)return reply(429)
-      seat.last=Date.now();seat.action=action
-      if(msg.command)seat.pending=msg.command
+      if(![protocol,'wob-coop-1'].includes(msg.protocol)||msg.content!==content)return reply(409)
+      const code=accept(seat,msg)
+      if(code!==200)return reply(code)
+      res.setHeader('X-Wob-Ack',String(seat.ack))
       const view=structuredClone(w)
       if(seat.id!==1){player(view).mode='auto';view.heroes[seat.id-1].mode='active'}
       reply(200,JSON.stringify(view))

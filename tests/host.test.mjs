@@ -1,5 +1,7 @@
 import {test} from 'node:test'
-import {mkdtempSync,rmSync,readFileSync} from 'node:fs'
+import {runInNewContext} from 'node:vm'
+import {createWorld,install,switchHero} from '../src/engine.ts'
+import {mkdtempSync,rmSync,readFileSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {once} from 'node:events'
@@ -40,4 +42,88 @@ test('two invited clients share authoritative movement, reconnect and load separ
   assert.equal(saved.tick,after.tick);assert.equal(saved.heroes[3].regionId,bundled.region.id)
   const restarted=room({file})
   assert.notEqual(restarted.seats[1].token,seats[1].token)
+})
+test('a burst survives empty polls, stale retries, and malformed sequences',async t=>{
+  const game=room(),{server,seats,step}=game
+  t.after(()=>server.close())
+  server.listen(0,'127.0.0.1');await once(server,'listening')
+  const origin='http://127.0.0.1:'+server.address().port
+  const post=async(extra={},seat=0,old=false)=>{
+    const res=await fetch(origin+'/sync',{method:'POST',body:JSON.stringify({...packet,protocol:old?packet.protocol:'wob-coop-2',...extra}),
+      headers:{origin,authorization:'Bearer '+seats[seat].token,'content-type':'application/json'}})
+    return {status:res.status,ack:Number(res.headers.get('X-Wob-Ack')),w:res.ok?decode(await res.text()):undefined}
+  }
+  await post({action:{burst:true}},1,true)
+  await post({},1,true)
+  const cast={seq:1,command:'burst'}
+  assert.equal((await post(cast)).ack,0)
+  assert.equal((await post(cast)).ack,0)
+  assert.equal((await post({seq:1,command:'guard'})).status,409)
+  assert.equal((await post({seq:2,command:'guard'})).status,409)
+  await post({})
+  step()
+  const snapshot=await post(cast)
+  assert.equal(snapshot.ack,1)
+  assert.equal(player(snapshot.w).burst,61)
+  assert.equal(snapshot.w.heroes[3].burst,61)
+  assert.equal((await post({},1)).ack,0)
+  for(let i=0;i<65;i++)step()
+  await post(cast);step()
+  assert.equal(player((await post()).w).burst,61)
+  // A fresh character lacks points. A declined action is still processed once.
+  await post({seq:2,command:'guard'});step()
+  assert.equal((await post()).ack,2)
+  assert.equal((await post({command:'buy'})).status,400)
+  assert.equal((await post({seq:0,command:'buy'})).status,400)
+})
+test('hosted client retries a lost response across reload without spending a skill point twice',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'wob-retry-')),file=join(dir,'game.wob.json')
+  const world=createWorld(2026,'Rowan',0,0)
+  install(world,bundled)
+  switchHero(world,{name:'Mira',race:1,affinity:1},'auto')
+  switchHero(world,{id:1},'auto')
+  Object.assign(player(world),{level:3,points:2})
+  writeFileSync(file,JSON.stringify(world))
+  const {server,seats,step}=room({file})
+  t.after(()=>{server.close();rmSync(dir,{recursive:true,force:true})})
+  server.listen(0,'127.0.0.1');await once(server,'listening')
+  const origin='http://127.0.0.1:'+server.address().port
+  const script=readFileSync(new URL('../host/client.js',import.meta.url),'utf8')
+  const store=new Map(),sent=[],received=[],errors=[]
+  const sessionStorage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}
+  let lose=false
+  async function connect(hash){
+    const window={},location={hash},history={replaceState(){}}
+    const callbacks=[]
+    const scheduled=Promise.withResolvers()
+    const timed=cb=>{callbacks.push(cb);scheduled.resolve()}
+    const send=async(path,params)=>{
+      const msg=JSON.parse(params.body)
+      if(msg.command)sent.push([msg.seq,msg.command])
+      const response=await fetch(origin+path,{...params,headers:{...params.headers,origin}})
+      step()
+      if(lose){
+        lose=false
+        await response.text()
+        throw Error('Lost response')
+      }
+      return response
+    }
+    runInNewContext(script,{window,history,location,sessionStorage,AbortSignal,setTimeout:timed,fetch:send})
+    window.wobSession.start(raw=>received.push(decode(raw)),msg=>errors.push(msg))
+    await scheduled.promise
+    return {client:window.wobSession,poll:()=>callbacks.shift()()}
+  }
+  const tab=await connect('#'+seats[0].token)
+  tab.client.command('guard');tab.client.command('power')
+  tab.client.input({dx:1});tab.client.input({})
+  lose=true;await tab.poll()
+  assert.equal(errors.length,1)
+  const reconnect=await connect('')
+  assert.equal(player(received.at(-1)).guard,1)
+  await reconnect.poll();await reconnect.poll()
+  const h=player(received.at(-1))
+  assert.equal(h.points,0);assert.equal(h.guard,1);assert.equal(h.power,1)
+  assert.deepEqual(sent,[[1,'guard'],[1,'guard'],[2,'power'],[2,'power']])
+  assert.equal(store.get('commands'),'[]')
 })

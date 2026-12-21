@@ -55,6 +55,13 @@ export function validateTerrain(r:Grid){
   for(let x=0;x<r.width;x++)ensure(!open(r,{x,y:0})&&!open(r,{x,y:r.height-1}))
   for(let y=1;y<r.height-1;y++)ensure(!open(r,{x:0,y})&&!open(r,{x:r.width-1,y}))
 }
+export function connected(r:Grid,start:XY){
+  ensure(open(r,start))
+  const seen=flood(r,start).seen
+  for(let y=1;y<r.height-1;y++)for(let x=1;x<r.width-1;x++){
+    ensure(!open(r,{x,y})||seen[y*r.width+x],'Isolated walkable cell.')
+  }
+}
 function only(o:object,props:string){
   ensure(o&&typeof o==='object'&&!Array.isArray(o))
   const names=props.split(' ')
@@ -108,11 +115,10 @@ export function validatePack(regions:RegionMap[],p:Pack){
   ensure(!gates(regions,parent.id).some(g=>dist(l.exit,g)===0),'Gate already occupied.')
   ensure(spec(parent).camps.every(c=>dist(c,l.exit)>1)&&d.camps.every(c=>dist(c,l.entry)>1)&&dist(d.camps[0],d.camps[1])>2)
   ensure(flood(parent,camp(parent,0)).seen[key(parent,l.exit)],'Unreachable exit.')
-  const seen=flood(grid,l.entry).seen
+  connected(grid,l.entry)
   let room=0
   for(let y=1;y<d.height-1;y++)for(let x=1;x<d.width-1;x++){
     if(!open(grid,{x,y}))continue
-    ensure(seen[y*d.width+x],'Isolated walkable cell.')
     if(d.camps.every(c=>dist(c,{x,y})>=3)&&dist(l.entry,{x,y})>=2)room++
   }
   ensure(room>=d.capacity,'Insufficient spawn space.')

@@ -1,5 +1,7 @@
 // One deterministic 100 ms tick. Positions belong to exactly one local grid.
 import { data, BASE, VALE, spec, species, camp, gates, dist, key, tile, open, nextStep, neighbours, flood, validatePack, ensure } from './regions.ts'
+import { plan, arrive } from './exploration.ts'
+import type { Exploration } from './exploration.ts'
 import { challenge, fight, duelFor } from './arena.ts'
 import type { Duel } from './arena.ts'
 import type { XY, RegionMap, Pack } from './regions.ts'
@@ -12,7 +14,7 @@ export type Hero=XY & {
   id:number, name:string, race:number, faction:number, affinity:number, mode:Mode, owned:boolean,
   level:number, xp:number, kills:number, points:number, power:number, guard:number, hp:number,
   move:number, cooldown:number, burst:number, trial:number, wins:number, falls:number, face:number,
-  regionId:string, persona:string, journey:string, nextTrip:number, visits:number,
+  regionId:string, exploration:Exploration, persona:string, journey:string, nextTrip:number, visits:number,
   mastery:number, path:string, ore:number, gold:number, potions:number, blade:number, renown:number,
   contract:null|{place:string,progress:number}, memories:string[]
 }
@@ -75,7 +77,7 @@ function makeVale(r:Region){
   r.terrain=r.terrain.map((row,y)=>[...row].map((v,x)=>open(r,{x,y})&&!seen[y*width+x]?'#':v).join(''))
 }
 export function legacyFields(id:number){
-  return {regionId:VALE,persona:id===2?'Warden':id===3?'Hunter':'Explorer',journey:'',nextTrip:150+id*30,visits:0,
+  return {regionId:VALE,exploration:{recent:[VALE],target:'',stays:[{id:VALE,at:0}]},persona:id===2?'Warden':id===3?'Hunter':'Explorer',journey:'',nextTrip:150+id*30,visits:0,
     mastery:0,path:'',ore:0,gold:0,potions:0,blade:0,renown:0,contract:null,memories:[] as string[]}
 }
 function hero(home:Region,id:number,name:string,race:number,affinity:number,owned=true):Hero {
@@ -270,11 +272,7 @@ function brain(w:World,r:Region,h:Hero):Action{
   const ruler=w.heroes[w.crowns[h.faction]-1]
   if(ready(w,h)&&r.clock%50===h.id&&(!ruler||ruler.trial<=w.tick))trial(w,h)
   if(duelFor(w,h))return {}
-  if(w.tick>=h.nextTrip&&!h.journey&&w.regions.length>1){
-    const exits=gates(w.regions,r.id)
-    const destination=exits[(h.visits+h.id)%exits.length]
-    if(destination)h.journey=destination.to
-  }
+  if(w.tick>=h.nextTrip&&!h.journey&&w.regions.length>1)plan(w,h)
   if(h.journey)return {travel:h.journey,attack:true}
   if(r.clock%24!==h.id%24)return {}
   const retreat=h.persona==='Warden'?.50:h.persona==='Hunter'?.23:.32
@@ -298,7 +296,7 @@ function execute(w:World,r:Region,h:Hero,a:Action,fx:Effect[]){
       if(!dist(h,gate)){
         const dest=w.regions.find(t=>t.id===gate.to)
         if(!dest||!open(dest,gate.arrival))return
-        move(h,gate.arrival);h.regionId=dest.id;h.visits++;h.journey='';h.move=w.tick+2
+        move(h,gate.arrival);h.regionId=dest.id;h.visits++;arrive(w,h);h.move=w.tick+2
         h.nextTrip=w.tick+(h.persona==='Warden'?1100:h.persona==='Hunter'?800:500)
         remember(h,'Visited '+spec(dest).name+' on day '+day(w))
         announce(w,h.name+' crossed into '+spec(dest).name+'.')

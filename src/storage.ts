@@ -1,4 +1,5 @@
-import { data, BASE, VALE, MAX_REGIONS, open, spec, camp, species, gates, validatePack, validateTerrain, ensure } from './regions.ts'
+import { routes } from './exploration.ts'
+import { connected, data, BASE, VALE, MAX_REGIONS, open, spec, camp, species, gates, validatePack, validateTerrain, ensure } from './regions.ts'
 import type { Pack } from './regions.ts'
 import { install, announce, MAX, maxHP, needed, validName, initRegion, legacyFields } from './engine.ts'
 import { validateDuels } from './arena.ts'
@@ -33,6 +34,7 @@ function checkRegion(w:World,r:Region,i:number){
   const d=spec(r)
   ensure(r.id===d.id&&r.width===d.width&&r.height===d.height&&uint(r.seed,4294967295)&&uint(r.rng,4294967295)&&uint(r.clock,w.tick))
   validateTerrain(r)
+  if(!i)connected(r,camp(r,0))
   ensure(data.factions.every((_,j)=>open(r,camp(r,j))))
   const xy=(p:XY)=>uint(p.x,r.width-1)&&uint(p.y,r.height-1)
   const owner=(id:number)=>uint(id,w.heroes.length)&&id>0&&w.heroes[id-1].mode!=='dormant'
@@ -68,6 +70,14 @@ export function decode(raw:string):World{
     ensure(['active','auto','dormant'].includes(h.mode)&&h.owned===(i!==1&&i!==2)&&(h.owned||h.mode==='auto'))
     ensure(['Explorer','Warden','Hunter'].includes(h.persona)&&['','ward','fury'].includes(h.path))
     ensure(h.journey===''||gates(w.regions,h.regionId).some(g=>g.to===h.journey))
+    // Old saves recorded the current region and next gate but no complete itinerary.
+    if(!Object.hasOwn(h,'exploration'))h.exploration={recent:[...new Set([VALE,h.regionId])],target:h.journey,stays:[{id:h.regionId,at:w.tick}]}
+    const {recent,target,stays}=h.exploration
+    ensure(Array.isArray(recent)&&recent.length<=w.regions.length&&new Set(recent).size===recent.length)
+    ensure(recent.at(-1)===h.regionId&&recent.includes(VALE)&&recent.every(id=>w.regions.some(r=>r.id===id)))
+    ensure(Array.isArray(stays)&&stays.length<=recent.length&&new Set(stays.map(s=>s.id)).size===stays.length)
+    ensure(stays.every(s=>recent.includes(s.id)&&uint(s.at,w.tick)))
+    ensure(target===''?h.journey==='':target!==h.regionId&&routes(w,h.regionId).get(target)?.first===h.journey)
     ensure([h.points,h.power,h.guard,h.level,h.hp,h.kills,h.falls,h.trial,h.xp,h.move,h.cooldown,h.burst,h.wins,h.visits,h.nextTrip,h.ore,h.gold,h.potions,h.renown,h.mastery].every(n=>uint(n)))
     ensure(h.hp>0&&h.hp<=maxHP(h)&&h.level>=1&&h.level<=1e7&&h.points+h.guard+h.power===h.level-1&&h.xp<needed(h)&&[1,-1].includes(h.face)&&h.power<=4&&uint(h.blade,3)&&uint(h.potions,5))
     ensure(Array.isArray(h.memories)&&h.memories.length<=6&&h.memories.every(s=>typeof s==='string'&&s.length<=200))

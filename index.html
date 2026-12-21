@@ -226,6 +226,13 @@ function validateTerrain(r     ){
   for(let x=0;x<r.width;x++)ensure(!open(r,{x,y:0})&&!open(r,{x,y:r.height-1}))
   for(let y=1;y<r.height-1;y++)ensure(!open(r,{x:0,y})&&!open(r,{x:r.width-1,y}))
 }
+function connected(r     ,start   ){
+  ensure(open(r,start))
+  const seen=flood(r,start).seen
+  for(let y=1;y<r.height-1;y++)for(let x=1;x<r.width-1;x++){
+    ensure(!open(r,{x,y})||seen[y*r.width+x],'Isolated walkable cell.')
+  }
+}
 function only(o       ,props       ){
   ensure(o&&typeof o==='object'&&!Array.isArray(o))
   const names=props.split(' ')
@@ -279,11 +286,10 @@ function validatePack(regions            ,p     ){
   ensure(!gates(regions,parent.id).some(g=>dist(l.exit,g)===0),'Gate already occupied.')
   ensure(spec(parent).camps.every(c=>dist(c,l.exit)>1)&&d.camps.every(c=>dist(c,l.entry)>1)&&dist(d.camps[0],d.camps[1])>2)
   ensure(flood(parent,camp(parent,0)).seen[key(parent,l.exit)],'Unreachable exit.')
-  const seen=flood(grid,l.entry).seen
+  connected(grid,l.entry)
   let room=0
   for(let y=1;y<d.height-1;y++)for(let x=1;x<d.width-1;x++){
     if(!open(grid,{x,y}))continue
-    ensure(seen[y*d.width+x],'Isolated walkable cell.')
     if(d.camps.every(c=>dist(c,{x,y})>=3)&&dist(l.entry,{x,y})>=2)room++
   }
   ensure(room>=d.capacity,'Insufficient spawn space.')
@@ -298,7 +304,7 @@ function validatePack(regions            ,p     ){
   ensure(d.pool.every(id=>allowed.has(id)),'Missing creature definition.')
 }
 
-return {data,bundled,VALE,BASE,MAX_REGIONS,spec,species,camp,dist,key,tile,open,neighbours,flood,nextStep,gates,ensure,validateTerrain,catalogue,validatePack}
+return {data,bundled,VALE,BASE,MAX_REGIONS,spec,species,camp,dist,key,tile,open,neighbours,flood,nextStep,gates,ensure,validateTerrain,connected,catalogue,validatePack}
 })();
 modules.arena = (() => {
 // Crown trials play on a separate grid. A fighter's original position and health stay in the world.
@@ -393,9 +399,67 @@ function fight(w      ,d     ,inputs                   ){
 
 return {ring,duelFor,challenge,validateDuels,fight}
 })();
+modules.exploration = (() => {
+// Select a destination across the world, then walk one connected gate at a time.
+const { gates, species } = modules.regions
+
+
+
+function routes(w      ,from       ){
+  const paths=new Map([[from,{first:'',distance:0}]])
+  for(const [id,path] of paths){
+    for(const exit of gates(w.regions,id)){
+      if(!paths.has(exit.to))paths.set(exit.to,{first:path.first||exit.to,distance:path.distance+1})
+    }
+  }
+  return paths
+}
+function preference(h     ,r       ,distance       ){
+  const home=r.controller===h.faction
+  const work=h.contract?.place===r.id?3:0
+  if(h.persona==='Hunter'){
+    const prey=r.beasts.reduce((sum,b)=>sum+(b.spawn?0:species(r,b.kind).xp),0)
+    return work+Math.min(4,prey/70)-distance/4
+  }
+  if(h.persona==='Warden')return work+(home?0:3)-r.influence[h.faction]/5-distance/4
+  return work/2+Math.min(distance,3)/2
+}
+function plan(w      ,h     ){
+  const memory=h.exploration
+  const paths=routes(w,h.regionId)
+  let high=-Infinity
+  for(const r of w.regions){
+    const route=paths.get(r.id)
+    if(!route?.distance)continue
+    const index=memory.recent.indexOf(r.id)
+    // A pass through a gate is a discovery, but only a stay refreshes the return timer.
+    // Bounded preferences break ties. A long absence eventually outweighs them.
+    const last=memory.stays.find(s=>s.id===r.id)
+    const rating=preference(h,r,route.distance)
+    const score=index<0?1e12+rating:!last?1e11+rating:(w.tick-last.at)/600+rating-route.distance/2
+    if(score>high){high=score;memory.target=r.id}
+  }
+  h.journey=paths.get(memory.target)?.first??''
+}
+function arrive(w      ,h     ){
+  const memory=h.exploration
+  memory.recent=memory.recent.filter(id=>id!==h.regionId)
+  memory.recent.push(h.regionId)
+  if(h.regionId===memory.target||h.mode!=='auto')memory.target=''
+  if(!memory.target){
+    memory.stays=memory.stays.filter(s=>s.id!==h.regionId)
+    memory.stays.push({id:h.regionId,at:w.tick})
+  }
+  h.journey=memory.target?routes(w,h.regionId).get(memory.target)?.first??'':''
+}
+
+return {routes,plan,arrive}
+})();
 modules.engine = (() => {
 // One deterministic 100 ms tick. Positions belong to exactly one local grid.
 const { data, BASE, VALE, spec, species, camp, gates, dist, key, tile, open, nextStep, neighbours, flood, validatePack, ensure } = modules.regions
+const { plan, arrive } = modules.exploration
+
 const { challenge, fight, duelFor } = modules.arena
 
 
@@ -471,7 +535,7 @@ function makeVale(r       ){
   r.terrain=r.terrain.map((row,y)=>[...row].map((v,x)=>open(r,{x,y})&&!seen[y*width+x]?'#':v).join(''))
 }
 function legacyFields(id       ){
-  return {regionId:VALE,persona:id===2?'Warden':id===3?'Hunter':'Explorer',journey:'',nextTrip:150+id*30,visits:0,
+  return {regionId:VALE,exploration:{recent:[VALE],target:'',stays:[{id:VALE,at:0}]},persona:id===2?'Warden':id===3?'Hunter':'Explorer',journey:'',nextTrip:150+id*30,visits:0,
     mastery:0,path:'',ore:0,gold:0,potions:0,blade:0,renown:0,contract:null,memories:[]            }
 }
 function hero(home       ,id       ,name       ,race       ,affinity       ,owned=true)      {
@@ -666,11 +730,7 @@ function brain(w      ,r       ,h     )       {
   const ruler=w.heroes[w.crowns[h.faction]-1]
   if(ready(w,h)&&r.clock%50===h.id&&(!ruler||ruler.trial<=w.tick))trial(w,h)
   if(duelFor(w,h))return {}
-  if(w.tick>=h.nextTrip&&!h.journey&&w.regions.length>1){
-    const exits=gates(w.regions,r.id)
-    const destination=exits[(h.visits+h.id)%exits.length]
-    if(destination)h.journey=destination.to
-  }
+  if(w.tick>=h.nextTrip&&!h.journey&&w.regions.length>1)plan(w,h)
   if(h.journey)return {travel:h.journey,attack:true}
   if(r.clock%24!==h.id%24)return {}
   const retreat=h.persona==='Warden'?.50:h.persona==='Hunter'?.23:.32
@@ -694,7 +754,7 @@ function execute(w      ,r       ,h     ,a       ,fx         ){
       if(!dist(h,gate)){
         const dest=w.regions.find(t=>t.id===gate.to)
         if(!dest||!open(dest,gate.arrival))return
-        move(h,gate.arrival);h.regionId=dest.id;h.visits++;h.journey='';h.move=w.tick+2
+        move(h,gate.arrival);h.regionId=dest.id;h.visits++;arrive(w,h);h.move=w.tick+2
         h.nextTrip=w.tick+(h.persona==='Warden'?1100:h.persona==='Hunter'?800:500)
         remember(h,'Visited '+spec(dest).name+' on day '+day(w))
         announce(w,h.name+' crossed into '+spec(dest).name+'.')
@@ -853,7 +913,8 @@ function tick(w      ,input       ={},guests=new Map               ())         {
 return {HZ,MAX,player,region,maxHP,needed,day,ready,atCamp,validName,announce,remember,initRegion,legacyFields,createWorld,install,switchHero,upgrade,trial,command,tick}
 })();
 modules.storage = (() => {
-const { data, BASE, VALE, MAX_REGIONS, open, spec, camp, species, gates, validatePack, validateTerrain, ensure } = modules.regions
+const { routes } = modules.exploration
+const { connected, data, BASE, VALE, MAX_REGIONS, open, spec, camp, species, gates, validatePack, validateTerrain, ensure } = modules.regions
 
 const { install, announce, MAX, maxHP, needed, validName, initRegion, legacyFields } = modules.engine
 const { validateDuels } = modules.arena
@@ -888,6 +949,7 @@ function checkRegion(w      ,r       ,i       ){
   const d=spec(r)
   ensure(r.id===d.id&&r.width===d.width&&r.height===d.height&&uint(r.seed,4294967295)&&uint(r.rng,4294967295)&&uint(r.clock,w.tick))
   validateTerrain(r)
+  if(!i)connected(r,camp(r,0))
   ensure(data.factions.every((_,j)=>open(r,camp(r,j))))
   const xy=(p   )=>uint(p.x,r.width-1)&&uint(p.y,r.height-1)
   const owner=(id       )=>uint(id,w.heroes.length)&&id>0&&w.heroes[id-1].mode!=='dormant'
@@ -923,6 +985,14 @@ function decode(raw       )      {
     ensure(['active','auto','dormant'].includes(h.mode)&&h.owned===(i!==1&&i!==2)&&(h.owned||h.mode==='auto'))
     ensure(['Explorer','Warden','Hunter'].includes(h.persona)&&['','ward','fury'].includes(h.path))
     ensure(h.journey===''||gates(w.regions,h.regionId).some(g=>g.to===h.journey))
+    // Old saves recorded the current region and next gate but no complete itinerary.
+    if(!Object.hasOwn(h,'exploration'))h.exploration={recent:[...new Set([VALE,h.regionId])],target:h.journey,stays:[{id:h.regionId,at:w.tick}]}
+    const {recent,target,stays}=h.exploration
+    ensure(Array.isArray(recent)&&recent.length<=w.regions.length&&new Set(recent).size===recent.length)
+    ensure(recent.at(-1)===h.regionId&&recent.includes(VALE)&&recent.every(id=>w.regions.some(r=>r.id===id)))
+    ensure(Array.isArray(stays)&&stays.length<=recent.length&&new Set(stays.map(s=>s.id)).size===stays.length)
+    ensure(stays.every(s=>recent.includes(s.id)&&uint(s.at,w.tick)))
+    ensure(target===''?h.journey==='':target!==h.regionId&&routes(w,h.regionId).get(target)?.first===h.journey)
     ensure([h.points,h.power,h.guard,h.level,h.hp,h.kills,h.falls,h.trial,h.xp,h.move,h.cooldown,h.burst,h.wins,h.visits,h.nextTrip,h.ore,h.gold,h.potions,h.renown,h.mastery].every(n=>uint(n)))
     ensure(h.hp>0&&h.hp<=maxHP(h)&&h.level>=1&&h.level<=1e7&&h.points+h.guard+h.power===h.level-1&&h.xp<needed(h)&&[1,-1].includes(h.face)&&h.power<=4&&uint(h.blade,3)&&uint(h.potions,5))
     ensure(Array.isArray(h.memories)&&h.memories.length<=6&&h.memories.every(s=>typeof s==='string'&&s.length<=200))
@@ -1916,7 +1986,7 @@ function crowns(){
 }
 function legacy(){
   const w=world ,h=player(w)
-  const list=w.heroes.map(a=>'<div class="row"><div><b>'+html(a.name)+(w.crowns.includes(a.id)?' ♛':'')+' · Lv. '+a.level+'</b><small>'+factions[a.race].name+' / '+elements[a.affinity].name+' · '+a.kills+' kills</small><small>'+html(spec(region(w,a)).name)+' · '+a.persona+'</small><small>'+a.wins+' reigns · '+a.falls+' defeats</small></div>'+
+  const list=w.heroes.map(a=>'<div class="row"><div><b>'+html(a.name)+(w.crowns.includes(a.id)?' ♛':'')+' · Lv. '+a.level+'</b><small>'+factions[a.race].name+' / '+elements[a.affinity].name+' · '+a.kills+' kills</small><small>'+html(spec(region(w,a)).name)+' · '+a.persona+'</small><small>Explored '+a.exploration.recent.length+'/'+w.regions.length+' regions</small><small>'+a.wins+' reigns · '+a.falls+' defeats</small></div>'+
     (a===h?'You':duelFor(w,a)?'Dueling':a.owned?'<div><small>'+ (a.mode==='auto'?'Roaming':'Dormant')+'</small>'+btn('take'+a.id,'Reclaim')+'</div>':'NPC')+'</div>').join('')
   dialog('Your legacy',list+'<h3>When you switch</h3><p>Choose what happens to '+html(h.name)+'.</p><div class="pair">'+
     btn('auto','Roam freely',leave==='auto'?'selected':'')+btn('dormant','Go dormant',leave==='dormant'?'selected':'')+'</div><p>'+
@@ -1996,7 +2066,7 @@ function action(id       ){
   tone()
   if(session){
     if(['home','legacy','export','import','bundled','install','addpack','newhero','create','replace','confirmImport'].includes(id)||id.startsWith('take'))return
-    if(id.startsWith('do-')||['power','guard','trial','drink'].includes(id)){
+    if(id.startsWith('do-')||['power','guard','trial','drink','attack','burst'].includes(id)){
       session.command(id.startsWith('do-')?id.slice(3):id)
       if(modal.open)modal.close()
       return
@@ -2096,7 +2166,7 @@ window.addEventListener('keydown',e=>{
     e.preventDefault()
     if(!e.repeat){
       held.add(k)
-      if(k===' ')next.attack=true
+      if(k===' '){if(session)session.command('attack');else next.attack=true}
       else{route=undefined;prey=undefined;goal=undefined;[next.dx,next.dy]=moves[k]}
     }
   }else if(!e.repeat){

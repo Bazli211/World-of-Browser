@@ -13,6 +13,7 @@
     "host": "node host/server.mjs",
     "balance": "node tests/balance.mjs",
     "succession": "node tests/succession.mjs",
+    "exploration": "node tests/exploration.mjs",
     "pack": "node tools/pack.mjs",
     "profile": "node tests/performance.mjs",
     "soak": "node tests/soak.mjs"
