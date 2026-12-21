@@ -54,7 +54,8 @@ export function service(w:World,h:Hero,r:number){
   const s=w.civ.sites[r],a=s.service
   if(a[h.faction]<3){
     a[h.faction]++
-    w.civ.members[h.id-1].work++
+    const m=w.civ.members[h.id-1]
+    m.work=Math.min(24,m.work+1)
   }
   const owner=w.regions[r].controller
   if(w.pactUntil>w.tick||owner!==h.faction&&owner>=0&&(s.protected>w.tick||treaty(w,h.faction,owner)))return false
@@ -204,7 +205,8 @@ export function daily(w:World,guests:Map<number,unknown>,act:Actions){
     if(p.state==='truce'&&t>=p.end){p.end=0;p.state='neutral'}
     if(!p.war||frozen)continue
     const u=p.war,{att,site:r}=u,def=rival(p,att),s=S[r]
-    const score=(f:number)=>s.pressure[f]+ +on(f,r)+ +supplied.has(f)- +(F[f].fatigue>=50)
+    // Only locally sustained service projects pressure. Raw service remains full income.
+    const score=(f:number)=>Math.min(s.pressure[f],Math.ceil(w.regions[r].influence[f]/2))+ +on(f,r)+ +supplied.has(f)- +(F[f].fatigue>=50)
     const here=(f:number)=>on(f,r)||s.pressure[f]>0
     const diff=score(att)-score(def)- +(s.tier===3)
     if(here(att)||here(def))u.progress+=clamp(diff,-2,here(att)?2:0)
@@ -219,8 +221,8 @@ export function daily(w:World,guests:Map<number,unknown>,act:Actions){
     const active=s.service.flatMap((n,f)=>n?[f]:[])
     for(const [i,f] of active.entries())for(const g of active.slice(i+1))contact(w,f,g)
   }
-  const interests=(f:number)=>!land[f].length&&F[f].food>=9||w.heroes[chair[f]-1]?.persona==='Hunter'
-  const disputed=new Set<Pair>()
+  const interests=(f:number)=>!land[f].length&&F[f].food>=11||w.heroes[chair[f]-1]?.persona==='Hunter'
+  const disputed=new Set<Pair>(),contested=new Set<number>()
   for(const [f,a] of F.entries()){
     if(war(f)||frozen)continue
     if(a.claim>=0){
@@ -235,7 +237,7 @@ export function daily(w:World,guests:Map<number,unknown>,act:Actions){
         a.claim=r;record(w,'claim',f,'frontier',chair[f],chair[g],r,g)
       }else if(r===a.claim)a.streak=s.pressure[f]>=2?clamp(a.streak+1):0
       if(s.pressure[f]&&(area.influence[f]>=6||a.claim===r&&a.streak>=2)){
-        disputed.add(contact(w,f,g))
+        disputed.add(contact(w,f,g));contested.add(f*S.length+r)
         if(a.claim<0){a.claim=r;record(w,'claim',f,'frontier',chair[f],chair[g],r,g)}
       }
     }
@@ -247,7 +249,7 @@ export function daily(w:World,guests:Map<number,unknown>,act:Actions){
     if(!p.war)p.score=clamp(p.score+(disputed.has(p)?-12:8*p.shared+4*+meeting),-100)
     p.shared=0
     if(p.state==='alliance'&&t>=p.end){
-      const renew=meeting&&!interests(a)&&!interests(b)&&p.score>=30
+      const renew=meeting&&!interests(a)&&!interests(b)&&p.score>=20
       p.state=renew?'alliance':'truce';p.end=t+(renew?3000:600)
       record(w,renew?'renew':'expire',a,renew?'trust':'interests',chair[a],chair[b],-1,b)
     }
@@ -330,7 +332,7 @@ export function daily(w:World,guests:Map<number,unknown>,act:Actions){
         ['relief',a.short?90:0,'hunger'],['campaign',war(f)?75:0,'dispute'],
         ['recruit',room(f)?66:0,'charter'],['defend',land[f].length?50+6*+(style==='Warden'):0,'defense'],
         ['build',S.some((s,i)=>s.tier<3&&w.regions[i].controller===f)?51+6*+(style==='Explorer'):0,'growth'],
-        ['contact',P.some(p=>involves(p,f)&&p.score>=30)?49+6*+(style==='Explorer'):0,'trust'],
+        ['contact',P.some(p=>involves(p,f)&&p.score>=20)?49+6*+(style==='Explorer'):0,'trust'],
         ['gather',a.food<5?60:48+6*+(style==='Hunter'),'service']]
       const [next,,why]=policies.sort((x,y)=>y[1]+4*+(y[0]===a.policy)-x[1]-4*+(x[0]===a.policy))[0]
       a.policy=next;a.why=why
@@ -371,7 +373,7 @@ export function daily(w:World,guests:Map<number,unknown>,act:Actions){
         const g=rival(p,f),b=F[g],r=a.claim
         const consent=()=>!war(f)&&!war(g)&&!crisis(f)&&!crisis(g)&&!b.idle&&!a.idle&&p.state==='neutral'
         if(!consent())continue
-        if(p.score>=30&&!disputed.has(p)&&p.last===day&&a.claim<0&&b.claim<0){
+        if(p.score>=20&&!disputed.has(p)&&p.last===day&&a.claim<0&&b.claim<0&&!(interests(f)&&!land[f].length||interests(g)&&!land[g].length)){
           offer(55+(style==='Explorer'?5:0),4,()=>{
             if(!consent())return false
             p.state='alliance';p.end=t+3000
@@ -379,7 +381,7 @@ export function daily(w:World,guests:Map<number,unknown>,act:Actions){
             return true
           },g)
         }
-        const valid=()=>!frozen&&p.score<=-30&&disputed.has(p)&&r>=0&&a.claim===r&&w.regions[r].controller===g&&
+        const valid=()=>!frozen&&p.score<=-30&&contested.has(f*S.length+r)&&r>=0&&a.claim===r&&w.regions[r].controller===g&&
           !siege(r)&&S[r].protected<=t&&a.fatigue<50&&consent()
         if(valid())offer(50+(style==='Hunter'?6:0)+Math.min(15,a.streak),5,()=>{
           if(!valid())return false
@@ -433,9 +435,10 @@ export function validateCiv(w:World){
   const list=(v:unknown[],n:number)=>Array.isArray(v)&&v.length===n
   ensure(list(c.realms,N)&&list(c.members,H)&&list(c.sites,R)&&list(c.counts,events.length)&&c.counts.every(v=>range(v,1e9)))
   const faction=(i:number)=>range(i,N-1),hero=(i:number)=>bounded(i,1,H),site=(i:number)=>range(i,R-1)
-  for(const a of c.realms){
+  for(const [f,a] of c.realms.entries()){
     only(a,'food wood fatigue loss idle next policy why claim streak absent short cool')
     ensure(range(a.food,99)&&range(a.wood,99)&&range(a.fatigue,100)&&[a.loss,a.idle,a.streak,a.absent,a.short].every(n=>range(n,100)))
+    ensure(a.claim<0?a.streak===0&&a.absent===0:!!c.sites[a.claim]?.tier&&w.regions[a.claim].controller!==f&&a.absent<=1)
     ensure(range(a.next,w.tick+3000)&&range(a.cool,w.tick+3000)&&(a.claim===-1||site(a.claim)))
     ensure(['gather','build','defend','relief','peace','campaign','contact','recruit'].includes(a.policy)&&reasons.includes(a.why))
   }
@@ -455,12 +458,14 @@ export function validateCiv(w:World){
     ensure([s.pressure,s.service].every(arr=>list(arr,N)&&arr.every(n=>range(n,3))))
   })
   ensure(Array.isArray(c.pairs)&&c.pairs.length<=N*(N-1)/2&&Array.isArray(c.crises)&&c.crises.length<=N)
+  ensure(issued.size===c.counts[events.indexOf('commission')])
   const fronts=new Set<number>(),sides=new Set<number>(),links=new Set<number>()
   for(const p of c.pairs){
     only(p,'a b score last state end shared war')
     const {a,b,state,end,war:u}=p,k=a*N+b
     ensure(faction(a)&&faction(b)&&a<b&&!links.has(k)&&bounded(p.score,-100,100)&&range(p.last,c.day)&&range(p.shared,1))
     links.add(k)
+    ensure(end%DAY===0&&(state!=='truce'||end-w.tick<=1800))
     ensure(['war','alliance','neutral','truce'].includes(state)&&(state==='neutral'?end===0:bounded(end,w.tick+1,w.tick+(w.pactUntil>w.tick?3600:3000))))
     if(state!=='war'){ensure(u===null);continue}
     ensure(u!==null);only(u,'att site start progress')
@@ -474,10 +479,12 @@ export function validateCiv(w:World){
     only(q,'f king id start due phase back oppose')
     const {f,king,id,phase,start,due}=q,h=w.heroes[id-1]
     ensure(faction(f)&&!pending.has(f)&&w.crowns[f]===king&&hero(king)&&hero(id)&&id!==king&&h.faction===f&&h.mode==='auto'&&h.level>=3)
+    ensure(c.realms[f].cool<=start&&c.members[id-1].changed<=start)
     ensure(bounded(start,DAY,w.tick)&&start%DAY===0&&due%DAY===0&&bounded(due,start+DAY,start+1800)&&w.tick-start<3240)
     ensure(phase==='petition'||phase==='mobilize'||phase==='trial')
     ensure(phase==='petition'?due===start+DAY&&due>w.tick:due>=start+1200&&!sides.has(f))
     ensure(bounded(q.back,1,H)&&bounded(q.oppose,1,H)&&q.back+q.oppose<=H)
+    if(phase!=='trial')ensure(w.tick-start<3000)
     if(phase==='trial')ensure(w.tick>=due&&w.duels.some(d=>d.faction===f&&d.fighters.some(a=>a.id===id)))
     pending.add(f)
   }
@@ -489,6 +496,11 @@ export function validateCiv(w:World){
     const [t,k,f,g,a,b,r,why,n]=e
     ensure(bounded(t,prev,w.tick)&&events.includes(k)&&reasons.includes(why)&&faction(f)&&(g===-1||faction(g)&&g!==f))
     ensure((!a&&a===0||hero(a))&&(b===0||hero(b))&&(r===-1||site(r))&&range(n,100))
+    if(['war','capture','hold','peace','claim'].includes(k))ensure(site(r)&&faction(g))
+    if(['alliance','renew','expire','aid','join','defect','refuse'].includes(k))ensure(faction(g))
+    if(['rise','petition','standdown','revolt','repel','mobilize','concede','succession','defend'].includes(k))ensure(hero(a)&&hero(b)&&a!==b)
+    if(k==='commission')ensure(hero(b)&&c.members[b-1].origin===f)
+    if(k==='found'||k==='build')ensure(site(r)&&bounded(n,1,3))
     ensure(++seen[events.indexOf(k)]<=c.counts[events.indexOf(k)])
     prev=t
   }

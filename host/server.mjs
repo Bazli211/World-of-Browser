@@ -73,7 +73,7 @@ export function room({file,cert,key,lanTest}={}){
   const w=prior===undefined?initial():decode(prior)
   let migrate=prior!==undefined&&JSON.parse(prior).v!==3
   ensure(w.heroes.length>=4&&w.heroes.length<=6&&w.heroes[3].owned&&w.heroes.slice(4).every(h=>!h.owned)&&
-    player(w).id===1&&w.heroes[3].mode==='auto'&&w.regions.length===2&&w.addons.length===0&&
+    !w.civ.crises.some(q=>q.id===4)&&player(w).id===1&&w.heroes[3].mode==='auto'&&w.regions.length===2&&w.addons.length===0&&
     JSON.stringify(w.regions[1].pack)===JSON.stringify(bundled),'Incompatible hosted world')
   const seats=[1,4].map(id=>({id,token:token(),last:0,action:{},queue:[],ack:0}))
   const read=path=>readFileSync(new URL(path,import.meta.url),'utf8')

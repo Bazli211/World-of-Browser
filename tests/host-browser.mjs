@@ -18,6 +18,8 @@ if(process.argv.includes('--lan-test')){
   }
 }
 const game=room({lanTest}),s=game.server
+// Prime the authoritative room with both seats idle. Each reconnect receives both captains.
+for(let i=0;i<1800;i++){game.seats[0].last=Date.now();game.step()}
 const address=lanTest?.address??'127.0.0.1'
 s.listen(0,address)
 await once(s,'listening')
@@ -78,6 +80,7 @@ try{
     assert.equal(res.status,200)
     return res.json()
   }
+  assert.equal((await send()).heroes.length,6)
   await send({},{seq:1,command:'burst'});game.step()
   for(let i=0;i<35;i++){await send({travel:'wob.ember:reach'});game.step()}
   assert.equal((await send()).heroes[3].regionId,'wob.ember:reach')

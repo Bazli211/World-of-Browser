@@ -39,6 +39,7 @@ test('v0.2 saves with no discovery record resume abroad and preserve a pending r
   const w=fresh()
   install(w,bundled)
   for(let i=0;i<30;i++)tick(w,{travel:bundled.region.id})
+  w.v=2;delete w.civ
   for(const h of w.heroes)delete h.exploration
   w.heroes[1].journey=bundled.region.id
   const v=restore(w)

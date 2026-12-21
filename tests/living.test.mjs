@@ -38,6 +38,7 @@ test('shared kills record reciprocal allies and a duel records a rivalry and for
 test('existing v2 saves migrate with unknown historical dates, without fabricated opponents',()=>{
   const w=fresh(),h=player(w)
   Object.assign(h,{level:3,points:2});trial(w,h)
+  w.v=2;delete w.civ
   delete w.addons
   for(const a of w.heroes){delete a.life;delete a.skill}
   const v=restore(w)

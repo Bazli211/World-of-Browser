@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import {runInNewContext} from 'node:vm'
-import {createWorld,install,switchHero,trial} from '../src/engine.ts'
+import {createWorld,install,switchHero,trial,tick} from '../src/engine.ts'
 import {mkdtempSync,rmSync,readFileSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
@@ -233,4 +233,35 @@ test('idle guest is never an NPC and the hosted room admits two permanent captai
   saved.heroes[4].owned=true;saved.civ.members[4].origin=-1
   writeFileSync(file,JSON.stringify(saved))
   assert.throws(()=>room({file}))
+})
+test('a real petition reconnects and restarts on a single timeline for both seats',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'wob-politics-')),file=join(dir,'room.json')
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const w=createWorld(1,'Rowan',0,0),guest=new Map([[4,{}]])
+  install(w,bundled)
+  switchHero(w,{name:'Mira',race:1,affinity:1},'auto');switchHero(w,{id:1},'auto')
+  while(!w.civ.crises.length&&w.tick<30000)tick(w,{},guest)
+  assert.equal(w.civ.crises[0].phase,'petition')
+  assert.equal(w.heroes.length,6)
+  writeFileSync(file,JSON.stringify(w))
+  for(const steps of [1,1800]){
+    const g=room({file}),s=g.server
+    s.listen(0,'127.0.0.1');await once(s,'listening')
+    try{
+      const origin='http://127.0.0.1:'+s.address().port
+      async function check(){
+        for(const seat of g.seats){
+          const r=await fetch(origin+'/sync',{method:'POST',headers:{origin,authorization:'Bearer '+seat.token,'content-type':'application/json'},body:JSON.stringify(packet)})
+          const view=decode(await r.text())
+          assert.equal(player(view).id,seat.id)
+          view.heroes[0].mode='active';view.heroes[3].mode='auto'
+          assert.deepEqual(view,w)
+        }
+      }
+      await check()
+      for(let i=0;i<steps;i++){g.seats[1].last=Date.now();g.step();tick(w,{},guest)}
+      await check();g.persist()
+      assert.deepEqual(decode(readFileSync(file,'utf8')),w)
+    }finally{s.close()}
+  }
 })

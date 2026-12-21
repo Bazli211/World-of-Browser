@@ -3,9 +3,32 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
+  civilizations:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 0c00c9b000f6cf9e342e476c73b9a56c3e3b31f3
+          path: .reference
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Reproduce natural cohorts and chronicle
+        run: |
+          node tests/civilizations.mjs observed.json
+          cmp docs/civilizations.json observed.json
+      - name: Migrate genuine saves, stress maximum worlds and compare performance
+        run: npm run civ:extended
+      - name: Check foreground and background workloads
+        run: npm run profile && npm run background
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:

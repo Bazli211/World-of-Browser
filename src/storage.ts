@@ -67,7 +67,7 @@ export function decode(raw:string):World{
   const old=parsed.v===1||parsed.v===2
   ensure(old?!Object.hasOwn(parsed,'civ'):parsed.v===3&&parsed.civ&&parsed.skillVersion===skillVersion)
   const w:World=parsed.v===1?{...migrate(parsed),v:3,civ:undefined as any}:parsed
-  ensure(w.pack===BASE&&uint(w.tick,1e12)&&uint(w.seed,4294967295)&&uint(w.pactUntil))
+  ensure(w.pack===BASE&&uint(w.tick,1e12)&&uint(w.seed,4294967295)&&uint(w.pactUntil,w.tick+600))
   ensure(typeof w.worldId==='string'&&/^[a-zA-Z0-9-]{1,64}$/.test(w.worldId))
   ensure(Array.isArray(w.regions)&&w.regions.length>=1&&w.regions.length<=MAX_REGIONS)
   ensure(Array.isArray(w.heroes)&&w.heroes.length>=3&&w.heroes.length<=MAX+(old?2:4)&&w.heroes.filter(h=>h.owned).length<=MAX)
@@ -89,6 +89,7 @@ export function decode(raw:string):World{
   w.heroes.forEach((h,i)=>{
     const r=w.regions.find(a=>a.id===h.regionId)
     ensure(r&&open(r,h)&&h.id===i+1&&validName(h.name)&&uint(h.faction,factions.length-1)&&uint(h.race,data.factions.length-1)&&uint(h.affinity,elements.length-1))
+    if(!old)ensure(h.life&&h.exploration&&h.build&&Object.hasOwn(h,'homeCamp'))
     if(!Object.hasOwn(h,'homeCamp'))h.homeCamp=h.race
     ensure(uint(h.homeCamp,data.factions.length-1))
     if(!Object.hasOwn(h,'skill'))h.skill=''
@@ -111,13 +112,24 @@ export function decode(raw:string):World{
     ensure(h.contract===null||w.regions.some(a=>a.id===h.contract!.place)&&uint(h.contract.progress,2))
   })
   ensure(Array.isArray(w.crowns)&&w.crowns.length===factions.length&&w.crowns.every((n,i)=>n===0||uint(n,w.heroes.length)&&n>0&&w.heroes[n-1].mode!=='dormant'&&w.heroes[n-1].faction===i&&w.heroes[n-1].level>=3))
-  for(const h of w.heroes)validateLife(w,h)
+  for(const h of w.heroes){
+    validateLife(w,h)
+    ensure(!w.crowns.includes(h.id)||h.life.titles[0]?.end===null)
+  }
   if(!Object.hasOwn(w,'duels'))w.duels=[] // initial F01 worlds
   validateDuels(w)
   ensure(Array.isArray(w.news)&&w.news.length<=80&&w.news.every(n=>uint(n.time,w.tick)&&typeof n.msg==='string'&&n.msg.length<=200))
   if(old){w.v=3;initialize(w)}
   validateCiv(w)
-  ensure(JSON.stringify(w).length<=SAVE_LIMIT-80000,'Insufficient save space for future history.')
+  // Charge fixed data separately so a growing history cannot consume its own reserve.
+  const size=JSON.stringify(w).length
+  ensure(size<=SAVE_LIMIT)
+  if(size>50000){
+    const fixed={...w,civ:null,news:[],duels:[],heroes:[],
+      regions:w.regions.map(r=>[r.pack,r.terrain])}
+    const skills=w.addons.flatMap(a=>a.tree?.nodes??[]).reduce((n,b)=>n+24*(b.id.length+20),0)
+    ensure(JSON.stringify(fixed).length+skills<=180000,'Insufficient save space for future history.')
+  }
   return w
 }
 type Store=Pick<Storage,'getItem'|'setItem'>

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {createWorld,tick,switchHero,player,command,trial,install} from '../src/engine.ts'
 import {load,save,slots,oldSlots,decode,stagePack} from '../src/storage.ts'
 import {events,record,audit,daily,service} from '../src/civ.ts'
-import {bundled} from '../src/regions.ts'
+import {bundled,data} from '../src/regions.ts'
 import old from './fixtures/f03-legacy-v2.json' with {type:'json'}
 const fresh=(seed=1)=>createWorld(seed,'Sky',0,0)
 const run=(w,n)=>{while(n-->0)tick(w,{})}
@@ -118,6 +118,7 @@ test('campaign supply follows households, only one transfer and bounded deadline
   assert.equal(a.food,0);assert.equal(s.unrest,15)
   const p=w.civ.pairs[0]
   p.war.progress=3
+  w.regions[0].influence[0]=8
   s.service[0]=s.pressure[0]=3
   w.tick=1199
   const b=reload(w)
@@ -170,4 +171,55 @@ test('mobilization waits for tick 900 of protection for either human seat',()=>{
     assert.equal(w.civ.crises[0].phase,'trial')
     assert.deepEqual(reload(w),w)
   }
+})
+import {factionPack} from './faction-pack.mjs'
+import {contact,treaty} from '../src/civ.ts'
+import {story,banner} from '../src/chronicle.ts'
+test('paired protections are local, simultaneous rivals can reserve only one war per site',()=>{
+  const w=stagePack(fresh(),factionPack(1,1)),c=w.civ,s=c.sites[0],area=w.regions[0]
+  const visitor=player(w)
+  assert.ok(command(w,visitor,'pledge-test.polity1:house0'))
+  area.controller=1;s.tier=1;s.homes=2
+  const left=contact(w,0,1),right=contact(w,1,2)
+  Object.assign(left,{state:'truce',end:600})
+  w.tick=599
+  assert.equal(service(w,w.heroes[1],0),false)
+  assert.ok(service(w,visitor,0));assert.ok(!treaty(w,2,1))
+  assert.equal(area.controller,1)
+  w.tick=600
+  assert.ok(service(w,w.heroes[1],0))
+  for(const a of [0,2]){
+    c.realms[a].claim=0;c.realms[a].streak=1
+    area.influence[a]=7;s.service[a]=s.pressure[a]=3
+  }
+  left.score=right.score=-60
+  daily(w,new Map(),{})
+  assert.equal(c.pairs.filter(p=>p.war).length,1)
+  assert.equal(area.controller,1)
+  assert.deepEqual(w,reload(w))
+  const wrong=reload(w),p=wrong.civ.pairs.find(p=>p.b===1&&!p.war||p.a===1&&!p.war)
+  Object.assign(p,{state:'war',end:3600,war:{att:p.a===1?2:0,site:0,start:600,progress:0}})
+  assert.throws(()=>reload(wrong))
+})
+test('chronicler rolls once at event 65 and resolves names through compatible revisions',()=>{
+  const pack=factionPack(2,1),w=stagePack(fresh(),pack)
+  for(let i=0;i<65;i++){w.tick=i;record(w,'aid',2,'relief',0,2,-1,0,1)}
+  assert.equal(w.civ.log[0][0],1)
+  const next=structuredClone(pack);next.version++;next.factions[0].name='ABCDEFGHIJKLMNOPQRSTUVWX'
+  const b=stagePack(w,next)
+  assert.ok(story(b,b.civ.log[0]).includes(next.factions[0].name))
+  assert.match(banner(w,0),/Frontier/)
+  const bad=reload(w);bad.civ.log[3][0]=0;assert.throws(()=>reload(bad))
+})
+test('abandonment waits three unprotected days and a returning member resets stewardship',()=>{
+  const w=stagePack(fresh(),factionPack(1,1)),r=w.regions[0],s=w.civ.sites[0]
+  r.controller=2;s.tier=1;s.homes=2
+  function close(){w.tick+=600;daily(w,new Map(),{trial:()=>'',commission:()=>0})}
+  w.pactUntil=600;close();close();close()
+  assert.equal(r.controller,2)
+  assert.ok(command(w,player(w),'pledge-test.polity1:house0'))
+  close();assert.equal(s.empty,0)
+  assert.ok(command(w,player(w),'pledge-'+data.factions[0].id))
+  close();close();assert.equal(r.controller,2)
+  close();assert.equal(r.controller,-1);assert.equal(s.tier,0)
 })
