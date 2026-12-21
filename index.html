@@ -519,15 +519,64 @@ function cast(w      ,h     ,n        ){
   if(n.effect==='veil')b.veil=w.tick+4+2*rank
   return rank
 }
-// A policy may choose a slot. It cannot grant a cast or bypass cooldowns.
-function tactic(w      ,h     ,distance       ){
-  for(let i=0;i<3;i++){
-    const n=available(w,h,i)
-    if(n&&(offensive(n)?distance<=reach(n):distance<=3&&h.build.block<=w.tick&&h.build.veil<=w.tick))return i
+// Graphs are acyclic at registration. Resolve a whole branch before spending
+// anything, including when the last prerequisite needs the opposite mastery.
+function expansionGoal(w      ,h     ,firstRank        ){
+  const memo=new Map                     ()
+  function next(n        )             {
+    if(memo.has(n.id))return memo.get(n.id)
+    let step             =n
+    if(h.level<n.level||n.path&&n.path!==h.path)step=null
+    else for(const [id,rank] of Object.entries(n.requires)){
+      if(h.build.ranks[id]>=rank)continue
+      const parent=next(lookup(w,id) )
+      if(!parent){step=null;break}
+      if(step===n)step=parent
+    }
+    memo.set(n.id,step)
+    return step
+  }
+  for(const pack of w.addons)for(const node of pack.tree?.nodes??[]){
+    const rank=h.build.ranks[node.id]??0
+    if(rank>=(firstRank?1:node.costs.length))continue
+    const step=next(node)
+    if(step)return step
   }
 }
+function trainingGoal(w      ,h     ){
+  const ward=h.path?h.path==='ward':h.persona==='Warden'
+  const primary=ward?'block':'lance',trait=ward?'hide':'edge',cap=ward?'veil':'storm'
+  const target=new Map               ()
+  function baseRank(order         ){
+    for(const key of order){
+      const id=data.id+':'+key,n=base.get(id)
+      const rank=(target.get(id)??0)+1
+      target.set(id,rank)
+      if((h.build.ranks[id]??0)<rank&&eligible(h,n))return n
+    }
+  }
+  // Keep the original base priorities. Try new branches before repeated ranks.
+  return baseRank([primary,trait,'wave',cap])??expansionGoal(w,h,true)??
+    baseRank([primary,cap,trait,primary,'wave','wave'])??expansionGoal(w,h,false)
+}
+// A policy may choose a slot. It cannot grant a cast or bypass cooldowns.
+function tactic(w      ,h     ,distance       ){
+  const b=h.build
+  const rotate=w.addons.length&&b.slots.some((id,i)=>i<3&&id&&!base.has(id))
+  let choice                 ,oldest=Infinity
+  for(let i=0;i<3;i++){
+    const n=available(w,h,i)
+    if(!n||(offensive(n)?distance>reach(n):distance>3||b.block>w.tick||b.veil>w.tick))continue
+    if(!rotate)return i
+    // Pack abilities in later slots must get a turn even if earlier slots
+    // alternate perfectly with the NPC's fixed decision interval.
+    const ready=b.ready[n.id]??0
+    if(ready<oldest){oldest=ready;choice=i}
+  }
+  return choice
+}
 
-return {skillVersion,freshBuild,nodes,lookup,validateTree,compatible,eligible,learn,put,validateBuild,registerBase,bonus,incoming,reach,offensive,available,cast,tactic}
+return {skillVersion,freshBuild,nodes,lookup,validateTree,compatible,eligible,learn,put,validateBuild,registerBase,bonus,incoming,reach,offensive,available,cast,trainingGoal,tactic}
 })();
 modules.fields = (() => {
 // One bounded local-clock effect per walkable tile. Never rewrite a map.
@@ -953,7 +1002,7 @@ modules.engine = (() => {
 // One deterministic 100 ms tick. Positions belong to exactly one local grid.
 const { data, BASE, VALE, spec, species, camp, gates, dist, key, tile, open, nextStep, neighbours, flood, validatePack, ensure } = modules.regions
 const { factionsIn, elementsIn, affinityOf, bossOf, creature, equipped, pinned } = modules.extensions
-const { freshBuild, skillVersion, learn, put, eligible, lookup, available, reach, offensive, bonus, incoming, cast, tactic } = modules.skills
+const { freshBuild, skillVersion, learn, put, trainingGoal, lookup, available, reach, offensive, bonus, incoming, cast, tactic } = modules.skills
 const { inscribe } = modules.fields
 
 
@@ -1250,35 +1299,28 @@ function line(r       ,a   ,b   ) {
 function candidates(r       ,h     ){
   return r.beasts.filter(b=>!b.spawn).sort((a,b)=>dist(a,h)-dist(b,h))
 }
-// Train through the same commands as a player. Reserve points for a chosen rank.
+// Choose one rank and pay through the same commands as a player. A failed
+// purchase reserves the points for the next level instead of spending them twice.
 function develop(w      ,h     ){
-  const guard=h.persona==='Warden',ward=h.path?h.path==='ward':guard
-  const primary=ward?'block':'lance',trait=ward?'hide':'edge',cap=ward?'veil':'storm'
-  // A reclaimed hero may already own unequipped skills, including pack nodes.
-  const plan=[primary,trait,'wave',cap,primary,cap,trait,primary,'wave','wave']
-  const target=new Map               ()
-  for(const key of plan){
-    const id='wob.base:'+key,n=lookup(w,id)
-    const rank=(target.get(id)??0)+1
-    target.set(id,rank)
-    if(h.build.ranks[id]>=rank||!eligible(h,n))continue
-    if(!command(w,h,'learn:'+id))return
-    if(!h.build.slots.includes(id)){
-      const i=n.kind==='passive'?3:h.build.slots.indexOf('')
-      if(i>=0&&i<=3&&!h.build.slots[i])command(w,h,'slot:'+i+':'+id)
-    }
+  const n=trainingGoal(w,h)
+  if(!n){
+    const guard=h.persona==='Warden'
+    command(w,h,h.power<4&&(h.persona==='Hunter'||h.power+(guard?1:0)<=h.guard)?'power':'guard')
     return
   }
-  for(const pack of w.addons)for(const n of pack.tree?.nodes??[]){
-    if(eligible(h,n)&&(h.build.ranks[n.id]??0)<n.costs.length){
-      if(command(w,h,'learn:'+n.id)&&!h.build.slots.includes(n.id)){
-        const slot=n.kind==='passive'?3:2
-        command(w,h,'slot:'+slot+':'+n.id)
-      }
-      return
-    }
+  if(!command(w,h,'learn:'+n.id)||h.build.slots.includes(n.id))return
+  const slots=h.build.slots,expansion=!n.id.startsWith(data.id+':')
+  if(n.kind==='passive'){
+    if(!slots[3]||expansion)command(w,h,'slot:3:'+n.id)
+    return
   }
-  command(w,h,h.power<4&&(h.persona==='Hunter'||h.power+(guard?1:0)<=h.guard)?'power':'guard')
+  let i=slots.slice(0,3).indexOf('')
+  if(i===-1&&expansion){
+    // A new variant can take the place of the same effect in a full loadout.
+    i=slots.findIndex(id=>lookup(w,id)?.effect===n.effect)
+    if(i===-1)i=2
+  }
+  if(i>=0)command(w,h,'slot:'+i+':'+n.id)
 }
 function brain(w      ,r       ,h     )       {
   h.life.goal=aim(w,h)

@@ -15,6 +15,7 @@
     "balance": "node tests/balance.mjs",
     "succession": "node tests/succession.mjs",
     "exploration": "node tests/exploration.mjs",
+    "expansion": "node tests/expansion.mjs",
     "pack": "node tools/pack.mjs",
     "background": "node tests/background.mjs",
     "profile": "node tests/performance.mjs",

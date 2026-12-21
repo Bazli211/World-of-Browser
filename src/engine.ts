@@ -1,7 +1,7 @@
 // One deterministic 100 ms tick. Positions belong to exactly one local grid.
 import { data, BASE, VALE, spec, species, camp, gates, dist, key, tile, open, nextStep, neighbours, flood, validatePack, ensure } from './regions.ts'
 import { factionsIn, elementsIn, affinityOf, bossOf, creature, equipped, pinned } from './extensions.ts'
-import { freshBuild, skillVersion, learn, put, eligible, lookup, available, reach, offensive, bonus, incoming, cast, tactic } from './skills.ts'
+import { freshBuild, skillVersion, learn, put, trainingGoal, lookup, available, reach, offensive, bonus, incoming, cast, tactic } from './skills.ts'
 import { inscribe } from './fields.ts'
 import type { Field } from './fields.ts'
 import type { Build } from './skills.ts'
@@ -298,35 +298,28 @@ function line(r:Region,a:XY,b:XY) {
 function candidates(r:Region,h:Hero){
   return r.beasts.filter(b=>!b.spawn).sort((a,b)=>dist(a,h)-dist(b,h))
 }
-// Train through the same commands as a player. Reserve points for a chosen rank.
+// Choose one rank and pay through the same commands as a player. A failed
+// purchase reserves the points for the next level instead of spending them twice.
 function develop(w:World,h:Hero){
-  const guard=h.persona==='Warden',ward=h.path?h.path==='ward':guard
-  const primary=ward?'block':'lance',trait=ward?'hide':'edge',cap=ward?'veil':'storm'
-  // A reclaimed hero may already own unequipped skills, including pack nodes.
-  const plan=[primary,trait,'wave',cap,primary,cap,trait,primary,'wave','wave']
-  const target=new Map<string,number>()
-  for(const key of plan){
-    const id='wob.base:'+key,n=lookup(w,id)!
-    const rank=(target.get(id)??0)+1
-    target.set(id,rank)
-    if(h.build.ranks[id]>=rank||!eligible(h,n))continue
-    if(!command(w,h,'learn:'+id))return
-    if(!h.build.slots.includes(id)){
-      const i=n.kind==='passive'?3:h.build.slots.indexOf('')
-      if(i>=0&&i<=3&&!h.build.slots[i])command(w,h,'slot:'+i+':'+id)
-    }
+  const n=trainingGoal(w,h)
+  if(!n){
+    const guard=h.persona==='Warden'
+    command(w,h,h.power<4&&(h.persona==='Hunter'||h.power+(guard?1:0)<=h.guard)?'power':'guard')
     return
   }
-  for(const pack of w.addons)for(const n of pack.tree?.nodes??[]){
-    if(eligible(h,n)&&(h.build.ranks[n.id]??0)<n.costs.length){
-      if(command(w,h,'learn:'+n.id)&&!h.build.slots.includes(n.id)){
-        const slot=n.kind==='passive'?3:2
-        command(w,h,'slot:'+slot+':'+n.id)
-      }
-      return
-    }
+  if(!command(w,h,'learn:'+n.id)||h.build.slots.includes(n.id))return
+  const slots=h.build.slots,expansion=!n.id.startsWith(data.id+':')
+  if(n.kind==='passive'){
+    if(!slots[3]||expansion)command(w,h,'slot:3:'+n.id)
+    return
   }
-  command(w,h,h.power<4&&(h.persona==='Hunter'||h.power+(guard?1:0)<=h.guard)?'power':'guard')
+  let i=slots.slice(0,3).indexOf('')
+  if(i===-1&&expansion){
+    // A new variant can take the place of the same effect in a full loadout.
+    i=slots.findIndex(id=>lookup(w,id)?.effect===n.effect)
+    if(i===-1)i=2
+  }
+  if(i>=0)command(w,h,'slot:'+i+':'+n.id)
 }
 function brain(w:World,r:Region,h:Hero):Action{
   h.life.goal=aim(w,h)

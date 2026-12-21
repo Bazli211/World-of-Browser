@@ -130,10 +130,59 @@ export function cast(w:World,h:Hero,n:NodeDef){
   if(n.effect==='veil')b.veil=w.tick+4+2*rank
   return rank
 }
+// Graphs are acyclic at registration. Resolve a whole branch before spending
+// anything, including when the last prerequisite needs the opposite mastery.
+function expansionGoal(w:World,h:Hero,firstRank:boolean){
+  const memo=new Map<string,NodeDef|null>()
+  function next(n:NodeDef):NodeDef|null{
+    if(memo.has(n.id))return memo.get(n.id)!
+    let step:NodeDef|null=n
+    if(h.level<n.level||n.path&&n.path!==h.path)step=null
+    else for(const [id,rank] of Object.entries(n.requires)){
+      if(h.build.ranks[id]>=rank)continue
+      const parent=next(lookup(w,id)!)
+      if(!parent){step=null;break}
+      if(step===n)step=parent
+    }
+    memo.set(n.id,step)
+    return step
+  }
+  for(const pack of w.addons)for(const node of pack.tree?.nodes??[]){
+    const rank=h.build.ranks[node.id]??0
+    if(rank>=(firstRank?1:node.costs.length))continue
+    const step=next(node)
+    if(step)return step
+  }
+}
+export function trainingGoal(w:World,h:Hero){
+  const ward=h.path?h.path==='ward':h.persona==='Warden'
+  const primary=ward?'block':'lance',trait=ward?'hide':'edge',cap=ward?'veil':'storm'
+  const target=new Map<string,number>()
+  function baseRank(order:string[]){
+    for(const key of order){
+      const id=data.id+':'+key,n=base.get(id)!
+      const rank=(target.get(id)??0)+1
+      target.set(id,rank)
+      if((h.build.ranks[id]??0)<rank&&eligible(h,n))return n
+    }
+  }
+  // Keep the original base priorities. Try new branches before repeated ranks.
+  return baseRank([primary,trait,'wave',cap])??expansionGoal(w,h,true)??
+    baseRank([primary,cap,trait,primary,'wave','wave'])??expansionGoal(w,h,false)
+}
 // A policy may choose a slot. It cannot grant a cast or bypass cooldowns.
 export function tactic(w:World,h:Hero,distance:number){
+  const b=h.build
+  const rotate=w.addons.length&&b.slots.some((id,i)=>i<3&&id&&!base.has(id))
+  let choice:number|undefined,oldest=Infinity
   for(let i=0;i<3;i++){
     const n=available(w,h,i)
-    if(n&&(offensive(n)?distance<=reach(n):distance<=3&&h.build.block<=w.tick&&h.build.veil<=w.tick))return i
+    if(!n||(offensive(n)?distance>reach(n):distance>3||b.block>w.tick||b.veil>w.tick))continue
+    if(!rotate)return i
+    // Pack abilities in later slots must get a turn even if earlier slots
+    // alternate perfectly with the NPC's fixed decision interval.
+    const ready=b.ready[n.id]??0
+    if(ready<oldest){oldest=ready;choice=i}
   }
+  return choice
 }
