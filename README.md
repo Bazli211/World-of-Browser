@@ -2,26 +2,41 @@
 
 ![A fire knight at sunset above the Vale](docs/vale.png)
 
-A small, offline sandbox RPG. Start a second hero in the same world and your first can keep fighting, gain levels and become the ruler you have to beat.
+A lightweight, offline-first sandbox RPG. Start a second hero in the same world and your first can keep fighting, gain levels and become the ruler you have to beat.
 
 ## Play
 
 1. Download [index.html](https://github.com/Bazli211/World-of-Browser/raw/refs/heads/main/index.html) and open the saved file in a modern browser. All code, artwork and sounds are included. If GitHub shows the source, select **Download raw file**.
 2. Pick a name, Human or Demon, and one of four elements. Tap a monster to follow and attack it. Recover beside your faction's campfire.
-3. At level 3, open **Crowns** to claim a vacant title or challenge the ruler. The simulation continues after you win.
-4. Open **Legacy** and choose **Roam freely** or **Go dormant** before switching characters. Roaming heroes spend skill points and can gain or lose titles. Dormant heroes relinquish office and stop acting. You can reclaim either kind.
+3. At level 3, open **Crowns** to claim a vacant title or duel the ruler. Dodge incoming shots and hold Space to attack. The simulation continues after you win.
+4. Open **Travel** to walk to Ember Reach. Press **J** to accept a hunt. Return to camp to forge weapons or buy tonics.
+5. Open **Legacy** and choose **Roam freely** or **Go dormant** before switching characters. Roaming heroes spend skill points and can gain or lose titles. Dormant heroes relinquish office and stop acting. You can reclaim either kind.
 
 | Action | Controls |
 | --- | --- |
 | Move or chase a foe | WASD, arrow keys, or tap a destination or creature |
 | Attack a nearby target | Hold Space or tap Attack |
 | Burst around the hero | Q |
-| Invest a skill point | K |
+| Invest a skill point or choose a mastery path | K |
+| Travel and map packs | M |
+| Hunts, trading, crafting and memories | J |
+| Use a healing tonic | H |
+| Equip a moth or import a custom PNG/WebP | Menu → Companions |
 | Crowns and chronicle | C |
 | Switch or reclaim a hero | L |
 | Pause, help, sound, ASCII view, save export and import | Esc or Menu |
 
-The prototype keeps one local world with up to eight playable heroes and two independent rivals. Time stops while the page is hidden, closed or in a menu. **Export world** saves a portable JSON file. Browser storage can be unavailable or tied to the file's path. Export before moving the game, replacing a world or clearing browser data. Use one tab per world.
+Local play keeps one world with up to eight playable heroes and two independent rivals. Time stops while the page is hidden, closed or in a menu. **Export world** saves a portable JSON file. Browser storage can be unavailable or tied to the file's path. Export before moving the game, replacing a world or clearing browser data. Use one tab per world.
+
+### Moving an older world
+
+Export your existing world from the old HTML before changing files. Open the new HTML and use **Import save**. If the browser has the earlier save at the same path, choose **Continue journey**. The original Vale is preserved. Use **M → Add Ember Reach** to add the expansion. New worlds start with both regions.
+
+### Optional ways to play
+
+- **Windows** · Open [Game tests](https://github.com/Bazli211/World-of-Browser/actions/workflows/test.yml) and select the Windows artifact on a successful run, or use Windows PowerShell to run `./desktop/build.ps1` with the .NET Framework compiler installed. The unsigned launcher embeds the offline HTML, extracts it under `%LOCALAPPDATA%\WorldOfBrowser` and opens an Edge app window or the default browser. Browser saves can differ by path. Import your exported world when moving to the launcher.
+- **Private two-player room** · Follow the [hosting guide](docs/hosting.md). The server is optional and uses a separate world.
+- **Map creators** · Use the [pack guide](docs/packs.md) and run `npm run pack` to validate content.
 
 ## Develop
 
@@ -31,11 +46,14 @@ Use Node.js 24. No package installation is needed for the build or simulation te
 npm run build
 npm run check
 npm run matchups
-npm run soak
+npm run balance
+npm run succession
+npm run profile
+node tests/soak.mjs 60000
 ```
 
 The build removes erasable TypeScript syntax. It does not run a static type checker. The optional `npm run browser` smoke test needs Chrome on the path as `google-chrome`, or the full executable path in `CHROME_BIN`. It uses a disposable profile.
 
-Read [the prototype architecture](docs/architecture.md) for the simulation rules, limits and roadmap. See [verification](docs/verification.md) for reproducible checks. The game is an early single-player prototype. Multiplayer, external content packs, desktop packaging and pets remain future work.
+Read [the prototype architecture](docs/architecture.md) for the simulation rules, limits and roadmap. See [verification](docs/verification.md) for reproducible checks. The game is a prototype. See the roadmap for remaining work.
 
 [MIT license](LICENSE)

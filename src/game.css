@@ -63,8 +63,8 @@ small,#footer{font:12px/1.4 var(--mono);color:var(--soft)}
 #map{width:100%;outline:none;cursor:crosshair;touch-action:manipulation}
 #notice{position:absolute;top:6%;left:50%;transform:translateX(-50%);background:#171122ec;box-shadow:0 2px 0 #0004;border:1px solid #c68e60;text-align:center;padding:7px 16px;pointer-events:none;font-size:16px;width:max-content;max-width:90%}
 #notice:empty{display:none}
-#belt{flex-wrap:wrap;padding:16px 0 10px;gap:8px}
-#belt button{flex:auto;height:48px;font-size:17px;padding:8px 5px;white-space:nowrap}
+#belt{display:grid;grid-template-columns:repeat(7,1fr);padding:16px 0 10px;gap:8px}
+#belt button{min-width:0;height:48px;font-size:17px;padding:8px 5px;white-space:nowrap}
 kbd{font:11px var(--mono);padding:2px 5px;border:1px solid #806250;border-bottom-width:2px;background:#181526;color:#edcca1;border-radius:3px}
 #footer{justify-content:space-between;min-height:20px}
 #saved{color:#99c899}
@@ -104,7 +104,7 @@ dialog .x{position:absolute;top:12px;right:13px;padding:0;min-height:30px;width:
  .identity strong,.time strong{font-size:17px}.identity{flex:1.7}.time{flex:auto}
  #face{height:36px;width:36px}.identity{gap:6px}.bars{order:4;width:100%;grid-template-columns:1fr 1fr}
  #menuButton{min-height:36px;padding:6px 10px}#menuButton span,kbd{display:none}
- #belt{gap:5px;flex-wrap:wrap;padding:12px 0 6px}#belt button{font-size:15px;height:43px;gap:5px}
+ #belt{display:flex;gap:5px;flex-wrap:wrap;padding:12px 0 6px}#belt button{flex:1 1 22%;font-size:15px;height:43px;gap:5px}
  #attack,#burst{min-width:45%}#footer{align-items:flex-start;gap:10px;font-size:11px}
  #saved{white-space:nowrap}#notice{font-size:13px;padding:5px 10px}
 }
@@ -112,3 +112,6 @@ dialog .x{position:absolute;top:12px;right:13px;padding:0;min-height:30px;width:
  #field{overflow:hidden}
  #map{width:168%;max-width:none}
 }
+@media(min-width:761px) and (max-width:1280px){#belt kbd{display:none}#belt button{font-size:15px}}
+#modal input[type=number]{max-width:72px;background:#211627;color:#ffdfa3;padding:6px;border:1px solid #866251}
+@media(min-width:761px){#belt:has(#legacy[hidden]){grid-template-columns:repeat(6,1fr)}}

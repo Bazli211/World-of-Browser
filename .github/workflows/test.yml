@@ -17,3 +17,23 @@ jobs:
         run: npm run check
       - name: Exercise standalone file in Chrome
         run: npm run browser
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build Windows launcher and verify embedded game
+        shell: powershell
+        run: |
+          ./desktop/build.ps1
+          $run = Start-Process ./desktop/out/World-of-Browser.exe -ArgumentList '--verify' -Wait -PassThru
+          if ($run.ExitCode -ne 0) { throw 'Extraction failed' }
+          $actual = Get-FileHash "$env:LOCALAPPDATA\WorldOfBrowser\index.html"
+          if ($actual.Hash -ne (Get-FileHash ./index.html).Hash) { throw 'Embedded HTML differs' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: World-of-Browser-Windows
+          path: desktop/out/World-of-Browser.exe
+          retention-days: 14

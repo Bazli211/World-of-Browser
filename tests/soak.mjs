@@ -27,5 +27,6 @@ for(let seed=1;seed<=16;seed++){
   if(w.heroes[0].wins)crowns++
   kills+=w.heroes[0].kills
 }
+assert.equal(crowns,16)
 first.sort((a,b)=>a-b)
 console.log({worlds:16,ticksPerWorld:ticks,formerRulers:crowns,formerHeroKills:kills,firstCrownSeconds:first,largestSaveChars:size})

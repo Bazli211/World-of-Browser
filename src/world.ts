@@ -1,3 +1,6 @@
+import { follower } from './pets.ts'
+import { ring } from './arena.ts'
+import type { Duel } from './arena.ts'
 import { player, region } from './engine.ts'
 import { data, camp, tile, species, spec, gates } from './regions.ts'
 import type { XY } from './regions.ts'
@@ -134,6 +137,7 @@ export function paint(c:C,base:HTMLCanvasElement,w:World,ascii:boolean,now:numbe
     if(h.regionId!==rmap.id||h.mode==='dormant')continue
     const x=h.x*16,y=h.y*16,hero=h===player(w),tint=data.elements[h.affinity].color
     if(hero){
+      follower(c,h,ascii,now,w.tick)
       glow(c,x+8,y+8,22,'#ffca4477')
       for(const a of [0,1])for(const b of [0,1]){
         box(c,x-1+a*14,y-1+b*17,4,1,'#ffdd76');box(c,x-1+a*17,y-1+b*14,1,4,'#ffdd76')
@@ -167,5 +171,47 @@ export function paint(c:C,base:HTMLCanvasElement,w:World,ascii:boolean,now:numbe
       const yy=y-9-Math.floor(t*12)-(e.kind==='level'?10:0)
       glyph(c,e.label,x+1,yy+1,'#161321',9);glyph(c,e.label,x,yy,e.tint,9)
     }
+  }
+}
+
+// The same 15 × 9 arena is used on every map and for both factions.
+export function paintArena(c:C,w:World,d:Duel,ascii:boolean,now:number){
+  const lead=player(w),S=24
+  const x=(p:XY)=>p.x*S+S/2,y=(p:XY)=>p.y*S+S/2
+  for(let j=0;j<ring.height;j++)for(let i=0;i<ring.width;i++){
+    const rim=!i||!j||i===ring.width-1||j===ring.height-1
+    box(c,i*S,j*S,S,S,'#171528')
+    box(c,i*S,j*S,S-1,S-1,rim?'#493249':(i+j)%2?'#2f263e':'#342942')
+    if(rim)glyph(c,'·',i*S+12,j*S+16,'#f2b86c')
+  }
+  const centre=c.canvas.width/2
+  if(!ascii){
+    glow(c,centre,108,82,'#a957493f')
+    for(const radius of [48,52,89]){
+      c.beginPath();c.strokeStyle='#b79b654d';c.arc(centre,108,radius,0,Math.PI*2);c.stroke()
+    }
+    glyph(c,'♛',centre,120,'#95745355',40)
+  }
+  for(const f of d.fighters){
+    const h=w.heroes[f.id-1],mine=h===lead,tint=data.elements[h.affinity].color
+    const cx=x(f),cy=y(f)
+    if(ascii)glyph(c,mine?'@':'R',cx,cy+6,mine?'#ffdc7b':tint,18)
+    else{
+      glow(c,cx,cy,19,tint+'66')
+      disk(c,cx,cy+7,9,3,'#181221')
+      sprite(c,heroBody,cx-5,cy-6,['#130d26','#302541',mine?'#a66b36':'#99455c',mine?'#ffe08c':'#e87681','#fff3be',tint],1,cx>centre)
+    }
+    if(d.age>0&&f.pulse>d.age+30){
+      c.beginPath();c.strokeStyle=tint;c.arc(cx,cy,(36+d.age-f.pulse)*14,0,2*Math.PI);c.stroke()
+    }
+    const lx=Math.max(25,Math.min(c.canvas.width-25,cx)),ly=cy<25?cy+20:cy-11
+    box(c,lx-24,ly-9,48,12,'#140d23')
+    glyph(c,mine?'YOU':h.name.slice(0,9),lx,ly-1,mine?'#ffde7e':'#ffe5ee',8)
+    box(c,lx-21,ly+1,42*f.hp/f.cap,2,mine?'#80d6a4':'#ff7869')
+  }
+  for(const shot of d.shots){
+    const p=shot.path[0],colour=data.elements[w.heroes[d.fighters[shot.side].id-1].affinity].color
+    if(ascii)glyph(c,'*',x(p),y(p)+6,colour)
+    else{glow(c,x(p),y(p),12,colour+'bb');disk(c,x(p),y(p),4,4,colour);box(c,x(p)-1,y(p)-1,3,3,'#ffffee')}
   }
 }

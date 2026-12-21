@@ -1,11 +1,13 @@
-import { HZ, MAX, tick, createWorld, switchHero, trial, ready, day, upgrade, player, maxHP, needed, validName, region, install } from './engine.ts'
+import { selectPet, petName, restorePet, importPet } from './pets.ts'
+import { duelFor, ring } from './arena.ts'
+import { command, atCamp, HZ, MAX, tick, createWorld, switchHero, ready, day, player, maxHP, needed, validName, region, install } from './engine.ts'
 import { data, gates, dist, open, spec, species, bundled } from './regions.ts'
 import type { Pack } from './regions.ts'
 import type { XY } from './regions.ts'
 import type { World, Action } from './engine.ts'
-import { load, save, decode, SAVE_LIMIT } from './storage.ts'
+import { stagePack, load, save, decode, SAVE_LIMIT } from './storage.ts'
 import { logo, icon, champion, vista } from './art.ts'
-import { background, paint } from './world.ts'
+import { background, paint, paintArena } from './world.ts'
 import type { Visual } from './world.ts'
 
 const el=(id:string)=>document.getElementById(id)!
@@ -113,11 +115,37 @@ function notify(msg:string,duration=3000){
   el('notice').textContent=msg
   noticeUntil=performance.now()+duration
 }
+// Network transport exists only in the self-hosted page. The standalone file never connects.
+type Session={input:(a:Action)=>void,command:(id:string)=>void,start:(read:(raw:string)=>void,status:(message:string)=>void)=>void}
+const session=(window as Window & {wobSession?:Session}).wobSession
+function receive(raw:string){
+  const w=decode(raw),h=player(w)
+  const prev=world,old=prev&&player(prev)
+  el('saved').textContent='Hosted · '+h.name
+  if(!old||!prev||old.regionId!==h.regionId||prev.worldId!==w.worldId){start(w);return}
+  if(w.tick===prev.tick)return
+  const duel=duelFor(w,h),before=duelFor(prev,old)
+  if(!!duel!==!!before){
+    if(modal.open)modal.close()
+    clearInput();notify(w.news[0].msg)
+  }
+  if(h.falls!==old.falls){clearInput();notify('Recovered at camp')}
+  if(h.level!==old.level)notify('Level '+h.level+'! Open Skills.')
+  if(prey!==undefined&&region(w).beasts[prey].spawn)prey=undefined
+  const position=duel?.fighters.find(f=>f.id===h.id)??h
+  if(goal&&!dist(position,goal))goal=undefined
+  world=w;update()
+}
+function status(message:string){
+  if(!world)panel.textContent=message
+  else el('saved').textContent=message
+}
 function clearInput(){
+  session?.input({})
   held.clear();next={};route=undefined;prey=undefined;goal=undefined;lag=0
 }
 function persist(){
-  if(!world||!screenTitle.hidden)return
+  if(session||!world||!screenTitle.hidden)return
   try{
     save(localStorage,world)
     el('saved').textContent='Saved locally';el('saved').style.color=''
@@ -126,7 +154,9 @@ function persist(){
   }
 }
 function start(w:World,terrain=background(w,ascii)){
-  world=cached=w;shifted=false
+  if(!session)cached=w
+  world=w;shifted=false
+  el('legacy').hidden=!!session
   if(modal.open)modal.close()
   screenTitle.hidden=true;el('play').hidden=false
   window.scrollTo(0,0)
@@ -149,14 +179,16 @@ function change(id:string,text:string){
 function update(){
   if(!world)return
   const w=world,h=player(w)
-  const remaining=Math.max(0,Math.ceil((h.burst-w.tick)/10))
+  const d=duelFor(w,h),f=d?.fighters.find(a=>a.id===h.id)
+  const remaining=Math.max(0,Math.ceil((d&&f?f.pulse-d.age:h.burst-w.tick)/10))
+  for(const id of ['travel','legacy','skills','journal','crowns'])(el(id) as HTMLButtonElement).disabled=!!d
   change('name',html(h.name)+' · Lv. '+h.level)
   change('info',factions[h.race].name+' / '+elements[h.affinity].name)
-  change('place',html(spec(region(w)).name))
-  change('day','Day '+day(w))
-  change('hpText',h.hp+' / '+maxHP(h)+' HP')
+  change('place',d?'Crown trial':html(spec(region(w)).name))
+  change('day',d?Math.ceil((ring.duration-d.age)/10)+'s left':'Day '+day(w))
+  change('hpText',(f?.hp??h.hp)+' / '+(f?.cap??maxHP(h))+' HP')
   change('xpText',h.xp+' / '+needed(h)+' XP')
-  el('hp').style.width=(100*h.hp/maxHP(h))+'%'
+  el('hp').style.width=(f?100*f.hp/f.cap:100*h.hp/maxHP(h))+'%'
   el('xp').style.width=(100*h.xp/needed(h))+'%'
   change('burst',(remaining?'Burst · '+remaining+'s':'Burst')+' <kbd>Q</kbd>')
   ;(el('burst') as HTMLButtonElement).disabled=remaining>0
@@ -164,11 +196,20 @@ function update(){
   el('skills').classList.toggle('selected',h.points>0)
   change('crowns',(w.crowns.includes(h.id)?'Ruler':ready(w,h)?'Challenge':'Crowns')+' <kbd>C</kbd>')
   el('crowns').classList.toggle('selected',ready(w,h)&&!w.crowns.includes(h.id))
-  change('tip',window.innerWidth<=760?'Tap ground to move or a foe to hunt.':'WASD to move · Hold Space to attack · Click a foe to hunt · Esc for menu')
+  change('tip',d?'Dodge, hold Space to fire · Q within 3 tiles':window.innerWidth<=760?'Tap ground to move or a foe to hunt.':'WASD to move · Hold Space to attack · Click a foe to hunt · Esc for menu')
 }
 function draw(t:number){
   if(!world)return
   const h=player(world),r=region(world),W=r.width
+  const duel=duelFor(world,h)
+  if(duel){
+    if(map.width!==ring.width*24||map.height!==ring.height*24){map.width=ring.width*24;map.height=ring.height*24}
+    map.style.transform='';map.style.width='100%'
+    paintArena(map.getContext('2d')!,world,duel,ascii,t)
+    return
+  }
+  map.style.width=''
+  if(map.width!==base.width||map.height!==base.height){map.width=base.width;map.height=base.height}
   effects=effects.filter(f=>t-f.time<600)
   paint(map.getContext('2d')!,base,world,ascii,t,effects,goal||(prey!==undefined?r.beasts[prey]:undefined))
   const max=map.clientWidth-el('field').clientWidth
@@ -177,13 +218,22 @@ function draw(t:number){
 }
 function advance(t:number){
   const w=world!,h=player(w),prior=w.news[0],fall=h.falls,lvl=h.level
-  const priorRegion=h.regionId
+  const priorRegion=h.regionId,duel=duelFor(w,h)
   const input:Action={...next,goal,prey,travel:route}
   next={}
   const dir=[...held].reverse().find(k=>moves[k])
   if(dir)[input.dx,input.dy]=moves[dir]
   if(held.has(' '))input.attack=true
+  if(session){session.input(input);return}
   const fx=tick(w,input)
+  const current=duelFor(w,h)
+  if(current||duel){
+    if(!current||!duel){
+      clearInput();effects=[];notify(w.news[0].msg);persist()
+    }else if(goal&&!dist(current.fighters.find(f=>f.id===h.id)!,goal))goal=undefined
+    if(w.tick%50===0)persist()
+    update();return
+  }
   if(h.regionId!==priorRegion){start(w);notify('Entered '+spec(region(w)).name);return}
   if(prey!==undefined&&region(w).beasts[prey].spawn)prey=undefined
   if(goal&&dist(goal,h)===0)goal=undefined
@@ -220,22 +270,66 @@ function guide(){
   dialog('Field guide','<h3>Travel</h3><p>Open Travel with M or tap a blue gate (&gt;). The hero walks to the crossing. Click another tile to cancel. Gates connect regions in both directions. Existing worlds can enable Ember Reach in Travel.</p><h3>Win a crown</h3><p>Hunt the creatures with red marks to earn XP. At level 3, open Crowns to claim a vacant title or challenge its holder. You can keep playing as ruler.</p>'+
     '<h3>Explore and fight</h3><p>Move with WASD, arrows or a tap. Cross water on bridges. Click a creature to chase it and cast until it falls. Hold Space for the nearest clear shot within 6 tiles. Q releases a burst within 3 tiles every 6 seconds.</p>'+
     '<p>Humans hit harder at 4–6 tiles. Demons hit harder at 1–2 tiles. Trees and rocks block magic. Heal at your starting camp. Defeat returns you there with all progress intact.</p>'+
+    '<h3>Combinations</h3><p>Water on a burning foe causes steam damage. Earth holds a chilled foe in mud for longer. Air can scatter fire onto fresh grass.</p>'+
+    '<h3>Journal and mastery</h3><p>Open J for hunts and your pack. Forge and trade at camp. H drinks a tonic. At level 3 with 12 hits, pick a permanent path in Skills.</p>'+
     '<h3>Leave a legacy</h3><p>Press L to create or reclaim a hero. Let the previous hero roam and earn a title or keep them safely dormant. The world pauses in menus and while closed.</p>'+
     '<p>K opens Skills, C opens Crowns, and Esc pauses. In ASCII mode, @ marks you, H and D roam, s, b and w are foes, + marks a camp, and = marks a bridge.</p>'+
     btn('close','Got it','primary'))
 }
+const petInput=el('petInput') as HTMLInputElement
+function pets(message=''){
+  dialog('Companions','<p>Following you · '+petName()+'</p><div class="pair">'+btn('moth','Moon moth')+btn('none','No pet')+'</div>'+
+    '<h3>Custom sprite</h3><p>Choose your own PNG or WebP under 2 MB. Use 1 × 1 for a single image. For a sheet, enter its full grid. The first row is idle, the second is movement.</p>'+
+    '<div class="pair"><label>Columns <input id="cols" type="number" min="1" max="16" value="1"></label><label>Rows <input id="rows" type="number" min="1" max="16" value="1"></label></div>'+
+    btn('custom','Choose sprite')+'<p>'+message+'</p><small>Cosmetic only. Stored in this browser, separate from worlds. ASCII mode uses &amp;.</small>',false)
+}
+petInput.onchange=async()=>{
+  const file=petInput.files?.[0]
+  if(!file)return
+  petInput.value=''
+  try{
+    const ok=await importPet(file,Number((el('cols') as HTMLInputElement).value),Number((el('rows') as HTMLInputElement).value))
+    pets(ok?'Saved on this device.':'Using for this session. Storage unavailable.')
+  }catch{pets('Check the image size and grid. Each cell must have whole pixel dimensions.')}
+}
 function menu(){
+  if(session){
+    dialog('Shared world','<p>The world keeps running while this menu is open. The host manages saves.</p><div class="stack">'+btn('close','Return','primary')+btn('guide','Field guide')+btn('pets','Companions')+btn('view',ascii?'Use pixel art':'Use ASCII')+btn('sound',music?'Mute sounds':'Enable sounds')+'</div>')
+    return
+  }
   dialog('Paused','<p style="text-align:center">Day '+day(world!)+' · World '+world!.seed+'</p><div class="stack">'+
-    btn('close','Resume','primary')+btn('guide','Field guide')+btn('view',ascii?'Switch to pixel art':'Switch to ASCII')+
+    btn('close','Resume','primary')+btn('guide','Field guide')+btn('pets','Companions')+btn('view',ascii?'Switch to pixel art':'Switch to ASCII')+
     btn('sound',music?'Mute sounds':'Enable sounds')+btn('export','Export world')+btn('import','Import world')+
     btn('home','Save and return to title')+'</div><p>'+el('saved').textContent+'. Export a copy before moving the HTML file or clearing browser data.</p>')
+}
+function journal(){
+  const w=world!,h=player(w),r=region(w),shop=atCamp(r,h)
+  const place=h.contract&&spec(w.regions.find(a=>a.id===h.contract!.place)!).name
+  const offer=(id:string,name:string,cost:string,ok:boolean)=>'<div class="row"><div>'+name+'<small>'+cost+'</small></div><button data-act="do-'+id+'"'+(ok?'':' disabled')+'>'+id[0].toUpperCase()+id.slice(1)+'</button></div>'
+  dialog('Field journal','<p>'+h.gold+' gold · '+h.ore+' ore · '+h.potions+' tonics · '+h.renown+' renown</p>'+
+    offer('drink','Healing tonic · H','Restore 60 HP',h.potions>0&&h.hp<maxHP(h))+
+    '<h3>Hunting board</h3>'+(h.contract?'<p>'+html(place!)+' · '+h.contract.progress+' of 3 creatures defeated</p>'+btn('do-abandon','Abandon hunt','link'):
+      '<p>Defeat 3 creatures in '+html(spec(r).name)+' for 12 gold and 1 renown.</p>'+btn('do-contract','Accept hunt'))+
+    '<h3>Camp workshop</h3><p>'+(shop?'Every second kill yields ore.':'Return to your camp to trade and forge.')+'</p>'+
+    offer('forge','Weapon · '+h.blade+'/3','3 ore · +2 damage',shop&&h.ore>=3&&h.blade<3)+
+    offer('sell','Sell one ore','Receive 4 gold',shop&&h.ore>0)+offer('buy','Healing tonic','6 gold · carry up to 5',shop&&h.gold>=6&&h.potions<5)+
+    '<h3>Memories</h3>'+(h.memories.map(m=>'<p>'+html(m)+'</p>').join('')||'<p>Complete a hunt, travel or win a crown to record a memory.</p>'))
+}
+function politics(w:World,h:Hero){
+  const r=region(w)
+  return '<h3>'+html(spec(r).name)+'</h3><p>Human '+r.influence[0]+' · Demon '+r.influence[1]+' · '+(r.controller===-1?'Unclaimed':factions[r.controller].name+' control')+'</p>'+
+    '<p>Each kill shifts influence. Reach six to hold the region and earn one extra gold per kill.</p>'+
+    (w.pactUntil>w.tick?'<p>Truce · '+Math.ceil((w.pactUntil-w.tick)/10)+'s remaining</p>':w.crowns.includes(h.id)?'<p>A truce protects both sides’ territory for one day. Costs 2 renown.</p>'+(h.renown>=2?btn('do-pact','Sign truce'):''):'')
 }
 function skills(){
   const h=owner()!,name=factions[h.race].discipline
   dialog(name,'<p>'+html(h.name)+' · Level '+h.level+' · '+h.kills+' kills · '+h.points+' free points</p><p>Each level gives one skill point.</p>'+
     ['power','guard'].map((k,i)=>'<div class="row"><div><b>'+(i?(h.race?'Iron hide':'Fortitude'):(h.race?'Fangs':'Precision'))+' · '+(i?h.guard:h.power)+'</b><small>'+(i?'+20 maximum HP':'+3 attack damage · max 4')+'</small></div>'+
       '<button data-act="'+k+'"'+(!h.points||!i&&h.power>=4?' disabled':'')+'>Train</button></div>').join('')+
-    '<h3>'+elements[h.affinity].skill+'</h3><p>'+elements[h.affinity].effect+' '+(h.race?'Bonus damage within two tiles.':'Bonus damage from four tiles away.')+'</p>'+btn('close','Return to the world','primary'))
+    '<h3>'+elements[h.affinity].skill+'</h3><p>'+elements[h.affinity].effect+' '+(h.race?'Bonus damage within two tiles.':'Bonus damage from four tiles away.')+'</p>'+
+    '<h3>Mastery · '+h.mastery+' hits</h3>'+(h.path?'<p>'+ (h.path==='fury'?'Fury · +5 attack':'Ward · +35 HP')+'</p>':
+      h.mastery>=12&&h.level>=3?'<p>Choose one permanent path.</p><div class="pair">'+btn('do-fury','Fury · +5 attack')+btn('do-ward','Ward · +35 HP')+'</div>':'<p>Reach level 3 and land 12 hits to choose a path.</p>')+
+    btn('close','Return to the world','primary'))
 }
 function crowns(){
   const w=world!,h=player(w)
@@ -245,14 +339,14 @@ function crowns(){
   dialog('The two crowns',factions.map((f,i)=>{
     const ruler=w.heroes.find(a=>a.id===w.crowns[i])
     return '<div class="row"><div><b>'+f.title+'</b><small>'+f.name+' realm</small></div><div>'+(ruler?html(ruler.name)+' · Lv. '+ruler.level:'Vacant')+'</div></div>'
-  }).join('')+'<p>Vacant titles are claimed immediately. Contested trials compare level, spent points and a random roll. Level and skill bonuses stop growing at 10. Ties favour the ruler. A loss costs 30 seconds of recovery.</p>'+
+  }).join('')+'<p>Vacant titles are claimed immediately. Fight a ruler in a 24-second trial. Move to dodge, attack within 10 tiles and burst within 3. Highest remaining HP percentage wins. Ties favour the ruler. A loss costs 30 seconds of recovery.</p>'+
     (msg?'<p>'+msg+'</p>':btn('trial',w.crowns[h.faction]?'Challenge ruler':'Claim title','primary'))+
-    '<h3>World chronicle</h3><div id="events">'+w.news.map(n=>'<p><em>D'+(1+Math.floor(n.time/600))+'</em>'+html(n.msg)+'</p>').join('')+'</div>')
+    politics(w,h)+'<h3>World chronicle</h3><div id="events">'+w.news.map(n=>'<p><em>D'+(1+Math.floor(n.time/600))+'</em>'+html(n.msg)+'</p>').join('')+'</div>')
 }
 function legacy(){
   const w=world!,h=player(w)
   const list=w.heroes.map(a=>'<div class="row"><div><b>'+html(a.name)+(w.crowns.includes(a.id)?' ♛':'')+' · Lv. '+a.level+'</b><small>'+factions[a.race].name+' / '+elements[a.affinity].name+' · '+a.kills+' kills</small><small>'+html(spec(region(w,a)).name)+' · '+a.persona+'</small><small>'+a.wins+' reigns · '+a.falls+' defeats</small></div>'+
-    (a===h?'You':a.owned?'<div><small>'+ (a.mode==='auto'?'Roaming':'Dormant')+'</small>'+btn('take'+a.id,'Reclaim')+'</div>':'NPC')+'</div>').join('')
+    (a===h?'You':duelFor(w,a)?'Dueling':a.owned?'<div><small>'+ (a.mode==='auto'?'Roaming':'Dormant')+'</small>'+btn('take'+a.id,'Reclaim')+'</div>':'NPC')+'</div>').join('')
   dialog('Your legacy',list+'<h3>When you switch</h3><p>Choose what happens to '+html(h.name)+'.</p><div class="pair">'+
     btn('auto','Roam freely',leave==='auto'?'selected':'')+btn('dormant','Go dormant',leave==='dormant'?'selected':'')+'</div><p>'+
     (leave==='auto'?'Your hero hunts, spends points, can fall in battle and can win or lose a crown.':'Your hero stops acting and gives up any title. Their skills, stats and history stay intact.')+'</p>'+
@@ -301,17 +395,18 @@ function atlas(){
       const d=spec(area),here=area===r
       const count=w.heroes.filter(h=>h.regionId===area.id&&h.mode!=='dormant').length
       const action=here?'Here':exits.some(g=>g.to===area.id)?btn('gate-'+area.id,'Travel'):'Indirect'
-      return '<div class="row"><div><b>'+html(d.name)+'</b><small>'+d.width+' × '+d.height+' · '+count+' present</small></div>'+action+'</div>'
-    }).join('')+'<h3>Region packs</h3><p>New regions attach to this world. Existing terrain stays intact.</p><div class="stack">'+
+      return '<div class="row"><div><b>'+html(d.name)+'</b><small>'+d.width+' × '+d.height+' · '+count+' present</small>'+(area.pack?'<small>'+html(area.pack.id)+' · v'+area.pack.version+'</small>':'')+'</div>'+action+'</div>'
+    }).join('')+(session?'<p>The host manages map packs.</p>':'<h3>Region packs</h3><p>New regions attach to this world. Existing terrain stays intact.</p><div class="stack">'+
     (w.regions.some(a=>a.pack?.id===bundled.id)?'':btn('bundled','Add Ember Reach'))+
-    btn('addpack','Import a map pack')+'</div>')
+    btn('addpack','Import or update a map pack')+'</div>'))
 }
 function previewPack(p:Pack){
   try{
-    const copy=structuredClone(world!)
-    const area=install(copy,p)
-    staged=decode(JSON.stringify(copy))
-    dialog('Add region','<h3>'+html(spec(area).name)+'</h3><p>'+html(p.id)+' · version '+p.version+'<br>'+area.width+' × '+area.height+' · '+area.beasts.length+' creatures</p><p>This adds a gate in '+html(spec(copy.regions.find(a=>a.id===p.link.from)!).name)+' and includes the pack in future saves.</p>'+btn('install','Add to this world','primary'),false)
+    const update=world!.regions.some(a=>a.pack?.id===p.id)
+    const copy=stagePack(world!,p)
+    const area=copy.regions.find(a=>a.pack?.id===p.id)!
+    staged=copy
+    dialog(update?'Update region':'Add region','<h3>'+html(spec(area).name)+'</h3><p>'+html(p.id)+' · version '+p.version+'<br>'+area.width+' × '+area.height+' · '+area.beasts.length+' creatures</p><p>'+html(p.author)+' · '+html(p.license)+'</p><p>'+(update?'The revised pack will replace the prior version in this world.':'This adds a gate in '+html(spec(copy.regions.find(a=>a.id===p.link.from)!).name)+'.')+' Export a backup before changing packs.</p>'+btn('install',update?'Apply update':'Add to this world','primary'),false)
   }catch{
     staged=undefined
     dialog('Cannot add region','<p>The pack conflicts with this world, needs a different version, or contains invalid terrain or definitions. No changes were made.</p>',false)
@@ -328,6 +423,23 @@ packInput.onchange=async()=>{
 }
 function action(id:string){
   tone()
+  if(session){
+    if(['home','legacy','export','import','bundled','install','addpack','newhero','create','replace','confirmImport'].includes(id)||id.startsWith('take'))return
+    if(id.startsWith('do-')||['power','guard','trial','drink'].includes(id)){
+      session.command(id.startsWith('do-')?id.slice(3):id)
+      if(modal.open)modal.close()
+      return
+    }
+  }
+  if(world&&duelFor(world,player(world))&&['journal','skills','travel','crowns','legacy','trial','drink'].includes(id))return
+  if(id.startsWith('do-')&&world){
+    const cmd=id.slice(3)
+    command(world,player(world),cmd);update()
+    if(cmd==='pact')crowns()
+    else if(cmd==='fury'||cmd==='ward')skills()
+    else journal()
+    return
+  }
   if(id.startsWith('race')){race=Number(id.slice(4));selectHero();return}
   if(id.startsWith('elem')){affinity=Number(id.slice(4));selectHero();return}
   if(id.startsWith('gate-')){walkTo(id.slice(5));return}
@@ -348,12 +460,24 @@ function action(id:string){
     case 'import':picker.click();break
     case 'confirmImport':if(imported){start(imported.world,imported.terrain);imported=undefined}break
     case 'export':exportWorld();break
+    case 'pets':pets();break
+    case 'moth':case 'none':pets(selectPet(id==='moth'?'Moon moth':'none')?'':'Using for this session. Storage unavailable.');break
+    case 'custom':petInput.click();break
     case 'menu':menu();break
     case 'view':ascii=!ascii;base=background(world!,ascii);draw(performance.now());modal.close();break
     case 'skills':skills();break
-    case 'guard':case 'power':upgrade(owner()!,id);update();skills();break
+    case 'guard':case 'power':command(world!,owner()!,id);update();skills();break
     case 'crowns':crowns();break
-    case 'trial':trial(world!,owner()!);update();crowns();break
+    case 'trial':
+      command(world!,owner()!,'trial');update()
+      if(duelFor(world!,owner()!)){modal.close();persist();notify('Dodge and fire · Burst within 3 tiles')}
+      else crowns()
+      break
+    case 'journal':journal();break
+    case 'drink':
+      if(command(world!,owner()!,'drink')){update();persist();notify('Used one tonic')}
+      else notify('Full health or no tonics')
+      break
     case 'travel':atlas();break
     case 'bundled':previewPack(bundled);break
     case 'addpack':packInput.click();break
@@ -382,6 +506,10 @@ map.addEventListener('click',e=>{
   if(paused()||!world)return
   const r=map.getBoundingClientRect(),place=region(world),W=place.width,H=place.height
   const p={x:Math.floor((e.clientX-r.left)*W/r.width),y:Math.floor((e.clientY-r.top)*H/r.height)}
+  if(duelFor(world,player(world))){
+    goal={x:Math.floor((e.clientX-r.left)*ring.width/r.width),y:Math.floor((e.clientY-r.top)*ring.height/r.height)}
+    return
+  }
   route=undefined
   const door=gates(world.regions,place.id).find(g=>!dist(g,p))
   if(door){walkTo(door.to);return}
@@ -401,7 +529,7 @@ window.addEventListener('keydown',e=>{
       else{route=undefined;prey=undefined;goal=undefined;[next.dx,next.dy]=moves[k]}
     }
   }else if(!e.repeat){
-    const key:Record<string,string>={q:'burst',k:'skills',c:'crowns',l:'legacy',m:'travel',escape:'menu'}
+    const key:Record<string,string>={q:'burst',k:'skills',c:'crowns',l:'legacy',m:'travel',j:'journal',h:'drink',escape:'menu'}
     if(key[k]){e.preventDefault();action(key[k])}
   }
 })
@@ -410,6 +538,13 @@ window.addEventListener('resize',()=>{resize();if(world&&screenTitle.hidden){upd
 window.addEventListener('blur',()=>{clearInput();persist()})
 document.addEventListener('visibilitychange',()=>{clearInput();last=performance.now();persist()})
 window.addEventListener('pagehide',persist)
-try{cached=load(localStorage)?.w}catch{ /* The export button still works without storage. */ }
 logo(canvas('logo').getContext('2d')!)
-setSound();showTitle();icons();requestAnimationFrame(frame)
+restorePet();setSound()
+if(session){
+  panel.textContent='Joining shared world…';resize()
+  session.start(receive,status)
+}else{
+  try{cached=load(localStorage)?.w}catch{ /* The export button still works without storage. */ }
+  showTitle()
+}
+icons();requestAnimationFrame(frame)

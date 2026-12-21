@@ -1,5 +1,7 @@
 import { data, BASE, VALE, MAX_REGIONS, open, spec, camp, species, gates, validatePack, validateTerrain, ensure } from './regions.ts'
-import { MAX, maxHP, needed, validName, initRegion, legacyFields } from './engine.ts'
+import type { Pack } from './regions.ts'
+import { install, announce, MAX, maxHP, needed, validName, initRegion, legacyFields } from './engine.ts'
+import { validateDuels } from './arena.ts'
 import type { World, Region } from './engine.ts'
 import type { XY } from './regions.ts'
 
@@ -17,7 +19,7 @@ function migrate(old:any):World{
     ensure(h)
     return {...b,origin:{x:h.x,y:h.y}}
   })
-  return {v:2,worldId:'legacy-'+old.seed,pack:BASE,seed:old.seed,tick:old.tick,regions:[r],pactUntil:0,
+  return {v:2,worldId:'legacy-'+old.seed,pack:BASE,seed:old.seed,tick:old.tick,regions:[r],content:[BASE],pactUntil:0,duels:[],
     heroes:old.heroes.map((h:any)=>({...h,...legacyFields(h.id),nextTrip:old.tick+150+h.id*30})),
     news:old.news,crowns:old.crowns}
 }
@@ -57,6 +59,9 @@ export function decode(raw:string):World{
   ensure(w.heroes.filter(h=>h.mode==='active').length===1)
   ensure(new Set(w.heroes.map(h=>h.name.toLowerCase())).size===w.heroes.length)
   w.regions.forEach((r,i)=>checkRegion(w,r,i))
+  const content=w.regions.map(r=>r.pack?r.pack.id+'@'+r.pack.version:BASE)
+  if(!Object.hasOwn(w,'duels')&&!Object.hasOwn(w,'content'))w.content=content // first F01 build
+  ensure(Array.isArray(w.content)&&w.content.length===content.length&&w.content.every((id,i)=>id===content[i]),'Missing or incompatible region content.')
   w.heroes.forEach((h,i)=>{
     const r=w.regions.find(a=>a.id===h.regionId)
     ensure(r&&open(r,h)&&h.id===i+1&&validName(h.name)&&uint(h.faction,data.factions.length-1)&&uint(h.race,data.factions.length-1)&&uint(h.affinity,data.elements.length-1))
@@ -64,11 +69,13 @@ export function decode(raw:string):World{
     ensure(['Explorer','Warden','Hunter'].includes(h.persona)&&['','ward','fury'].includes(h.path))
     ensure(h.journey===''||gates(w.regions,h.regionId).some(g=>g.to===h.journey))
     ensure([h.points,h.power,h.guard,h.level,h.hp,h.kills,h.falls,h.trial,h.xp,h.move,h.cooldown,h.burst,h.wins,h.visits,h.nextTrip,h.ore,h.gold,h.potions,h.renown,h.mastery].every(n=>uint(n)))
-    ensure(h.hp>0&&h.hp<=maxHP(h)&&h.level>=1&&h.level<=1e7&&h.points+h.guard+h.power===h.level-1&&h.xp<needed(h)&&[1,-1].includes(h.face)&&h.power<=4&&uint(h.blade,3))
+    ensure(h.hp>0&&h.hp<=maxHP(h)&&h.level>=1&&h.level<=1e7&&h.points+h.guard+h.power===h.level-1&&h.xp<needed(h)&&[1,-1].includes(h.face)&&h.power<=4&&uint(h.blade,3)&&uint(h.potions,5))
     ensure(Array.isArray(h.memories)&&h.memories.length<=6&&h.memories.every(s=>typeof s==='string'&&s.length<=200))
-    ensure(h.contract===null||w.regions.some(a=>a.id===h.contract!.place)&&uint(h.contract.start,h.kills))
+    ensure(h.contract===null||w.regions.some(a=>a.id===h.contract!.place)&&uint(h.contract.progress,2))
   })
   ensure(Array.isArray(w.crowns)&&w.crowns.length===data.factions.length&&w.crowns.every((n,i)=>n===0||uint(n,w.heroes.length)&&n>0&&w.heroes[n-1].mode!=='dormant'&&w.heroes[n-1].faction===i&&w.heroes[n-1].level>=3))
+  if(!Object.hasOwn(w,'duels'))w.duels=[] // initial F01 worlds
+  validateDuels(w)
   ensure(Array.isArray(w.news)&&w.news.length<=80&&w.news.every(n=>uint(n.time,w.tick)&&typeof n.msg==='string'&&n.msg.length<=200))
   return w
 }
@@ -95,4 +102,23 @@ export function save(store:Store,w:World){
   const slot=slots[last?.i===0?1:0]
   store.setItem(slot,raw)
   if(store.getItem(slot)!==raw)throw Error('Write interrupted')
+}
+
+// Stage an additive install or compatible revision. A dependent pack pins its parent version.
+// Existing terrain, creature identities, gates and both camps must stay in place.
+export function stagePack(current:World,p:Pack){
+  const w=structuredClone(current)
+  const index=w.regions.findIndex(r=>r.pack?.id===p.id)
+  if(index===-1)install(w,p)
+  else{
+    const area=w.regions[index],prior=area.pack!
+    validatePack(w.regions.slice(0,index),p)
+    const geometry=(pack:Pack)=>JSON.stringify([pack.region.id,pack.region.camps.map(c=>[c.x,c.y]),
+      pack.link.from,pack.link.entry.x,pack.link.entry.y,pack.link.exit.x,pack.link.exit.y,pack.region.species.map(b=>b.id)])
+    ensure(p.version>prior.version&&geometry(prior)===geometry(p),'Incompatible pack revision.')
+    area.pack=structuredClone(p)
+    w.content[index]=p.id+'@'+p.version
+    announce(w,spec(area).name+' updated to version '+p.version+'.')
+  }
+  return decode(JSON.stringify(w))
 }

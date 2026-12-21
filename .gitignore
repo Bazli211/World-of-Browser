@@ -2,3 +2,7 @@ node_modules/
 *.log
 .DS_Store
 *.wob.json
+*.wob.json.tmp
+*.pem
+*.key
+desktop/out/

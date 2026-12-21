@@ -71,8 +71,8 @@ small,#footer{font:12px/1.4 var(--mono);color:var(--soft)}
 #map{width:100%;outline:none;cursor:crosshair;touch-action:manipulation}
 #notice{position:absolute;top:6%;left:50%;transform:translateX(-50%);background:#171122ec;box-shadow:0 2px 0 #0004;border:1px solid #c68e60;text-align:center;padding:7px 16px;pointer-events:none;font-size:16px;width:max-content;max-width:90%}
 #notice:empty{display:none}
-#belt{flex-wrap:wrap;padding:16px 0 10px;gap:8px}
-#belt button{flex:auto;height:48px;font-size:17px;padding:8px 5px;white-space:nowrap}
+#belt{display:grid;grid-template-columns:repeat(7,1fr);padding:16px 0 10px;gap:8px}
+#belt button{min-width:0;height:48px;font-size:17px;padding:8px 5px;white-space:nowrap}
 kbd{font:11px var(--mono);padding:2px 5px;border:1px solid #806250;border-bottom-width:2px;background:#181526;color:#edcca1;border-radius:3px}
 #footer{justify-content:space-between;min-height:20px}
 #saved{color:#99c899}
@@ -112,7 +112,7 @@ dialog .x{position:absolute;top:12px;right:13px;padding:0;min-height:30px;width:
  .identity strong,.time strong{font-size:17px}.identity{flex:1.7}.time{flex:auto}
  #face{height:36px;width:36px}.identity{gap:6px}.bars{order:4;width:100%;grid-template-columns:1fr 1fr}
  #menuButton{min-height:36px;padding:6px 10px}#menuButton span,kbd{display:none}
- #belt{gap:5px;flex-wrap:wrap;padding:12px 0 6px}#belt button{font-size:15px;height:43px;gap:5px}
+ #belt{display:flex;gap:5px;flex-wrap:wrap;padding:12px 0 6px}#belt button{flex:1 1 22%;font-size:15px;height:43px;gap:5px}
  #attack,#burst{min-width:45%}#footer{align-items:flex-start;gap:10px;font-size:11px}
  #saved{white-space:nowrap}#notice{font-size:13px;padding:5px 10px}
 }
@@ -120,6 +120,9 @@ dialog .x{position:absolute;top:12px;right:13px;padding:0;min-height:30px;width:
  #field{overflow:hidden}
  #map{width:168%;max-width:none}
 }
+@media(min-width:761px) and (max-width:1280px){#belt kbd{display:none}#belt button{font-size:15px}}
+#modal input[type=number]{max-width:72px;background:#211627;color:#ffdfa3;padding:6px;border:1px solid #866251}
+@media(min-width:761px){#belt:has(#legacy[hidden]){grid-template-columns:repeat(6,1fr)}}
 </style>
 </head>
 <body>
@@ -152,6 +155,7 @@ dialog .x{position:absolute;top:12px;right:13px;padding:0;min-height:30px;width:
       <button data-act="burst" id="burst"></button>
       <button data-act="skills" id="skills"></button>
       <button data-act="crowns" id="crowns"></button>
+      <button data-act="journal" id="journal">Journal <kbd>J</kbd></button>
       <button data-act="travel" id="travel">Travel <kbd>M</kbd></button>
       <button data-act="legacy" id="legacy">Legacy <kbd>L</kbd></button>
     </div>
@@ -160,6 +164,7 @@ dialog .x{position:absolute;top:12px;right:13px;padding:0;min-height:30px;width:
 </main>
 <dialog id="modal" class="frame"></dialog>
 <input type="file" id="import" hidden accept=".json,application/json">
+<input type="file" id="petInput" hidden accept="image/png,image/webp">
 <input type="file" id="packInput" hidden accept=".json,application/json">
 <script>"use strict";
 const modules = {};
@@ -295,9 +300,104 @@ function validatePack(regions            ,p     ){
 
 return {data,bundled,VALE,BASE,MAX_REGIONS,spec,species,camp,dist,key,tile,open,neighbours,flood,nextStep,gates,ensure,validateTerrain,catalogue,validatePack}
 })();
+modules.arena = (() => {
+// Crown trials play on a separate grid. A fighter's original position and health stay in the world.
+const { dist, ensure, data } = modules.regions
+
+
+
+const ring={width:15,height:9,duration:240}
+
+
+
+const duelFor=(w      ,h     )=>w.duels.find(d=>d.fighters.some(f=>f.id===h.id))
+function cap(h     ){return 90+Math.min(4,h.guard)*7+(h.path==='ward'?14:0)}
+function challenge(a     ,b     )     {
+  const fighters=[a,b].map((h,i)=>({id:h.id,x:i?12:2,y:4,hp:cap(h),cap:cap(h),move:0,cast:0,pulse:0}))
+  return {faction:a.faction,age:0,fighters,shots:[]}
+}
+const inside=(p   )=>Number.isInteger(p.x)&&Number.isInteger(p.y)&&p.x>=0&&p.x<ring.width&&p.y>=0&&p.y<ring.height
+function validateDuels(w      ){
+  const seen=new Set()
+  ensure(Array.isArray(w.duels)&&w.duels.length<=data.factions.length)
+  for(const d of w.duels){
+    ensure(Number.isSafeInteger(d.age)&&d.age>=0&&d.age<ring.duration&&!seen.has(d.faction))
+    seen.add(d.faction)
+    ensure(Array.isArray(d.fighters)&&d.fighters.length===2&&d.fighters[1].id===w.crowns[d.faction])
+    ensure(d.fighters[0].id!==d.fighters[1].id&&dist(d.fighters[0],d.fighters[1])>0)
+    for(const f of d.fighters){
+      const h=w.heroes[f.id-1]
+      ensure(h&&h.id===f.id&&h.faction===d.faction&&h.level>=3&&h.mode!=='dormant'&&inside(f))
+      ensure([f.move,f.cast,f.pulse,f.hp,f.cap].every(v=>Number.isSafeInteger(v)&&v>=0&&v<=ring.duration+40))
+      ensure(f.hp>0&&f.hp<=f.cap&&f.cap===cap(h))
+    }
+    ensure(Array.isArray(d.shots)&&d.shots.length<=6&&d.shots.every(s=>[0,1].includes(s.side)&&Array.isArray(s.path)&&s.path.length>=1&&s.path.length<=10&&s.path.every(inside)))
+  }
+}
+function bot(w      ,d     ,a        ,b        ,h     )       {
+  const goal=dist(a,b)>(h.race?1:4)?b:undefined
+  // Occasionally strafe to evade a travelling shot, at the cost of delaying an approach.
+  const phase=(w.tick*(a.id%3+1)+a.id*7)%37
+  if(phase<5)return {dy:a.y>=6||a.y>2&&w.tick%7<3?-1:1,attack:true}
+  return {goal,attack:true,burst:dist(a,b)<=2}
+}
+function hit(w      ,d     ,side       ,pulse=false){
+  const a=d.fighters[side],b=d.fighters[1-side],h=w.heroes[a.id-1]
+  const bonus=h.race?dist(a,b)<=2:dist(a,b)>=4
+  b.hp-=(pulse?16:10)+Math.min(4,h.power)*2+h.blade+(bonus?3:0)+(h.path==='fury'?4:0)
+  const element=data.elements[h.affinity].reaction
+  if(element==='burn')b.hp-=3
+  if(element==='root')b.move=Math.max(b.move,d.age+4)
+  if(element==='chill')b.cast=Math.max(b.cast,d.age+3)
+  if(element==='push'){
+    const p={x:b.x+Math.sign(b.x-a.x),y:b.y+Math.sign(b.y-a.y)}
+    if(inside(p))Object.assign(b,p)
+  }
+}
+// Resolve both inputs before checking the result, including simultaneous hits.
+function fight(w      ,d     ,inputs                   ){
+  d.age++
+  for(const [i,a] of d.fighters.entries()){
+    const h=w.heroes[a.id-1],b=d.fighters[1-i]
+    const cmd=inputs.get(a.id)??bot(w,d,a,b,h)
+    let {dx=0,dy=0}=cmd
+    if(!dx&&!dy&&cmd.goal){
+      dx=Math.sign(cmd.goal.x-a.x)
+      if(!dx)dy=Math.sign(cmd.goal.y-a.y)
+    }
+    const p={x:a.x+dx,y:a.y+dy}
+    if(a.move<=d.age&&Math.abs(dx)+Math.abs(dy)===1&&inside(p)&&dist(p,b)){
+      Object.assign(a,p);a.move=d.age+2
+    }
+  }
+  for(const [side,a] of d.fighters.entries()){
+    const b=d.fighters[1-side],n=dist(a,b)
+    const cmd=inputs.get(a.id)??bot(w,d,a,b,w.heroes[a.id-1])
+    if(cmd.attack&&a.cast<=d.age&&n<=10){
+      const path=[]
+      for(let i=1;i<=n;i++)path.push({x:Math.round(a.x+(b.x-a.x)*i/n),y:Math.round(a.y+(b.y-a.y)*i/n)})
+      d.shots.push({side,path})
+      a.cast=d.age+8
+    }
+    if(cmd.burst&&a.pulse<=d.age&&n<=3){a.pulse=d.age+35;hit(w,d,side,true)}
+  }
+  d.shots=d.shots.filter(s=>{
+    const p=s.path.shift()
+    if(dist(p,d.fighters[1-s.side])===0){hit(w,d,s.side);return false}
+    return s.path.length>0
+  })
+  const [a,b]=d.fighters
+  if(d.age<ring.duration&&a.hp>0&&b.hp>0)return 0
+  return Math.max(0,a.hp)*b.cap>Math.max(0,b.hp)*a.cap?a.id:b.id
+}
+
+return {ring,duelFor,challenge,validateDuels,fight}
+})();
 modules.engine = (() => {
 // One deterministic 100 ms tick. Positions belong to exactly one local grid.
 const { data, BASE, VALE, spec, species, camp, gates, dist, key, tile, open, nextStep, neighbours, flood, validatePack, ensure } = modules.regions
+const { challenge, fight, duelFor } = modules.arena
+
 
 
 const HZ=10
@@ -411,7 +511,7 @@ function createWorld(seed       ,name       ,race       ,affinity       ,worldId
   ensure(validName(name)&&factions[race]&&elements[affinity],'Check the character details.')
   const home=initRegion(seed>>>0,null)
   makeVale(home)
-  const w      ={v:2,worldId,pack:BASE,seed:seed>>>0,tick:0,regions:[home],pactUntil:0,
+  const w      ={v:2,worldId,pack:BASE,seed:seed>>>0,tick:0,regions:[home],content:[BASE],pactUntil:0,duels:[],
     heroes:[hero(home,1,name,race,affinity),hero(home,2,name.toLowerCase()==='liora'?'Aster':'Liora',0,1,false),hero(home,3,name.toLowerCase()==='vex'?'Nox':'Vex',1,2,false)],
     crowns:factions.map(()=>0),news:[]}
   Object.assign(w.heroes[1],{x:11,y:5})
@@ -427,16 +527,18 @@ function install(w      ,pack     ){
   const r=initRegion(seed,structuredClone(pack))
   populate(w,r)
   w.regions.push(r)
+  w.content.push(pack.id+'@'+pack.version)
   announce(w,spec(r).name+' joined the world.')
   return r
 }
 function switchHero(w      ,choice                                                      ,leave                 ){
   const old=player(w)
+  if(duelFor(w,old))return false
   if(leave!=='auto'&&leave!=='dormant')return false
   let next
   if('id' in choice){
     const found=w.heroes.find(h=>h.id===choice.id&&h.owned&&h!==old)
-    if(!found)return false
+    if(!found||duelFor(w,found))return false
     next=found
   }else{
     const {name,race,affinity}=choice
@@ -467,21 +569,77 @@ function upgrade(h     ,skill                ){
   return true
 }
 function trial(w      ,h     ) {
-  if(!w.heroes.includes(h)||!ready(w,h)||w.crowns[h.faction]===h.id) return ''
+  if(!w.heroes.includes(h)||!ready(w,h)||w.crowns[h.faction]===h.id||w.duels.some(d=>d.faction===h.faction))return ''
   const rival=w.heroes.find(a=>a.id===w.crowns[h.faction])
-  const score=(a     )=> 3*Math.min(10,a.level)+2*Math.min(10,a.guard+a.power)+random(region(w,h),20)
-  const won=!rival||score(h)>score(rival)
   const title=factions[h.faction].title
-  h.trial=w.tick+300
-  if(won){
-    w.crowns[h.faction]=h.id
-    h.wins++
-    if(rival)rival.trial=w.tick+300
+  if(rival){
+    w.duels.push(challenge(h,rival))
+    const msg=h.name+' challenges '+rival.name+' for the '+title+' title!'
+    announce(w,msg)
+    return msg
   }
-  const msg=won ? h.name+(rival?' defeated '+rival.name+' and took ':' claimed ')+'the '+title+' title!' :
-    rival .name+' defended the '+title+' title against '+h.name+'.'
-  announce(w,msg)
+  w.crowns[h.faction]=h.id
+  h.trial=w.tick+300;h.wins++
+  const msg=h.name+' claimed the '+title+' title!'
+  remember(h,msg);announce(w,msg)
   return msg
+}
+function settle(w      ,d     ,id       ){
+  const victor=w.heroes[id-1],loser=w.heroes[d.fighters.find(f=>f.id!==id) .id-1]
+  const defended=w.crowns[d.faction]===id
+  if(!defended)victor.wins++
+  w.crowns[d.faction]=id
+  victor.trial=w.tick+(victor.mode==='active'?900:300)
+  loser.trial=w.tick+300
+  const msg=victor.name+' defeated '+loser.name+' and '+(defended?'kept':'took')+' the '+factions[d.faction].title+' title.'
+  remember(victor,msg);remember(loser,msg);announce(w,msg)
+}
+function command(w      ,h     ,cmd       ){
+  if(h.mode==='dormant'||!w.heroes.includes(h)||duelFor(w,h))return false
+  if(cmd==='trial')return !!trial(w,h)
+  if(cmd==='guard'||cmd==='power')return upgrade(h,cmd)
+  const r=region(w,h)
+  if(cmd==='ward'||cmd==='fury'){
+    if(h.path||h.mastery<12||h.level<3)return false
+    h.path=cmd
+    if(cmd==='ward')h.hp+=35
+    remember(h,'Chose the '+cmd+' path on day '+day(w))
+  }else if(cmd==='drink'){
+    if(!h.potions||h.hp===maxHP(h))return false
+    h.potions--;h.hp=Math.min(maxHP(h),h.hp+60)
+  }else if(cmd==='contract'){
+    if(h.contract)return false
+    h.contract={place:r.id,progress:0}
+  }else if(cmd==='abandon'){
+    if(!h.contract)return false
+    h.contract=null
+  }else if(cmd==='pact'){
+    if(w.pactUntil>w.tick||w.crowns[h.faction]!==h.id||h.renown<2)return false
+    h.renown-=2;w.pactUntil=w.tick+600
+    announce(w,h.name+' secured a day of peace. Territory is protected.')
+  }else if(!atCamp(r,h))return false
+  else if(cmd==='forge'&&h.ore>=3&&h.blade<3){h.ore-=3;h.blade++}
+  else if(cmd==='sell'&&h.ore){h.ore--;h.gold+=4}
+  else if(cmd==='buy'&&h.gold>=6&&h.potions<5){h.gold-=6;h.potions++}
+  else return false
+  return true
+}
+function reward(w      ,r       ,h     ){
+  h.gold+=r.controller===h.faction?3:2
+  if(h.kills%2===0)h.ore++
+  if(h.contract?.place===r.id&&++h.contract.progress===3){
+    h.contract=null;h.gold+=12;h.renown++
+    const msg=h.name+' completed a hunt in '+spec(r).name+'.'
+    remember(h,msg);announce(w,msg)
+  }
+  if(w.pactUntil>w.tick)return
+  const ally=h.faction,other=1-ally
+  r.influence[ally]=Math.min(10,r.influence[ally]+1)
+  r.influence[other]=Math.max(0,r.influence[other]-1)
+  if(r.influence[ally]>=6&&r.controller!==ally){
+    r.controller=ally
+    announce(w,factions[ally].name+' forces now hold '+spec(r).name+'.')
+  }
 }
 // Projectiles travel one tile per tick along an integer line. Trees and rocks block sight.
 function line(r       ,a   ,b   ) {
@@ -497,8 +655,17 @@ function candidates(r       ,h     ){
   return r.beasts.filter(b=>!b.spawn).sort((a,b)=>dist(a,h)-dist(b,h))
 }
 function brain(w      ,r       ,h     )       {
-  if(h.points)upgrade(h,h.power<4&&h.power<=h.guard?'power':'guard')
-  if(ready(w,h)&&r.clock%50===h.id)trial(w,h)
+  const guardian=h.persona==='Warden',hunter=h.persona==='Hunter'
+  if(h.points)upgrade(h,h.power<4&&(hunter||h.power+(guardian?1:0)<=h.guard)?'power':'guard')
+  if(!h.path&&h.mastery>=12)command(w,h,guardian?'ward':'fury')
+  if(!h.contract)command(w,h,'contract')
+  if(h.potions&&h.hp<maxHP(h)/2)command(w,h,'drink')
+  if(atCamp(r,h)){
+    if(!command(w,h,'forge')&&!h.potions)command(w,h,'buy')
+  }
+  const ruler=w.heroes[w.crowns[h.faction]-1]
+  if(ready(w,h)&&r.clock%50===h.id&&(!ruler||ruler.trial<=w.tick))trial(w,h)
+  if(duelFor(w,h))return {}
   if(w.tick>=h.nextTrip&&!h.journey&&w.regions.length>1){
     const exits=gates(w.regions,r.id)
     const destination=exits[(h.visits+h.id)%exits.length]
@@ -567,7 +734,7 @@ function damage(w      ,r       ,b      ,h     ,n       ,fx         ){
   if(b.hp>0)return
   b.hp=0;b.spawn=r.clock+34
   const xp=species(r,b.kind).xp
-  h.kills++;h.xp+=xp
+  h.kills++;h.xp+=xp;reward(w,r,h)
   if(r.id===h.regionId)fx.push({x:h.x,y:h.y,label:'+'+xp+' XP',tint:'#ffe093',kind:'xp'})
   if(h.xp>=needed(h)) {
     h.xp-=needed(h)
@@ -577,22 +744,35 @@ function damage(w      ,r       ,b      ,h     ,n       ,fx         ){
   }
 }
 function impact(w      ,r       ,b      ,h     ,fx         ,burst=false,origin   =h){
+  h.mastery++
   const effect=elements[h.affinity].reaction
+  let combo=0
   if(effect==='burn'){
     b.burned=r.clock+20;b.source=h.id
     if(tile(r,b)===',' && !r.patches.some(p=>key(r,p)===key(r,b)))
       r.patches.push({x:b.x,y:b.y,end:r.clock+35,owner:h.id})
   }else if(effect==='chill'){
-    if(b.burned>r.clock)fx.push({x:b.x,y:b.y,label:'Steam',kind:'mist',tint:'#e3f5ff'})
+    if(b.burned>r.clock){
+      combo=5
+      fx.push({x:b.x,y:b.y,label:'Steam',kind:'mist',tint:'#e3f5ff'})
+    }
     b.chilled=r.clock+30;b.burned=0
     r.patches=r.patches.filter(p=>dist(p,b)>1)
-  }else if(effect==='root')b.rooted=r.clock+16
+  }else if(effect==='root'){
+    const mud=b.chilled>r.clock
+    b.rooted=r.clock+(mud?30:16)
+    if(mud)fx.push({x:b.x,y:b.y,label:'Mud',kind:'mist',tint:'#cecd95'})
+  }
   else if(effect==='push'){
     const p={x:b.x+Math.sign(b.x-origin.x),y:b.y+Math.sign(b.y-origin.y)}
-    if(open(r,p))move(b,p)
+    if(open(r,p)){
+      move(b,p)
+      if(b.burned>r.clock&&tile(r,b)===','&&!r.patches.some(v=>key(r,v)===key(r,b)))
+        r.patches.push({x:b.x,y:b.y,end:r.clock+35,owner:b.source})
+    }
   }
   const bonus=h.race===0 && dist(origin,b)>=4 || h.race===1 && dist(origin,b)<=2
-  damage(w,r,b,h,(burst?20:12)+Math.min(12,h.power*3)+(bonus?3:0),fx)
+  damage(w,r,b,h,(burst?20:12)+Math.min(12,h.power*3)+combo+(bonus?3:0)+h.blade*2+(h.path==='fury'?5:0),fx)
 }
 function monster(w      ,r       ,b      ,fx         ) {
   if(b.spawn){if(r.clock>=b.spawn)spawn(w,r,b);return}
@@ -603,7 +783,7 @@ function monster(w      ,r       ,b      ,fx         ) {
     if(b.spawn)return
   }
   if(b.move>r.clock&&b.strike>r.clock)return
-  const victim=w.heroes.filter(h=>h.regionId===r.id&&h.mode!=='dormant'&&!atCamp(r,h)&&dist(h,b)<=6)
+  const victim=w.heroes.filter(h=>h.regionId===r.id&&h.mode!=='dormant'&&!atCamp(r,h)&&!duelFor(w,h)&&dist(h,b)<=6)
     .sort((a,c)=>dist(b,a)-dist(b,c))[0]
   if(victim && dist(victim,b)<=1) {
     if(r.clock<b.strike)return
@@ -642,7 +822,11 @@ function tick(w      ,input       ={},guests=new Map               ())         {
     const fx         =r.id===view?visible:[]
     r.clock++
     r.patches=r.patches.filter(p=>p.end>r.clock)
-    for(const h of actors)execute(w,r,h,guests.get(h.id)??(h.mode==='auto'?brain(w,r,h):input),fx)
+    for(const h of actors){
+      if(duelFor(w,h))continue
+      const action=guests.get(h.id)??(h.mode==='auto'?brain(w,r,h):input)
+      if(!duelFor(w,h))execute(w,r,h,action,fx)
+    }
     r.bolts=r.bolts.filter(bolt=>{
       const h=w.heroes[bolt.owner-1],p=bolt.path.shift()
       const target=r.beasts[bolt.target]
@@ -654,14 +838,25 @@ function tick(w      ,input       ={},guests=new Map               ())         {
     })
     for(const b of r.beasts)monster(w,r,b,fx)
   }
+  if(w.duels.length){
+    const controls=new Map(guests)
+    controls.set(lead.id,input)
+    w.duels=w.duels.filter(d=>{
+      const id=fight(w,d,controls)
+      if(id)settle(w,d,id)
+      return !id
+    })
+  }
   return lead.regionId===view?visible:[]
 }
 
-return {HZ,MAX,player,region,maxHP,needed,day,ready,atCamp,validName,announce,remember,initRegion,legacyFields,createWorld,install,switchHero,upgrade,trial,tick}
+return {HZ,MAX,player,region,maxHP,needed,day,ready,atCamp,validName,announce,remember,initRegion,legacyFields,createWorld,install,switchHero,upgrade,trial,command,tick}
 })();
 modules.storage = (() => {
 const { data, BASE, VALE, MAX_REGIONS, open, spec, camp, species, gates, validatePack, validateTerrain, ensure } = modules.regions
-const { MAX, maxHP, needed, validName, initRegion, legacyFields } = modules.engine
+
+const { install, announce, MAX, maxHP, needed, validName, initRegion, legacyFields } = modules.engine
+const { validateDuels } = modules.arena
 
 
 
@@ -679,7 +874,7 @@ function migrate(old    )      {
     ensure(h)
     return {...b,origin:{x:h.x,y:h.y}}
   })
-  return {v:2,worldId:'legacy-'+old.seed,pack:BASE,seed:old.seed,tick:old.tick,regions:[r],pactUntil:0,
+  return {v:2,worldId:'legacy-'+old.seed,pack:BASE,seed:old.seed,tick:old.tick,regions:[r],content:[BASE],pactUntil:0,duels:[],
     heroes:old.heroes.map((h    )=>({...h,...legacyFields(h.id),nextTrip:old.tick+150+h.id*30})),
     news:old.news,crowns:old.crowns}
 }
@@ -719,6 +914,9 @@ function decode(raw       )      {
   ensure(w.heroes.filter(h=>h.mode==='active').length===1)
   ensure(new Set(w.heroes.map(h=>h.name.toLowerCase())).size===w.heroes.length)
   w.regions.forEach((r,i)=>checkRegion(w,r,i))
+  const content=w.regions.map(r=>r.pack?r.pack.id+'@'+r.pack.version:BASE)
+  if(!Object.hasOwn(w,'duels')&&!Object.hasOwn(w,'content'))w.content=content // first F01 build
+  ensure(Array.isArray(w.content)&&w.content.length===content.length&&w.content.every((id,i)=>id===content[i]),'Missing or incompatible region content.')
   w.heroes.forEach((h,i)=>{
     const r=w.regions.find(a=>a.id===h.regionId)
     ensure(r&&open(r,h)&&h.id===i+1&&validName(h.name)&&uint(h.faction,data.factions.length-1)&&uint(h.race,data.factions.length-1)&&uint(h.affinity,data.elements.length-1))
@@ -726,11 +924,13 @@ function decode(raw       )      {
     ensure(['Explorer','Warden','Hunter'].includes(h.persona)&&['','ward','fury'].includes(h.path))
     ensure(h.journey===''||gates(w.regions,h.regionId).some(g=>g.to===h.journey))
     ensure([h.points,h.power,h.guard,h.level,h.hp,h.kills,h.falls,h.trial,h.xp,h.move,h.cooldown,h.burst,h.wins,h.visits,h.nextTrip,h.ore,h.gold,h.potions,h.renown,h.mastery].every(n=>uint(n)))
-    ensure(h.hp>0&&h.hp<=maxHP(h)&&h.level>=1&&h.level<=1e7&&h.points+h.guard+h.power===h.level-1&&h.xp<needed(h)&&[1,-1].includes(h.face)&&h.power<=4&&uint(h.blade,3))
+    ensure(h.hp>0&&h.hp<=maxHP(h)&&h.level>=1&&h.level<=1e7&&h.points+h.guard+h.power===h.level-1&&h.xp<needed(h)&&[1,-1].includes(h.face)&&h.power<=4&&uint(h.blade,3)&&uint(h.potions,5))
     ensure(Array.isArray(h.memories)&&h.memories.length<=6&&h.memories.every(s=>typeof s==='string'&&s.length<=200))
-    ensure(h.contract===null||w.regions.some(a=>a.id===h.contract .place)&&uint(h.contract.start,h.kills))
+    ensure(h.contract===null||w.regions.some(a=>a.id===h.contract .place)&&uint(h.contract.progress,2))
   })
   ensure(Array.isArray(w.crowns)&&w.crowns.length===data.factions.length&&w.crowns.every((n,i)=>n===0||uint(n,w.heroes.length)&&n>0&&w.heroes[n-1].mode!=='dormant'&&w.heroes[n-1].faction===i&&w.heroes[n-1].level>=3))
+  if(!Object.hasOwn(w,'duels'))w.duels=[] // initial F01 worlds
+  validateDuels(w)
   ensure(Array.isArray(w.news)&&w.news.length<=80&&w.news.every(n=>uint(n.time,w.tick)&&typeof n.msg==='string'&&n.msg.length<=200))
   return w
 }
@@ -759,7 +959,26 @@ function save(store      ,w      ){
   if(store.getItem(slot)!==raw)throw Error('Write interrupted')
 }
 
-return {slots,legacySlots,SAVE_LIMIT,decode,load,save}
+// Stage an additive install or compatible revision. A dependent pack pins its parent version.
+// Existing terrain, creature identities, gates and both camps must stay in place.
+function stagePack(current      ,p     ){
+  const w=structuredClone(current)
+  const index=w.regions.findIndex(r=>r.pack?.id===p.id)
+  if(index===-1)install(w,p)
+  else{
+    const area=w.regions[index],prior=area.pack
+    validatePack(w.regions.slice(0,index),p)
+    const geometry=(pack     )=>JSON.stringify([pack.region.id,pack.region.camps.map(c=>[c.x,c.y]),
+      pack.link.from,pack.link.entry.x,pack.link.entry.y,pack.link.exit.x,pack.link.exit.y,pack.region.species.map(b=>b.id)])
+    ensure(p.version>prior.version&&geometry(prior)===geometry(p),'Incompatible pack revision.')
+    area.pack=structuredClone(p)
+    w.content[index]=p.id+'@'+p.version
+    announce(w,spec(area).name+' updated to version '+p.version+'.')
+  }
+  return decode(JSON.stringify(w))
+}
+
+return {slots,legacySlots,SAVE_LIMIT,decode,load,save,stagePack}
 })();
 modules.art = (() => {
 // Original pixel art. The landscape is cached and only the small foreground is animated.
@@ -1064,7 +1283,74 @@ function champion(c  ,w       ,t       ,race       ,element       ,tint       ) 
 
 return {box,disk,glow,rng,sprite,icon,logo,vista,champion}
 })();
+modules.pets = (() => {
+// Only presentation owns a follower. No pet data is read by the engine or sent to the host.
+const { sprite } = modules.art
+const { ensure } = modules.regions
+
+const key='wob.pet.1'
+const moth=['.22...22.','2132.2312','213303312','.2204022.','..30103..','.23.0.32.','..2...2..']
+let sheet
+let selected='none',frames=1,rows=1
+const petName=()=>selected
+function store(value       ){
+  try{localStorage.setItem(key,value);return true}catch{return false}
+}
+function selectPet(id       ){
+  ensure(['none','Moon moth'].includes(id))
+  selected=id;sheet=undefined
+  return store(JSON.stringify({id}))
+}
+function validGrid(width       ,height       ,cols       ,n       ){
+  return Number.isInteger(cols)&&cols>0&&cols<=16&&Number.isInteger(n)&&n>=1&&n<=16&&
+    width<=4096&&height<=4096&&width>=cols&&height>=n&&width%cols===0&&height%n===0
+}
+async function useSheet(url       ,cols       ,n       ){
+  ensure(/^data:image\/png;base64,[a-zA-Z0-9+/=]+$/.test(url)&&url.length<600000)
+  const image=new Image()
+  image.src=url;await image.decode()
+  ensure(image.width===cols*32&&image.height===n*32&&validGrid(image.width,image.height,cols,n))
+  sheet=image;frames=cols;rows=n;selected='Custom'
+}
+function restorePet(){
+  try{
+    const v=JSON.parse(localStorage.getItem(key)||'null')
+    if(v?.id==='Moon moth')selected=v.id
+    else if(v?.id==='Custom')useSheet(v.url,v.cols,v.n).catch(()=>{})
+  }catch{ /* Cosmetics are optional. */ }
+}
+async function loadSheet(file     ,cols       ,n       ){
+  ensure(file.size<=2*1024*1024&&['image/png','image/webp'].includes(file.type))
+  const src=await createImageBitmap(file)
+  try{
+    ensure(validGrid(src.width,src.height,cols,n))
+    const canvas=document.createElement('canvas')
+    canvas.width=cols*32;canvas.height=n*32
+    const c=canvas.getContext('2d')
+    c.drawImage(src,0,0,canvas.width,canvas.height)
+    const url=canvas.toDataURL('image/png')
+    await useSheet(url,cols,n)
+    return store(JSON.stringify({id:'Custom',url,cols,n}))
+  }finally{src.close()}
+}
+function follower(c                         ,h     ,ascii        ,now       ,tick       ){
+  if(selected==='none')return
+  const moving=h.move>tick,frame=Math.floor(now/(moving?100:210))
+  const x=h.x*16-h.face*14+8,y=h.y*16+7+frame%3
+  if(ascii){c.textAlign='center';c.font='bold 13px monospace';c.fillStyle='#99f3ee';c.fillText('&',x,y+4)}
+  else if(sheet){
+    c.imageSmoothingEnabled=false
+    c.drawImage(sheet,(frame%frames)*32,moving&&rows>1?32:0,32,32,x-8,y-8,16,16)
+  }else sprite(c,moth,x-4,y-4,['#271833','#b7ffec',frame%2?'#6494c8':'#6266bb','#88e9de','#ffdc6f'])
+}
+const importPet=loadSheet
+
+return {petName,selectPet,validGrid,restorePet,follower,importPet}
+})();
 modules.world = (() => {
+const { follower } = modules.pets
+const { ring } = modules.arena
+
 const { player, region } = modules.engine
 const { data, camp, tile, species, spec, gates } = modules.regions
 
@@ -1201,6 +1487,7 @@ function paint(c  ,base                  ,w      ,ascii        ,now       ,effec
     if(h.regionId!==rmap.id||h.mode==='dormant')continue
     const x=h.x*16,y=h.y*16,hero=h===player(w),tint=data.elements[h.affinity].color
     if(hero){
+      follower(c,h,ascii,now,w.tick)
       glow(c,x+8,y+8,22,'#ffca4477')
       for(const a of [0,1])for(const b of [0,1]){
         box(c,x-1+a*14,y-1+b*17,4,1,'#ffdd76');box(c,x-1+a*17,y-1+b*14,1,4,'#ffdd76')
@@ -1237,17 +1524,61 @@ function paint(c  ,base                  ,w      ,ascii        ,now       ,effec
   }
 }
 
-return {background,paint}
+// The same 15 × 9 arena is used on every map and for both factions.
+function paintArena(c  ,w      ,d     ,ascii        ,now       ){
+  const lead=player(w),S=24
+  const x=(p   )=>p.x*S+S/2,y=(p   )=>p.y*S+S/2
+  for(let j=0;j<ring.height;j++)for(let i=0;i<ring.width;i++){
+    const rim=!i||!j||i===ring.width-1||j===ring.height-1
+    box(c,i*S,j*S,S,S,'#171528')
+    box(c,i*S,j*S,S-1,S-1,rim?'#493249':(i+j)%2?'#2f263e':'#342942')
+    if(rim)glyph(c,'·',i*S+12,j*S+16,'#f2b86c')
+  }
+  const centre=c.canvas.width/2
+  if(!ascii){
+    glow(c,centre,108,82,'#a957493f')
+    for(const radius of [48,52,89]){
+      c.beginPath();c.strokeStyle='#b79b654d';c.arc(centre,108,radius,0,Math.PI*2);c.stroke()
+    }
+    glyph(c,'♛',centre,120,'#95745355',40)
+  }
+  for(const f of d.fighters){
+    const h=w.heroes[f.id-1],mine=h===lead,tint=data.elements[h.affinity].color
+    const cx=x(f),cy=y(f)
+    if(ascii)glyph(c,mine?'@':'R',cx,cy+6,mine?'#ffdc7b':tint,18)
+    else{
+      glow(c,cx,cy,19,tint+'66')
+      disk(c,cx,cy+7,9,3,'#181221')
+      sprite(c,heroBody,cx-5,cy-6,['#130d26','#302541',mine?'#a66b36':'#99455c',mine?'#ffe08c':'#e87681','#fff3be',tint],1,cx>centre)
+    }
+    if(d.age>0&&f.pulse>d.age+30){
+      c.beginPath();c.strokeStyle=tint;c.arc(cx,cy,(36+d.age-f.pulse)*14,0,2*Math.PI);c.stroke()
+    }
+    const lx=Math.max(25,Math.min(c.canvas.width-25,cx)),ly=cy<25?cy+20:cy-11
+    box(c,lx-24,ly-9,48,12,'#140d23')
+    glyph(c,mine?'YOU':h.name.slice(0,9),lx,ly-1,mine?'#ffde7e':'#ffe5ee',8)
+    box(c,lx-21,ly+1,42*f.hp/f.cap,2,mine?'#80d6a4':'#ff7869')
+  }
+  for(const shot of d.shots){
+    const p=shot.path[0],colour=data.elements[w.heroes[d.fighters[shot.side].id-1].affinity].color
+    if(ascii)glyph(c,'*',x(p),y(p)+6,colour)
+    else{glow(c,x(p),y(p),12,colour+'bb');disk(c,x(p),y(p),4,4,colour);box(c,x(p)-1,y(p)-1,3,3,'#ffffee')}
+  }
+}
+
+return {background,paint,paintArena}
 })();
 modules.app = (() => {
-const { HZ, MAX, tick, createWorld, switchHero, trial, ready, day, upgrade, player, maxHP, needed, validName, region, install } = modules.engine
+const { selectPet, petName, restorePet, importPet } = modules.pets
+const { duelFor, ring } = modules.arena
+const { command, atCamp, HZ, MAX, tick, createWorld, switchHero, ready, day, player, maxHP, needed, validName, region, install } = modules.engine
 const { data, gates, dist, open, spec, species, bundled } = modules.regions
 
 
 
-const { load, save, decode, SAVE_LIMIT } = modules.storage
+const { stagePack, load, save, decode, SAVE_LIMIT } = modules.storage
 const { logo, icon, champion, vista } = modules.art
-const { background, paint } = modules.world
+const { background, paint, paintArena } = modules.world
 
 
 const el=(id       )=>document.getElementById(id)
@@ -1355,11 +1686,37 @@ function notify(msg       ,duration=3000){
   el('notice').textContent=msg
   noticeUntil=performance.now()+duration
 }
+// Network transport exists only in the self-hosted page. The standalone file never connects.
+
+const session=(window                                  ).wobSession
+function receive(raw       ){
+  const w=decode(raw),h=player(w)
+  const prev=world,old=prev&&player(prev)
+  el('saved').textContent='Hosted · '+h.name
+  if(!old||!prev||old.regionId!==h.regionId||prev.worldId!==w.worldId){start(w);return}
+  if(w.tick===prev.tick)return
+  const duel=duelFor(w,h),before=duelFor(prev,old)
+  if(!!duel!==!!before){
+    if(modal.open)modal.close()
+    clearInput();notify(w.news[0].msg)
+  }
+  if(h.falls!==old.falls){clearInput();notify('Recovered at camp')}
+  if(h.level!==old.level)notify('Level '+h.level+'! Open Skills.')
+  if(prey!==undefined&&region(w).beasts[prey].spawn)prey=undefined
+  const position=duel?.fighters.find(f=>f.id===h.id)??h
+  if(goal&&!dist(position,goal))goal=undefined
+  world=w;update()
+}
+function status(message       ){
+  if(!world)panel.textContent=message
+  else el('saved').textContent=message
+}
 function clearInput(){
+  session?.input({})
   held.clear();next={};route=undefined;prey=undefined;goal=undefined;lag=0
 }
 function persist(){
-  if(!world||!screenTitle.hidden)return
+  if(session||!world||!screenTitle.hidden)return
   try{
     save(localStorage,world)
     el('saved').textContent='Saved locally';el('saved').style.color=''
@@ -1368,7 +1725,9 @@ function persist(){
   }
 }
 function start(w      ,terrain=background(w,ascii)){
-  world=cached=w;shifted=false
+  if(!session)cached=w
+  world=w;shifted=false
+  el('legacy').hidden=!!session
   if(modal.open)modal.close()
   screenTitle.hidden=true;el('play').hidden=false
   window.scrollTo(0,0)
@@ -1391,14 +1750,16 @@ function change(id       ,text       ){
 function update(){
   if(!world)return
   const w=world,h=player(w)
-  const remaining=Math.max(0,Math.ceil((h.burst-w.tick)/10))
+  const d=duelFor(w,h),f=d?.fighters.find(a=>a.id===h.id)
+  const remaining=Math.max(0,Math.ceil((d&&f?f.pulse-d.age:h.burst-w.tick)/10))
+  for(const id of ['travel','legacy','skills','journal','crowns'])(el(id)                     ).disabled=!!d
   change('name',html(h.name)+' · Lv. '+h.level)
   change('info',factions[h.race].name+' / '+elements[h.affinity].name)
-  change('place',html(spec(region(w)).name))
-  change('day','Day '+day(w))
-  change('hpText',h.hp+' / '+maxHP(h)+' HP')
+  change('place',d?'Crown trial':html(spec(region(w)).name))
+  change('day',d?Math.ceil((ring.duration-d.age)/10)+'s left':'Day '+day(w))
+  change('hpText',(f?.hp??h.hp)+' / '+(f?.cap??maxHP(h))+' HP')
   change('xpText',h.xp+' / '+needed(h)+' XP')
-  el('hp').style.width=(100*h.hp/maxHP(h))+'%'
+  el('hp').style.width=(f?100*f.hp/f.cap:100*h.hp/maxHP(h))+'%'
   el('xp').style.width=(100*h.xp/needed(h))+'%'
   change('burst',(remaining?'Burst · '+remaining+'s':'Burst')+' <kbd>Q</kbd>')
   ;(el('burst')                     ).disabled=remaining>0
@@ -1406,11 +1767,20 @@ function update(){
   el('skills').classList.toggle('selected',h.points>0)
   change('crowns',(w.crowns.includes(h.id)?'Ruler':ready(w,h)?'Challenge':'Crowns')+' <kbd>C</kbd>')
   el('crowns').classList.toggle('selected',ready(w,h)&&!w.crowns.includes(h.id))
-  change('tip',window.innerWidth<=760?'Tap ground to move or a foe to hunt.':'WASD to move · Hold Space to attack · Click a foe to hunt · Esc for menu')
+  change('tip',d?'Dodge, hold Space to fire · Q within 3 tiles':window.innerWidth<=760?'Tap ground to move or a foe to hunt.':'WASD to move · Hold Space to attack · Click a foe to hunt · Esc for menu')
 }
 function draw(t       ){
   if(!world)return
   const h=player(world),r=region(world),W=r.width
+  const duel=duelFor(world,h)
+  if(duel){
+    if(map.width!==ring.width*24||map.height!==ring.height*24){map.width=ring.width*24;map.height=ring.height*24}
+    map.style.transform='';map.style.width='100%'
+    paintArena(map.getContext('2d') ,world,duel,ascii,t)
+    return
+  }
+  map.style.width=''
+  if(map.width!==base.width||map.height!==base.height){map.width=base.width;map.height=base.height}
   effects=effects.filter(f=>t-f.time<600)
   paint(map.getContext('2d') ,base,world,ascii,t,effects,goal||(prey!==undefined?r.beasts[prey]:undefined))
   const max=map.clientWidth-el('field').clientWidth
@@ -1419,13 +1789,22 @@ function draw(t       ){
 }
 function advance(t       ){
   const w=world ,h=player(w),prior=w.news[0],fall=h.falls,lvl=h.level
-  const priorRegion=h.regionId
+  const priorRegion=h.regionId,duel=duelFor(w,h)
   const input       ={...next,goal,prey,travel:route}
   next={}
   const dir=[...held].reverse().find(k=>moves[k])
   if(dir)[input.dx,input.dy]=moves[dir]
   if(held.has(' '))input.attack=true
+  if(session){session.input(input);return}
   const fx=tick(w,input)
+  const current=duelFor(w,h)
+  if(current||duel){
+    if(!current||!duel){
+      clearInput();effects=[];notify(w.news[0].msg);persist()
+    }else if(goal&&!dist(current.fighters.find(f=>f.id===h.id) ,goal))goal=undefined
+    if(w.tick%50===0)persist()
+    update();return
+  }
   if(h.regionId!==priorRegion){start(w);notify('Entered '+spec(region(w)).name);return}
   if(prey!==undefined&&region(w).beasts[prey].spawn)prey=undefined
   if(goal&&dist(goal,h)===0)goal=undefined
@@ -1462,22 +1841,66 @@ function guide(){
   dialog('Field guide','<h3>Travel</h3><p>Open Travel with M or tap a blue gate (&gt;). The hero walks to the crossing. Click another tile to cancel. Gates connect regions in both directions. Existing worlds can enable Ember Reach in Travel.</p><h3>Win a crown</h3><p>Hunt the creatures with red marks to earn XP. At level 3, open Crowns to claim a vacant title or challenge its holder. You can keep playing as ruler.</p>'+
     '<h3>Explore and fight</h3><p>Move with WASD, arrows or a tap. Cross water on bridges. Click a creature to chase it and cast until it falls. Hold Space for the nearest clear shot within 6 tiles. Q releases a burst within 3 tiles every 6 seconds.</p>'+
     '<p>Humans hit harder at 4–6 tiles. Demons hit harder at 1–2 tiles. Trees and rocks block magic. Heal at your starting camp. Defeat returns you there with all progress intact.</p>'+
+    '<h3>Combinations</h3><p>Water on a burning foe causes steam damage. Earth holds a chilled foe in mud for longer. Air can scatter fire onto fresh grass.</p>'+
+    '<h3>Journal and mastery</h3><p>Open J for hunts and your pack. Forge and trade at camp. H drinks a tonic. At level 3 with 12 hits, pick a permanent path in Skills.</p>'+
     '<h3>Leave a legacy</h3><p>Press L to create or reclaim a hero. Let the previous hero roam and earn a title or keep them safely dormant. The world pauses in menus and while closed.</p>'+
     '<p>K opens Skills, C opens Crowns, and Esc pauses. In ASCII mode, @ marks you, H and D roam, s, b and w are foes, + marks a camp, and = marks a bridge.</p>'+
     btn('close','Got it','primary'))
 }
+const petInput=el('petInput')
+function pets(message=''){
+  dialog('Companions','<p>Following you · '+petName()+'</p><div class="pair">'+btn('moth','Moon moth')+btn('none','No pet')+'</div>'+
+    '<h3>Custom sprite</h3><p>Choose your own PNG or WebP under 2 MB. Use 1 × 1 for a single image. For a sheet, enter its full grid. The first row is idle, the second is movement.</p>'+
+    '<div class="pair"><label>Columns <input id="cols" type="number" min="1" max="16" value="1"></label><label>Rows <input id="rows" type="number" min="1" max="16" value="1"></label></div>'+
+    btn('custom','Choose sprite')+'<p>'+message+'</p><small>Cosmetic only. Stored in this browser, separate from worlds. ASCII mode uses &amp;.</small>',false)
+}
+petInput.onchange=async()=>{
+  const file=petInput.files?.[0]
+  if(!file)return
+  petInput.value=''
+  try{
+    const ok=await importPet(file,Number((el('cols')                    ).value),Number((el('rows')                    ).value))
+    pets(ok?'Saved on this device.':'Using for this session. Storage unavailable.')
+  }catch{pets('Check the image size and grid. Each cell must have whole pixel dimensions.')}
+}
 function menu(){
+  if(session){
+    dialog('Shared world','<p>The world keeps running while this menu is open. The host manages saves.</p><div class="stack">'+btn('close','Return','primary')+btn('guide','Field guide')+btn('pets','Companions')+btn('view',ascii?'Use pixel art':'Use ASCII')+btn('sound',music?'Mute sounds':'Enable sounds')+'</div>')
+    return
+  }
   dialog('Paused','<p style="text-align:center">Day '+day(world )+' · World '+world .seed+'</p><div class="stack">'+
-    btn('close','Resume','primary')+btn('guide','Field guide')+btn('view',ascii?'Switch to pixel art':'Switch to ASCII')+
+    btn('close','Resume','primary')+btn('guide','Field guide')+btn('pets','Companions')+btn('view',ascii?'Switch to pixel art':'Switch to ASCII')+
     btn('sound',music?'Mute sounds':'Enable sounds')+btn('export','Export world')+btn('import','Import world')+
     btn('home','Save and return to title')+'</div><p>'+el('saved').textContent+'. Export a copy before moving the HTML file or clearing browser data.</p>')
+}
+function journal(){
+  const w=world ,h=player(w),r=region(w),shop=atCamp(r,h)
+  const place=h.contract&&spec(w.regions.find(a=>a.id===h.contract .place) ).name
+  const offer=(id       ,name       ,cost       ,ok        )=>'<div class="row"><div>'+name+'<small>'+cost+'</small></div><button data-act="do-'+id+'"'+(ok?'':' disabled')+'>'+id[0].toUpperCase()+id.slice(1)+'</button></div>'
+  dialog('Field journal','<p>'+h.gold+' gold · '+h.ore+' ore · '+h.potions+' tonics · '+h.renown+' renown</p>'+
+    offer('drink','Healing tonic · H','Restore 60 HP',h.potions>0&&h.hp<maxHP(h))+
+    '<h3>Hunting board</h3>'+(h.contract?'<p>'+html(place )+' · '+h.contract.progress+' of 3 creatures defeated</p>'+btn('do-abandon','Abandon hunt','link'):
+      '<p>Defeat 3 creatures in '+html(spec(r).name)+' for 12 gold and 1 renown.</p>'+btn('do-contract','Accept hunt'))+
+    '<h3>Camp workshop</h3><p>'+(shop?'Every second kill yields ore.':'Return to your camp to trade and forge.')+'</p>'+
+    offer('forge','Weapon · '+h.blade+'/3','3 ore · +2 damage',shop&&h.ore>=3&&h.blade<3)+
+    offer('sell','Sell one ore','Receive 4 gold',shop&&h.ore>0)+offer('buy','Healing tonic','6 gold · carry up to 5',shop&&h.gold>=6&&h.potions<5)+
+    '<h3>Memories</h3>'+(h.memories.map(m=>'<p>'+html(m)+'</p>').join('')||'<p>Complete a hunt, travel or win a crown to record a memory.</p>'))
+}
+function politics(w      ,h     ){
+  const r=region(w)
+  return '<h3>'+html(spec(r).name)+'</h3><p>Human '+r.influence[0]+' · Demon '+r.influence[1]+' · '+(r.controller===-1?'Unclaimed':factions[r.controller].name+' control')+'</p>'+
+    '<p>Each kill shifts influence. Reach six to hold the region and earn one extra gold per kill.</p>'+
+    (w.pactUntil>w.tick?'<p>Truce · '+Math.ceil((w.pactUntil-w.tick)/10)+'s remaining</p>':w.crowns.includes(h.id)?'<p>A truce protects both sides’ territory for one day. Costs 2 renown.</p>'+(h.renown>=2?btn('do-pact','Sign truce'):''):'')
 }
 function skills(){
   const h=owner() ,name=factions[h.race].discipline
   dialog(name,'<p>'+html(h.name)+' · Level '+h.level+' · '+h.kills+' kills · '+h.points+' free points</p><p>Each level gives one skill point.</p>'+
     ['power','guard'].map((k,i)=>'<div class="row"><div><b>'+(i?(h.race?'Iron hide':'Fortitude'):(h.race?'Fangs':'Precision'))+' · '+(i?h.guard:h.power)+'</b><small>'+(i?'+20 maximum HP':'+3 attack damage · max 4')+'</small></div>'+
       '<button data-act="'+k+'"'+(!h.points||!i&&h.power>=4?' disabled':'')+'>Train</button></div>').join('')+
-    '<h3>'+elements[h.affinity].skill+'</h3><p>'+elements[h.affinity].effect+' '+(h.race?'Bonus damage within two tiles.':'Bonus damage from four tiles away.')+'</p>'+btn('close','Return to the world','primary'))
+    '<h3>'+elements[h.affinity].skill+'</h3><p>'+elements[h.affinity].effect+' '+(h.race?'Bonus damage within two tiles.':'Bonus damage from four tiles away.')+'</p>'+
+    '<h3>Mastery · '+h.mastery+' hits</h3>'+(h.path?'<p>'+ (h.path==='fury'?'Fury · +5 attack':'Ward · +35 HP')+'</p>':
+      h.mastery>=12&&h.level>=3?'<p>Choose one permanent path.</p><div class="pair">'+btn('do-fury','Fury · +5 attack')+btn('do-ward','Ward · +35 HP')+'</div>':'<p>Reach level 3 and land 12 hits to choose a path.</p>')+
+    btn('close','Return to the world','primary'))
 }
 function crowns(){
   const w=world ,h=player(w)
@@ -1487,14 +1910,14 @@ function crowns(){
   dialog('The two crowns',factions.map((f,i)=>{
     const ruler=w.heroes.find(a=>a.id===w.crowns[i])
     return '<div class="row"><div><b>'+f.title+'</b><small>'+f.name+' realm</small></div><div>'+(ruler?html(ruler.name)+' · Lv. '+ruler.level:'Vacant')+'</div></div>'
-  }).join('')+'<p>Vacant titles are claimed immediately. Contested trials compare level, spent points and a random roll. Level and skill bonuses stop growing at 10. Ties favour the ruler. A loss costs 30 seconds of recovery.</p>'+
+  }).join('')+'<p>Vacant titles are claimed immediately. Fight a ruler in a 24-second trial. Move to dodge, attack within 10 tiles and burst within 3. Highest remaining HP percentage wins. Ties favour the ruler. A loss costs 30 seconds of recovery.</p>'+
     (msg?'<p>'+msg+'</p>':btn('trial',w.crowns[h.faction]?'Challenge ruler':'Claim title','primary'))+
-    '<h3>World chronicle</h3><div id="events">'+w.news.map(n=>'<p><em>D'+(1+Math.floor(n.time/600))+'</em>'+html(n.msg)+'</p>').join('')+'</div>')
+    politics(w,h)+'<h3>World chronicle</h3><div id="events">'+w.news.map(n=>'<p><em>D'+(1+Math.floor(n.time/600))+'</em>'+html(n.msg)+'</p>').join('')+'</div>')
 }
 function legacy(){
   const w=world ,h=player(w)
   const list=w.heroes.map(a=>'<div class="row"><div><b>'+html(a.name)+(w.crowns.includes(a.id)?' ♛':'')+' · Lv. '+a.level+'</b><small>'+factions[a.race].name+' / '+elements[a.affinity].name+' · '+a.kills+' kills</small><small>'+html(spec(region(w,a)).name)+' · '+a.persona+'</small><small>'+a.wins+' reigns · '+a.falls+' defeats</small></div>'+
-    (a===h?'You':a.owned?'<div><small>'+ (a.mode==='auto'?'Roaming':'Dormant')+'</small>'+btn('take'+a.id,'Reclaim')+'</div>':'NPC')+'</div>').join('')
+    (a===h?'You':duelFor(w,a)?'Dueling':a.owned?'<div><small>'+ (a.mode==='auto'?'Roaming':'Dormant')+'</small>'+btn('take'+a.id,'Reclaim')+'</div>':'NPC')+'</div>').join('')
   dialog('Your legacy',list+'<h3>When you switch</h3><p>Choose what happens to '+html(h.name)+'.</p><div class="pair">'+
     btn('auto','Roam freely',leave==='auto'?'selected':'')+btn('dormant','Go dormant',leave==='dormant'?'selected':'')+'</div><p>'+
     (leave==='auto'?'Your hero hunts, spends points, can fall in battle and can win or lose a crown.':'Your hero stops acting and gives up any title. Their skills, stats and history stay intact.')+'</p>'+
@@ -1543,17 +1966,18 @@ function atlas(){
       const d=spec(area),here=area===r
       const count=w.heroes.filter(h=>h.regionId===area.id&&h.mode!=='dormant').length
       const action=here?'Here':exits.some(g=>g.to===area.id)?btn('gate-'+area.id,'Travel'):'Indirect'
-      return '<div class="row"><div><b>'+html(d.name)+'</b><small>'+d.width+' × '+d.height+' · '+count+' present</small></div>'+action+'</div>'
-    }).join('')+'<h3>Region packs</h3><p>New regions attach to this world. Existing terrain stays intact.</p><div class="stack">'+
+      return '<div class="row"><div><b>'+html(d.name)+'</b><small>'+d.width+' × '+d.height+' · '+count+' present</small>'+(area.pack?'<small>'+html(area.pack.id)+' · v'+area.pack.version+'</small>':'')+'</div>'+action+'</div>'
+    }).join('')+(session?'<p>The host manages map packs.</p>':'<h3>Region packs</h3><p>New regions attach to this world. Existing terrain stays intact.</p><div class="stack">'+
     (w.regions.some(a=>a.pack?.id===bundled.id)?'':btn('bundled','Add Ember Reach'))+
-    btn('addpack','Import a map pack')+'</div>')
+    btn('addpack','Import or update a map pack')+'</div>'))
 }
 function previewPack(p     ){
   try{
-    const copy=structuredClone(world )
-    const area=install(copy,p)
-    staged=decode(JSON.stringify(copy))
-    dialog('Add region','<h3>'+html(spec(area).name)+'</h3><p>'+html(p.id)+' · version '+p.version+'<br>'+area.width+' × '+area.height+' · '+area.beasts.length+' creatures</p><p>This adds a gate in '+html(spec(copy.regions.find(a=>a.id===p.link.from) ).name)+' and includes the pack in future saves.</p>'+btn('install','Add to this world','primary'),false)
+    const update=world .regions.some(a=>a.pack?.id===p.id)
+    const copy=stagePack(world ,p)
+    const area=copy.regions.find(a=>a.pack?.id===p.id)
+    staged=copy
+    dialog(update?'Update region':'Add region','<h3>'+html(spec(area).name)+'</h3><p>'+html(p.id)+' · version '+p.version+'<br>'+area.width+' × '+area.height+' · '+area.beasts.length+' creatures</p><p>'+html(p.author)+' · '+html(p.license)+'</p><p>'+(update?'The revised pack will replace the prior version in this world.':'This adds a gate in '+html(spec(copy.regions.find(a=>a.id===p.link.from) ).name)+'.')+' Export a backup before changing packs.</p>'+btn('install',update?'Apply update':'Add to this world','primary'),false)
   }catch{
     staged=undefined
     dialog('Cannot add region','<p>The pack conflicts with this world, needs a different version, or contains invalid terrain or definitions. No changes were made.</p>',false)
@@ -1570,6 +1994,23 @@ packInput.onchange=async()=>{
 }
 function action(id       ){
   tone()
+  if(session){
+    if(['home','legacy','export','import','bundled','install','addpack','newhero','create','replace','confirmImport'].includes(id)||id.startsWith('take'))return
+    if(id.startsWith('do-')||['power','guard','trial','drink'].includes(id)){
+      session.command(id.startsWith('do-')?id.slice(3):id)
+      if(modal.open)modal.close()
+      return
+    }
+  }
+  if(world&&duelFor(world,player(world))&&['journal','skills','travel','crowns','legacy','trial','drink'].includes(id))return
+  if(id.startsWith('do-')&&world){
+    const cmd=id.slice(3)
+    command(world,player(world),cmd);update()
+    if(cmd==='pact')crowns()
+    else if(cmd==='fury'||cmd==='ward')skills()
+    else journal()
+    return
+  }
   if(id.startsWith('race')){race=Number(id.slice(4));selectHero();return}
   if(id.startsWith('elem')){affinity=Number(id.slice(4));selectHero();return}
   if(id.startsWith('gate-')){walkTo(id.slice(5));return}
@@ -1590,12 +2031,24 @@ function action(id       ){
     case 'import':picker.click();break
     case 'confirmImport':if(imported){start(imported.world,imported.terrain);imported=undefined}break
     case 'export':exportWorld();break
+    case 'pets':pets();break
+    case 'moth':case 'none':pets(selectPet(id==='moth'?'Moon moth':'none')?'':'Using for this session. Storage unavailable.');break
+    case 'custom':petInput.click();break
     case 'menu':menu();break
     case 'view':ascii=!ascii;base=background(world ,ascii);draw(performance.now());modal.close();break
     case 'skills':skills();break
-    case 'guard':case 'power':upgrade(owner() ,id);update();skills();break
+    case 'guard':case 'power':command(world ,owner() ,id);update();skills();break
     case 'crowns':crowns();break
-    case 'trial':trial(world ,owner() );update();crowns();break
+    case 'trial':
+      command(world ,owner() ,'trial');update()
+      if(duelFor(world ,owner() )){modal.close();persist();notify('Dodge and fire · Burst within 3 tiles')}
+      else crowns()
+      break
+    case 'journal':journal();break
+    case 'drink':
+      if(command(world ,owner() ,'drink')){update();persist();notify('Used one tonic')}
+      else notify('Full health or no tonics')
+      break
     case 'travel':atlas();break
     case 'bundled':previewPack(bundled);break
     case 'addpack':packInput.click();break
@@ -1624,6 +2077,10 @@ map.addEventListener('click',e=>{
   if(paused()||!world)return
   const r=map.getBoundingClientRect(),place=region(world),W=place.width,H=place.height
   const p={x:Math.floor((e.clientX-r.left)*W/r.width),y:Math.floor((e.clientY-r.top)*H/r.height)}
+  if(duelFor(world,player(world))){
+    goal={x:Math.floor((e.clientX-r.left)*ring.width/r.width),y:Math.floor((e.clientY-r.top)*ring.height/r.height)}
+    return
+  }
   route=undefined
   const door=gates(world.regions,place.id).find(g=>!dist(g,p))
   if(door){walkTo(door.to);return}
@@ -1643,7 +2100,7 @@ window.addEventListener('keydown',e=>{
       else{route=undefined;prey=undefined;goal=undefined;[next.dx,next.dy]=moves[k]}
     }
   }else if(!e.repeat){
-    const key                      ={q:'burst',k:'skills',c:'crowns',l:'legacy',m:'travel',escape:'menu'}
+    const key                      ={q:'burst',k:'skills',c:'crowns',l:'legacy',m:'travel',j:'journal',h:'drink',escape:'menu'}
     if(key[k]){e.preventDefault();action(key[k])}
   }
 })
@@ -1652,9 +2109,16 @@ window.addEventListener('resize',()=>{resize();if(world&&screenTitle.hidden){upd
 window.addEventListener('blur',()=>{clearInput();persist()})
 document.addEventListener('visibilitychange',()=>{clearInput();last=performance.now();persist()})
 window.addEventListener('pagehide',persist)
-try{cached=load(localStorage)?.w}catch{ /* The export button still works without storage. */ }
 logo(canvas('logo').getContext('2d') )
-setSound();showTitle();icons();requestAnimationFrame(frame)
+restorePet();setSound()
+if(session){
+  panel.textContent='Joining shared world…';resize()
+  session.start(receive,status)
+}else{
+  try{cached=load(localStorage)?.w}catch{ /* The export button still works without storage. */ }
+  showTitle()
+}
+icons();requestAnimationFrame(frame)
 
 return {}
 })()</script>

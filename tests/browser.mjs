@@ -94,6 +94,33 @@ async function smoke(){
     check(q('#place').textContent==='Ember Reach','Did not resume in expansion')
     key('m');click('gate-'+modules.regions.VALE);run(4)
     check(q('#place').textContent==='The Vale'&&q('#map').width===560,'Return crossing failed')
+    key('j');click('do-contract')
+    check(q('dialog').textContent.includes('0 of 3'),'Journal contract failed')
+    click('close')
+    key('Escape');click('pets');click('moth');click('close');run(3)
+    check(modules.pets.petName()==='Moon moth','Cosmetic not selected')
+    key('Escape');click('pets')
+    const png=await new Promise(resolve=>q('#face').toBlob(resolve,'image/png'))
+    const pet=q('#petInput'),sprites=new DataTransfer()
+    sprites.items.add(new File([png],'companion.png',{type:'image/png'}))
+    pet.files=sprites.files
+    await pet.onchange()
+    check(modules.pets.petName()==='Custom','Custom sprite import failed')
+    click('close');run(1)
+    const trial=engine.createWorld(70,'Sora',0,0)
+    for(const h of trial.heroes.slice(0,2))Object.assign(h,{level:3,points:2,mastery:12})
+    engine.trial(trial,trial.heroes[1])
+    key('Escape');await chooseSave(trial);click('confirmImport')
+    key('k');click('do-fury');click('close')
+    key('c');click('trial');key(' ');run(4)
+    check(q('#place').textContent==='Crown trial'&&q('#map').width===360,'Trial did not start')
+    fits()
+    key('Escape');click('home');click('resume')
+    key(' ');run(245);key(' ','keyup')
+    check(q('#place').textContent==='The Vale'&&q('#map').width===560,'Trial did not resolve')
+    key('c')
+    check(q('dialog').textContent.includes('defeated'),'Trial result not recorded')
+    fits()
     result.textContent='PASS'
   }catch(error){result.textContent=String(error)}
 }
@@ -111,6 +138,6 @@ for(const size of ['1366,768','390,844']){
     ],{encoding:'utf8',timeout:30000})
     const status=result.stdout?.match(/<output>(.*?)<\/output>/s)?.[1]
     if(result.status!==0||status!=='PASS')throw Error(status||result.error||result.stderr||'Smoke test did not finish')
-    console.log('PASS · Chrome '+size+' · creation, combat, menus, handoff, reclaim, resume, pixel/ASCII edges, rejected and valid imports, atlas round trip + reload')
+    console.log('PASS · Chrome '+size+' · creation, combat, menus, handoff, reclaim, resume, pixel/ASCII edges, rejected and valid imports, atlas round trip + reload, journal, pets, playable crown duel')
   }finally{rmSync(dir,{recursive:true,force:true,maxRetries:3})}
 }

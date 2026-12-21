@@ -1,5 +1,7 @@
 // One deterministic 100 ms tick. Positions belong to exactly one local grid.
 import { data, BASE, VALE, spec, species, camp, gates, dist, key, tile, open, nextStep, neighbours, flood, validatePack, ensure } from './regions.ts'
+import { challenge, fight, duelFor } from './arena.ts'
+import type { Duel } from './arena.ts'
 import type { XY, RegionMap, Pack } from './regions.ts'
 
 export const HZ=10
@@ -12,7 +14,7 @@ export type Hero=XY & {
   move:number, cooldown:number, burst:number, trial:number, wins:number, falls:number, face:number,
   regionId:string, persona:string, journey:string, nextTrip:number, visits:number,
   mastery:number, path:string, ore:number, gold:number, potions:number, blade:number, renown:number,
-  contract:null|{place:string,start:number}, memories:string[]
+  contract:null|{place:string,progress:number}, memories:string[]
 }
 export type Beast=XY & {id:number,kind:number,hp:number,move:number,strike:number,spawn:number,rooted:number,chilled:number,burned:number,source:number}
 export type Region=RegionMap & {
@@ -22,7 +24,7 @@ export type Region=RegionMap & {
 }
 export type World={
   v:2,worldId:string,pack:string,seed:number,tick:number,regions:Region[],heroes:Hero[],
-  crowns:number[],news:{time:number,msg:string}[],pactUntil:number
+  content:string[],duels:Duel[],crowns:number[],news:{time:number,msg:string}[],pactUntil:number
 }
 export type Action={dx?:number,dy?:number,attack?:boolean,burst?:boolean,goal?:XY,prey?:number,travel?:string}
 export type Effect=XY & {label:string,tint:string,kind:string}
@@ -113,7 +115,7 @@ export function createWorld(seed:number,name:string,race:number,affinity:number,
   ensure(validName(name)&&factions[race]&&elements[affinity],'Check the character details.')
   const home=initRegion(seed>>>0,null)
   makeVale(home)
-  const w:World={v:2,worldId,pack:BASE,seed:seed>>>0,tick:0,regions:[home],pactUntil:0,
+  const w:World={v:2,worldId,pack:BASE,seed:seed>>>0,tick:0,regions:[home],content:[BASE],pactUntil:0,duels:[],
     heroes:[hero(home,1,name,race,affinity),hero(home,2,name.toLowerCase()==='liora'?'Aster':'Liora',0,1,false),hero(home,3,name.toLowerCase()==='vex'?'Nox':'Vex',1,2,false)],
     crowns:factions.map(()=>0),news:[]}
   Object.assign(w.heroes[1],{x:11,y:5})
@@ -129,16 +131,18 @@ export function install(w:World,pack:Pack){
   const r=initRegion(seed,structuredClone(pack))
   populate(w,r)
   w.regions.push(r)
+  w.content.push(pack.id+'@'+pack.version)
   announce(w,spec(r).name+' joined the world.')
   return r
 }
 export function switchHero(w:World,choice:{id:number}|{name:string,race:number,affinity:number},leave:'auto'|'dormant'){
   const old=player(w)
+  if(duelFor(w,old))return false
   if(leave!=='auto'&&leave!=='dormant')return false
   let next:Hero
   if('id' in choice){
     const found=w.heroes.find(h=>h.id===choice.id&&h.owned&&h!==old)
-    if(!found)return false
+    if(!found||duelFor(w,found))return false
     next=found
   }else{
     const {name,race,affinity}=choice
@@ -169,21 +173,77 @@ export function upgrade(h:Hero,skill:'power'|'guard'){
   return true
 }
 export function trial(w:World,h:Hero) {
-  if(!w.heroes.includes(h)||!ready(w,h)||w.crowns[h.faction]===h.id) return ''
+  if(!w.heroes.includes(h)||!ready(w,h)||w.crowns[h.faction]===h.id||w.duels.some(d=>d.faction===h.faction))return ''
   const rival=w.heroes.find(a=>a.id===w.crowns[h.faction])
-  const score=(a:Hero)=> 3*Math.min(10,a.level)+2*Math.min(10,a.guard+a.power)+random(region(w,h),20)
-  const won=!rival||score(h)>score(rival)
   const title=factions[h.faction].title
-  h.trial=w.tick+300
-  if(won){
-    w.crowns[h.faction]=h.id
-    h.wins++
-    if(rival)rival.trial=w.tick+300
+  if(rival){
+    w.duels.push(challenge(h,rival))
+    const msg=h.name+' challenges '+rival.name+' for the '+title+' title!'
+    announce(w,msg)
+    return msg
   }
-  const msg=won ? h.name+(rival?' defeated '+rival.name+' and took ':' claimed ')+'the '+title+' title!' :
-    rival!.name+' defended the '+title+' title against '+h.name+'.'
-  announce(w,msg)
+  w.crowns[h.faction]=h.id
+  h.trial=w.tick+300;h.wins++
+  const msg=h.name+' claimed the '+title+' title!'
+  remember(h,msg);announce(w,msg)
   return msg
+}
+function settle(w:World,d:Duel,id:number){
+  const victor=w.heroes[id-1],loser=w.heroes[d.fighters.find(f=>f.id!==id)!.id-1]
+  const defended=w.crowns[d.faction]===id
+  if(!defended)victor.wins++
+  w.crowns[d.faction]=id
+  victor.trial=w.tick+(victor.mode==='active'?900:300)
+  loser.trial=w.tick+300
+  const msg=victor.name+' defeated '+loser.name+' and '+(defended?'kept':'took')+' the '+factions[d.faction].title+' title.'
+  remember(victor,msg);remember(loser,msg);announce(w,msg)
+}
+export function command(w:World,h:Hero,cmd:string){
+  if(h.mode==='dormant'||!w.heroes.includes(h)||duelFor(w,h))return false
+  if(cmd==='trial')return !!trial(w,h)
+  if(cmd==='guard'||cmd==='power')return upgrade(h,cmd)
+  const r=region(w,h)
+  if(cmd==='ward'||cmd==='fury'){
+    if(h.path||h.mastery<12||h.level<3)return false
+    h.path=cmd
+    if(cmd==='ward')h.hp+=35
+    remember(h,'Chose the '+cmd+' path on day '+day(w))
+  }else if(cmd==='drink'){
+    if(!h.potions||h.hp===maxHP(h))return false
+    h.potions--;h.hp=Math.min(maxHP(h),h.hp+60)
+  }else if(cmd==='contract'){
+    if(h.contract)return false
+    h.contract={place:r.id,progress:0}
+  }else if(cmd==='abandon'){
+    if(!h.contract)return false
+    h.contract=null
+  }else if(cmd==='pact'){
+    if(w.pactUntil>w.tick||w.crowns[h.faction]!==h.id||h.renown<2)return false
+    h.renown-=2;w.pactUntil=w.tick+600
+    announce(w,h.name+' secured a day of peace. Territory is protected.')
+  }else if(!atCamp(r,h))return false
+  else if(cmd==='forge'&&h.ore>=3&&h.blade<3){h.ore-=3;h.blade++}
+  else if(cmd==='sell'&&h.ore){h.ore--;h.gold+=4}
+  else if(cmd==='buy'&&h.gold>=6&&h.potions<5){h.gold-=6;h.potions++}
+  else return false
+  return true
+}
+function reward(w:World,r:Region,h:Hero){
+  h.gold+=r.controller===h.faction?3:2
+  if(h.kills%2===0)h.ore++
+  if(h.contract?.place===r.id&&++h.contract.progress===3){
+    h.contract=null;h.gold+=12;h.renown++
+    const msg=h.name+' completed a hunt in '+spec(r).name+'.'
+    remember(h,msg);announce(w,msg)
+  }
+  if(w.pactUntil>w.tick)return
+  const ally=h.faction,other=1-ally
+  r.influence[ally]=Math.min(10,r.influence[ally]+1)
+  r.influence[other]=Math.max(0,r.influence[other]-1)
+  if(r.influence[ally]>=6&&r.controller!==ally){
+    r.controller=ally
+    announce(w,factions[ally].name+' forces now hold '+spec(r).name+'.')
+  }
 }
 // Projectiles travel one tile per tick along an integer line. Trees and rocks block sight.
 function line(r:Region,a:XY,b:XY) {
@@ -199,8 +259,17 @@ function candidates(r:Region,h:Hero){
   return r.beasts.filter(b=>!b.spawn).sort((a,b)=>dist(a,h)-dist(b,h))
 }
 function brain(w:World,r:Region,h:Hero):Action{
-  if(h.points)upgrade(h,h.power<4&&h.power<=h.guard?'power':'guard')
-  if(ready(w,h)&&r.clock%50===h.id)trial(w,h)
+  const guardian=h.persona==='Warden',hunter=h.persona==='Hunter'
+  if(h.points)upgrade(h,h.power<4&&(hunter||h.power+(guardian?1:0)<=h.guard)?'power':'guard')
+  if(!h.path&&h.mastery>=12)command(w,h,guardian?'ward':'fury')
+  if(!h.contract)command(w,h,'contract')
+  if(h.potions&&h.hp<maxHP(h)/2)command(w,h,'drink')
+  if(atCamp(r,h)){
+    if(!command(w,h,'forge')&&!h.potions)command(w,h,'buy')
+  }
+  const ruler=w.heroes[w.crowns[h.faction]-1]
+  if(ready(w,h)&&r.clock%50===h.id&&(!ruler||ruler.trial<=w.tick))trial(w,h)
+  if(duelFor(w,h))return {}
   if(w.tick>=h.nextTrip&&!h.journey&&w.regions.length>1){
     const exits=gates(w.regions,r.id)
     const destination=exits[(h.visits+h.id)%exits.length]
@@ -269,7 +338,7 @@ function damage(w:World,r:Region,b:Beast,h:Hero,n:number,fx:Effect[]){
   if(b.hp>0)return
   b.hp=0;b.spawn=r.clock+34
   const xp=species(r,b.kind).xp
-  h.kills++;h.xp+=xp
+  h.kills++;h.xp+=xp;reward(w,r,h)
   if(r.id===h.regionId)fx.push({x:h.x,y:h.y,label:'+'+xp+' XP',tint:'#ffe093',kind:'xp'})
   if(h.xp>=needed(h)) {
     h.xp-=needed(h)
@@ -279,22 +348,35 @@ function damage(w:World,r:Region,b:Beast,h:Hero,n:number,fx:Effect[]){
   }
 }
 function impact(w:World,r:Region,b:Beast,h:Hero,fx:Effect[],burst=false,origin:XY=h){
+  h.mastery++
   const effect=elements[h.affinity].reaction
+  let combo=0
   if(effect==='burn'){
     b.burned=r.clock+20;b.source=h.id
     if(tile(r,b)===',' && !r.patches.some(p=>key(r,p)===key(r,b)))
       r.patches.push({x:b.x,y:b.y,end:r.clock+35,owner:h.id})
   }else if(effect==='chill'){
-    if(b.burned>r.clock)fx.push({x:b.x,y:b.y,label:'Steam',kind:'mist',tint:'#e3f5ff'})
+    if(b.burned>r.clock){
+      combo=5
+      fx.push({x:b.x,y:b.y,label:'Steam',kind:'mist',tint:'#e3f5ff'})
+    }
     b.chilled=r.clock+30;b.burned=0
     r.patches=r.patches.filter(p=>dist(p,b)>1)
-  }else if(effect==='root')b.rooted=r.clock+16
+  }else if(effect==='root'){
+    const mud=b.chilled>r.clock
+    b.rooted=r.clock+(mud?30:16)
+    if(mud)fx.push({x:b.x,y:b.y,label:'Mud',kind:'mist',tint:'#cecd95'})
+  }
   else if(effect==='push'){
     const p={x:b.x+Math.sign(b.x-origin.x),y:b.y+Math.sign(b.y-origin.y)}
-    if(open(r,p))move(b,p)
+    if(open(r,p)){
+      move(b,p)
+      if(b.burned>r.clock&&tile(r,b)===','&&!r.patches.some(v=>key(r,v)===key(r,b)))
+        r.patches.push({x:b.x,y:b.y,end:r.clock+35,owner:b.source})
+    }
   }
   const bonus=h.race===0 && dist(origin,b)>=4 || h.race===1 && dist(origin,b)<=2
-  damage(w,r,b,h,(burst?20:12)+Math.min(12,h.power*3)+(bonus?3:0),fx)
+  damage(w,r,b,h,(burst?20:12)+Math.min(12,h.power*3)+combo+(bonus?3:0)+h.blade*2+(h.path==='fury'?5:0),fx)
 }
 function monster(w:World,r:Region,b:Beast,fx:Effect[]) {
   if(b.spawn){if(r.clock>=b.spawn)spawn(w,r,b);return}
@@ -305,7 +387,7 @@ function monster(w:World,r:Region,b:Beast,fx:Effect[]) {
     if(b.spawn)return
   }
   if(b.move>r.clock&&b.strike>r.clock)return
-  const victim=w.heroes.filter(h=>h.regionId===r.id&&h.mode!=='dormant'&&!atCamp(r,h)&&dist(h,b)<=6)
+  const victim=w.heroes.filter(h=>h.regionId===r.id&&h.mode!=='dormant'&&!atCamp(r,h)&&!duelFor(w,h)&&dist(h,b)<=6)
     .sort((a,c)=>dist(b,a)-dist(b,c))[0]
   if(victim && dist(victim,b)<=1) {
     if(r.clock<b.strike)return
@@ -344,7 +426,11 @@ export function tick(w:World,input:Action={},guests=new Map<number,Action>()):Ef
     const fx:Effect[]=r.id===view?visible:[]
     r.clock++
     r.patches=r.patches.filter(p=>p.end>r.clock)
-    for(const h of actors)execute(w,r,h,guests.get(h.id)??(h.mode==='auto'?brain(w,r,h):input),fx)
+    for(const h of actors){
+      if(duelFor(w,h))continue
+      const action=guests.get(h.id)??(h.mode==='auto'?brain(w,r,h):input)
+      if(!duelFor(w,h))execute(w,r,h,action,fx)
+    }
     r.bolts=r.bolts.filter(bolt=>{
       const h=w.heroes[bolt.owner-1],p=bolt.path.shift()!
       const target=r.beasts[bolt.target]
@@ -355,6 +441,15 @@ export function tick(w:World,input:Action={},guests=new Map<number,Action>()):Ef
       return !b&&bolt.path.length>0
     })
     for(const b of r.beasts)monster(w,r,b,fx)
+  }
+  if(w.duels.length){
+    const controls=new Map(guests)
+    controls.set(lead.id,input)
+    w.duels=w.duels.filter(d=>{
+      const id=fight(w,d,controls)
+      if(id)settle(w,d,id)
+      return !id
+    })
   }
   return lead.regionId===view?visible:[]
 }

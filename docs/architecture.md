@@ -1,51 +1,44 @@
-# World of Browser · Prototype architecture
+# World of Browser 0.2 · Engine and roadmap
 
-This first playable slice explores one question. Can an earlier hero become a credible rival through the same rules as the current player? The controls, map size, rewards, death rules and title thresholds are provisional.
+The world is one persistent history with one active local hero. A new hero can meet an earlier one as a roaming rival or a reigning boss. The offline page runs without network requests and includes its default maps, art, sound and rules.
 
-## Runtime boundaries
+## Expandable world foundation
 
-| File | Responsibility |
-| --- | --- |
-| content/base.json | Versioned definitions for two starting factions, four elemental attacks and three enemy archetypes |
-| src/engine.ts | Seed, terrain, pathfinding, character identity, combat, progression and title succession. Runs headlessly. |
-| src/storage.ts | Save format validation and two rotating local storage snapshots |
-| src/art.ts | Pixel sprites, procedural title landscape and visual random stream |
-| src/world.ts | Cached terrain layer, ASCII or pixel rendering and short-lived visual effects |
-| src/app.ts | Input, menus, sound, simulation clock, local import and export |
-| src/shell.html and src/game.css | Accessible HTML controls and responsive layout around the map |
-| build.mjs | Inlines the known modules and base data into a self-contained page |
-
-The app uses real-time input and a fixed 100 ms simulation step. Each step clears expired fire patches, visits heroes in stable identity order, moves projectiles, then resolves creature actions and returns transient effects. Actor order can decide simultaneous hits. Rendering consumes a separate random stream and never changes combat. Catch-up is capped after a stall. No elapsed real time is credited to a closed world.
-
-## Character lifecycle
-
-A single array holds heroes with stable, world-local IDs. A switch changes who supplies commands. There is one active hero. Owned characters are reclaimable. Independent rivals remain autonomous. Dormancy cancels outstanding attacks, releases any office and preserves progression. Defeat returns a character to camp with full health. Other heroes are unaffected.
-
-Autonomous controllers seek prey or return to camp when hurt. They consider movement and attacks every 24 ticks. The same execution path checks cooldowns, range and obstacles for both controllers. There is no passive XP. Kills award 12, 16 or 20 XP. Level thresholds start at 44 and increase by 12. Each level grants one point, spent on attack power or maximum health. Human ranged and demon close attacks get equivalent situational bonuses.
-
-Fire leaves burning ground on grass. Water extinguishes nearby patches and slows enemies. Earth prevents movement temporarily. Air pushes a creature towards a walkable square. A burst affects visible targets within three tiles and takes six seconds to recharge.
-
-## Succession and memory
-
-A faction stores one ruler ID or zero. Level 3 unlocks challenges. The first eligible claimant takes an empty office. A contested title uses three times level plus twice spent points, with each input capped at ten, plus a seeded roll from 0 through 19. The incumbent wins ties. Challengers and displaced rulers must wait 30 seconds to challenge again. This is an abstract contest, not a playable boss battle.
-
-The most recent 80 events form a rolling chronicle. A character's kill count, number of reigns and defeats survive older entries being dropped. The prototype has no detailed relationship or political simulation.
-
-## Persistence and future content
-
-World format 1 pins the base content as `wob.base@1`. A snapshot includes the terrain, generator state, world clock, characters, creatures, attacks in flight, fire patches, rulers and recent events. The app validates a complete snapshot before writing to the older slot. Loading picks the highest readable revision. The two slots belong to one local world and are not independent save games.
-
-The initial 35 × 21 region and its three bridges are generated once. Editing base data currently requires a rebuild. Before introducing drop-in packs, add manifest validation, dependency and conflict checks, namespaced definition IDs, per-world content locks and explicit migrations. Never regenerate an explored region on pack installation. New effects require engine capabilities. Do not execute pack-supplied scripts.
-
-## Roadmap from the master plan
-
-| Stage | Prototype coverage | Next acceptance evidence |
+| Task | Implementation | Check |
 | --- | --- | --- |
-| G00–G02 · Foundations | Seeded loop, headless tests, offline HTML, two renderers, local snapshots | Validate storage and controls on target low-end hardware. Define a stable content registry. |
-| G03–G04 · Elements and growth | Four effects, two base races, two upgrade paths | Test matched race and element builds. Add mastery and branching skill trees. |
-| G05–G06 · Legacy and succession | Retire, reclaim, rest, autonomous progression, two titles | Preserve personal histories over multiple successions. Test balanced title challenges and add playable encounters. |
-| G07–G08 · World and activities | One seeded region with respawning creatures | Verify chunk transitions, distant NPC outcomes, reputation, inventory and optional quests. |
-| G09–G10 · Expansions and companions | Design only | Prove that adding and removing packs preserves saves. Keep followers cosmetic. |
-| G11–G13 · Distribution and scaling | Portable local HTML only | Profile desktop builds, verify opt-in server authority and test expansion tools before distribution. |
+| F01-A | Region grids own width, height, camps, creature pool and capacity. The original generator stays specific to The Vale. | 35 × 21 Vale, 29 × 17 Ember Reach, custom map validation |
+| F01-B | The browser assigns a world ID. The region ID belongs to its pack. Each hero retains a world-local numeric ID and a current region. | Round trip, reload and reclamation |
+| F01-C | [Region definitions](../src/regions.ts) register namespaced content, resolve dependencies and check dimensions, connectivity and spawn space. | Duplicate IDs, bad links, missing dependencies and invalid layouts |
+| F01-D | [Storage](../src/storage.ts) migrates the v1 world in memory and preserves its generated terrain, creatures, titles, history, controllers and in-flight attacks. | [Saved v1 example](../tests/fixtures/vale-v1.json) and field comparisons |
+| F01-E | Cached terrain, pixel and ASCII rendering, click navigation and gate routes use the current region. | Chrome crosses, reloads and returns in a second view |
+| F01-F | Autonomous travellers follow the same gates as the player. Unoccupied and distant regions advance every fourth world tick. | Autonomous travel and persistent distant kills |
+| F01-G | [Ember Reach](../content/packs/ember.json) adds a volcanic landscape and a Cinder imp. | Independent third pack and one versus two region profile |
 
-The first slice does not mark any entire milestone as accepted. Permanent death, secondary affinities, leadership while dormant, terrain destruction, cross-server transfers and multiplayer balance remain design decisions.
+A migrated world uses a seed-derived ID because the old format had no UUID. Two exports from the same original seed can share that identifier. Browser snapshots still use a single pair of rotating slots. Legacy storage remains available for recovery. The format records the pack versions and embeds their definitions. Pack imports and revisions run on a copy and require confirmation. See [pack authoring](packs.md).
+
+## Runtime rules
+
+The fixed step is 100 ms. Each tick snapshots the acting heroes by region before anyone moves. This prevents a hero from acting twice on arrival. Projectiles, creatures, local hazards and navigation belong to one grid. Movement and skill cooldowns use world time while local creatures and hazards use regional time. A bounded breadth-first search visits at most the cells in the current region. A seed and independent random stream per region keep installation from regenerating the original map. Rendering and cosmetic animation have their own state.
+
+[The engine](../src/engine.ts) handles combat, experience, inventory, NPC choices, travel and faction control. Heroes earn their experience through kills. Roaming heroes have distinct retreat thresholds, travel intervals and skill priorities. They take hunting contracts, can spend their earnings, and compete for the same titles. Dormancy halts progression, removes outstanding attacks and releases a title. Every hero keeps six recent memories. The world keeps 80 recent events.
+
+[Arena fights](../src/arena.ts) use a 15 × 9 grid. A vacant title is claimed immediately. Occupied titles require a duel with the ruler, including earlier player characters. Trial health, movement, projectiles and cooldowns persist through saving. World locations and health remain separate. Fighters cannot switch or train mid-battle. Both fighters can land hits in one tick. After 24 seconds or a knockout, the greater fraction of health wins. The ruler keeps a tie. A defeated hero can try again after 30 seconds.
+
+The [browser UI](../src/app.ts) pauses local play in menus and while hidden. A [hosted room](../host/server.mjs) injects a separate transport and renders server snapshots. The host owns both player seats, NPCs, combat and the save file. A guest sees their seat as active. Offline storage and hosted worlds are separate. [Companions](../src/pets.ts) live entirely on the device.
+
+## Roadmap status
+
+These are playable slices. The following areas remain open for later milestones.
+
+| Milestones | Working in this build | Remaining scope |
+| --- | --- | --- |
+| G00–G02 | Seeded ticks, player commands, controller handoff, import/export, pixel and ASCII views | Formal event and replay contracts, more device testing |
+| G03–G04 | Four elements, burning grass, steam, mud, wind, two trainable stats, mastery and one permanent branch | General material physics and larger skill trees |
+| G05–G06 | Three NPC profiles, autonomous succession, direct ruler duels, faction influence, a temporary truce | Long-term relationships, alliances, full political simulation |
+| G07 | Procedural base map, map packs, bounded navigation, independent regional clocks | Streaming chunks and large-world load tests |
+| G08 | Regional hunts, ore, gold, crafting, tonics, renown, personal and world records | Broader quest generation, inventory and markets |
+| G09 | Data-only map and creature packs, version checks, staging and compatible updates | Additional extension categories, removal and custom migration rules |
+| G10 | Built-in moth, custom PNG/WebP sheets, movement and idle animation, ASCII fallback | Automated parsing of external pet packages and shared cosmetics |
+| G11 | Standalone HTML and Windows launcher build | Signing, installation and real Windows gameplay checks |
+| G12 | Two invited seats, authoritative actions, separate saves, reconnect and TLS configuration | Internet hosting, administration, latency and multi-device testing |
+| G13 | Pack checker, profile, mirrored race comparisons, long soak and succession tests | Visual tools and larger scale benchmarks |
