@@ -211,13 +211,13 @@ export function trial(w:World,h:Hero) {
   remember(h,msg);announce(w,msg)
   return msg
 }
-function settle(w:World,d:Duel,id:number){
+function settle(w:World,d:Duel,id:number,humanControlled:boolean){
   const victor=w.heroes[id-1],loser=w.heroes[d.fighters.find(f=>f.id!==id)!.id-1]
   const defended=w.crowns[d.faction]===id
   if(!defended)victor.wins++
   w.crowns[d.faction]=id
   battle(w,victor,loser,defended)
-  victor.trial=w.tick+(victor.mode==='active'?900:300)
+  victor.trial=w.tick+(humanControlled?900:300)
   loser.trial=w.tick+300
   const msg=victor.name+' defeated '+loser.name+' and '+(defended?'kept':'took')+' the '+factionsIn(w)[d.faction].title+' title.'
   remember(victor,msg);remember(loser,msg);announce(w,msg)
@@ -586,7 +586,8 @@ export function tick(w:World,input:Action={},guests=new Map<number,Action>()):Ef
     controls.set(lead.id,input)
     w.duels=w.duels.filter(d=>{
       const id=fight(w,d,controls)
-      if(id)settle(w,d,id)
+      // The host stores its guest as auto. The input map identifies both seats, even when idle.
+      if(id)settle(w,d,id,controls.has(id))
       return !id
     })
   }

@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import {runInNewContext} from 'node:vm'
-import {createWorld,install,switchHero} from '../src/engine.ts'
+import {createWorld,install,switchHero,trial} from '../src/engine.ts'
 import {mkdtempSync,rmSync,readFileSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
@@ -166,4 +166,47 @@ test('the server validates each seat’s ranks, costs, loadout and casts, includ
   const saved=decode(readFileSync(file,'utf8'))
   assert.deepEqual(player(saved).build.ranks,{})
   assert.equal(saved.heroes[3].build.ready['wob.base:block'],44)
+})
+
+test('both hosted seats get 90 seconds after taking or defending a crown, NPCs get 30',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'wob-crowns-')),file=join(dir,'world.json')
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  for(const defending of [false,true])for(const playersWin of [true,false]){
+    const w=createWorld(7,'Rowan',0,0)
+    install(w,bundled)
+    switchHero(w,{name:'Mira',race:1,affinity:0},'auto')
+    switchHero(w,{id:1},'auto')
+    for(const h of w.heroes)Object.assign(h,{race:0,affinity:0,level:3,points:2})
+    const [host,first,second,guest]=w.heroes
+    for(const [human,npc] of [[host,first],[guest,second]]){
+      assert.ok(trial(w,defending?human:npc))
+      assert.equal((defending?human:npc).trial,300,'vacant crowns keep their existing timer')
+      assert.ok(trial(w,defending?npc:human))
+      // Both trials end on the first hosted tick. No controller input can change the result.
+      const duel=w.duels.at(-1)
+      duel.age=239
+      duel.fighters.find(f=>f.id===(playersWin?npc:human).id).hp=1
+    }
+    writeFileSync(file,JSON.stringify(w))
+    const game=room({file}),{server,seats}=game
+    server.listen(0,'127.0.0.1')
+    await once(server,'listening')
+    try{
+      const origin='http://127.0.0.1:'+server.address().port
+      for(const seat of seats){
+        const response=await fetch(origin+'/sync',{method:'POST',
+          headers:{origin,authorization:'Bearer '+seat.token,'content-type':'application/json'},
+          body:JSON.stringify({...packet,protocol:'wob-coop-2'})})
+        assert.equal(response.status,200)
+        assert.equal(player(decode(await response.text())).id,seat.id)
+      }
+      game.step();game.persist()
+      const saved=decode(readFileSync(file,'utf8'))
+      assert.deepEqual(saved.crowns,playersWin?[1,4]:[2,3])
+      assert.equal(saved.duels.length,0)
+      assert.equal(saved.heroes[3].mode,'auto','guest storage format must stay compatible')
+      const timers=saved.heroes.map(h=>h.trial-saved.tick)
+      assert.deepEqual(timers,playersWin?[900,300,300,900]:[300,300,300,300])
+    }finally{server.close()}
+  }
 })
