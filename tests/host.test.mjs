@@ -265,3 +265,47 @@ test('a real petition reconnects and restarts on a single timeline for both seat
     }finally{s.close()}
   }
 })
+
+import {request} from 'node:http'
+import {gunzipSync} from 'node:zlib'
+test('gzip and identity deliver the same authoritative bytes and never consume a rejected command',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'wob-compression-')),file=join(dir,'room.json')
+  const w=createWorld(7,'Rowan',0,0),guest=new Map([[4,{}]])
+  install(w,bundled)
+  switchHero(w,{name:'Mira',race:1,affinity:1},'auto');switchHero(w,{id:1},'auto')
+  for(let i=0;i<12000;i++)tick(w,{},guest)
+  writeFileSync(file,JSON.stringify(w))
+  const game=room({file}),s=game.server
+  t.after(()=>{s.close();rmSync(dir,{recursive:true,force:true})})
+  s.listen(0,'127.0.0.1');await once(s,'listening')
+  const origin='http://127.0.0.1:'+s.address().port
+  function wire(seat,format,extra={}){
+    const body=JSON.stringify({...packet,protocol:'wob-coop-2',...extra})
+    return new Promise((resolve,reject)=>{
+      const req=request(origin+'/sync',{method:'POST',headers:{
+        origin,authorization:'Bearer '+seat.token,'content-type':'application/json',
+        'content-length':Buffer.byteLength(body),...(format?{'accept-encoding':format}:{})}},res=>{
+        const chunks=[]
+        res.on('data',chunk=>chunks.push(chunk));res.on('error',reject)
+        res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,body:Buffer.concat(chunks)}))
+      })
+      req.on('error',reject);req.end(body)
+    })
+  }
+  let raw=0,compressed=0
+  for(const seat of game.seats){
+    const plain=await wire(seat),zip=await wire(seat,'br, GZip;q=0.8')
+    assert.equal(zip.status,200);assert.equal(zip.headers.vary,'Accept-Encoding')
+    assert.equal(zip.headers['content-encoding'],'gzip')
+    assert.deepEqual(gunzipSync(zip.body),plain.body)
+    assert.equal(player(decode(plain.body.toString())).id,seat.id)
+    for(const format of ['gzip;q=0, *;q=1','identity, gzip;q=0.5','deflate']){
+      assert.deepEqual((await wire(seat,format)).body,plain.body)
+    }
+    raw+=plain.body.length;compressed+=zip.body.length
+    const refused=await wire(seat,'*;q=0',{seq:1,command:'contract'})
+    assert.equal(refused.status,406);assert.equal(seat.queue.length,0)
+  }
+  assert.ok(compressed<raw/2)
+  console.log('Two seat snapshot bytes',raw,'gzip',compressed)
+})

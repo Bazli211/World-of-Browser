@@ -5,6 +5,7 @@ import {writeFileSync} from 'node:fs'
 import {createWorld,tick,install} from '../src/engine.ts'
 import {bundled} from '../src/regions.ts'
 import {decode} from '../src/storage.ts'
+import baseline from '../docs/v0.5.0/civilizations.json' with {type:'json'}
 import {events,audit} from '../src/civ.ts'
 import {story} from '../src/chronicle.ts'
 const json=JSON.stringify,bytes=x=>Buffer.byteLength(json(x))
@@ -65,7 +66,7 @@ function cohort(seed,two){
       if(i===59400)kills=w.heroes.reduce((s,h)=>s+h.kills,0)
       if(!replays.capture&&c.pairs.some(p=>p.war?.progress>=2))fork('capture',w)
     }
-    if(i%3000===0){
+    if(i%300===0){
       const raw=json(w)
       assert.deepEqual(decode(raw),w);checks++
       peak=Math.max(peak,bytes(c));snapshot=Math.max(snapshot,Buffer.byteLength(raw))
@@ -78,7 +79,14 @@ function cohort(seed,two){
   assert.equal(w.heroes[0].level,1);assert.equal(w.heroes[0].kills,0)
   assert.ok(income&&served.size===2&&counts.commission===2&&counts.found&&c.sites.some(s=>s.tier)&&w.heroes.reduce((s,h)=>s+h.kills,0)>kills,name)
   const pending=c.pairs.filter(p=>p.war).length
-  const row={name,...counts,multi,away,returns,captain:pairs.size,claims:c.realms.filter(a=>a.claim>=0).length,pending,crises:c.crises.length,longest,civil}
+  // Count actual routine contests once. A civil result also has a defend/succession tuple.
+  const ordinary=counts.defend+counts.succession-counts.revolt-counts.repel
+  assert.equal(counts.rise,counts.revolt+counts.repel+c.crises.filter(q=>q.phase==='trial').length)
+  const retained=[...c.archive,...c.log]
+  assert.equal(retained.filter(e=>e[1]==='commission').length,2)
+  for(const event of log.filter(e=>e[1]==='revolt'||e[1]==='repel'))assert.ok(retained.includes(event))
+  for(const event of c.archive)assert.ok(log.includes(event)&&!c.log.includes(event))
+  const row={name,...counts,ordinary,records:log.length,archived:c.archive.length,multi,away,returns,captain:pairs.size,claims:c.realms.filter(a=>a.claim>=0).length,pending,crises:c.crises.length,longest,civil}
   rows.push(row)
   for(const k of Object.keys(row).slice(1))if(row[k])totals[k]=(totals[k]||0)+1
   console.log(name,counts.war,counts.capture,counts.hold,counts.alliance,counts.revolt,counts.repel)
@@ -90,12 +98,18 @@ function cohort(seed,two){
     }
   }
 }
-for(const two of [false,true])for(let seed=1;seed<=16;seed++)cohort(seed,two)
+for(const two of [false,true])for(let seed=1;seed<=24;seed++)cohort(seed,two)
 traces.sort((a,b)=>a.events.length-b.events.length)
-const data={accounts,checks,peak,snapshot,added,proof,replays,totals,rows,chronicle:traces[0]}
+const initial=rows.filter(r=>Number(r.name.slice(1))<=16)
+const sum=(arr,key)=>arr.reduce((s,r)=>s+r[key],0)
+const before=sum(baseline.rows,'defend')+sum(baseline.rows,'succession')-sum(baseline.rows,'revolt')-sum(baseline.rows,'repel')
+const after=sum(initial,'ordinary')
+assert.ok(after<before/2&&initial.every(r=>r.captain>0))
+console.log('Ordinary contests on the original 32 worlds',before,'to',after)
+const data={before,after,accounts,checks,peak,snapshot,added,proof,replays,totals,rows,chronicle:traces[0]}
 if(process.argv[2])writeFileSync(process.argv[2],json(data)+'\n')
 console.log({accounts,checks,peak,snapshot,added,replays,totals})
 for(const k of ['war','rise','succession','alliance','captain'])assert.ok(rows.slice(0,16).filter(r=>r[k]).length>=2,k)
-for(const k of ['defect','refuse','aid','expire','peace','capture','hold','shortage','recover','revolt','repel','concede','multi','away','returns'])assert.ok(totals[k],k)
+for(const k of ['defect','refuse','aid','expire','peace','capture','hold','shortage','recover','revolt','repel','concede','multi','away','returns'])assert.ok(initial.some(r=>r[k]),k)
 assert.ok(traces.length&&Object.keys(replays).length>=5)
 assert.ok(peak<=12288)

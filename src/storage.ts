@@ -1,4 +1,4 @@
-import { initialize, validateCiv } from './civ.ts'
+import { restPolitics, initialize, validateCiv } from './civ.ts'
 import { checkFields } from './fields.ts'
 import { freshBuild, skillVersion, validateBuild } from './skills.ts'
 import { validateLife } from './history.ts'
@@ -121,6 +121,8 @@ export function decode(raw:string):World{
   ensure(Array.isArray(w.news)&&w.news.length<=80&&w.news.every(n=>uint(n.time,w.tick)&&typeof n.msg==='string'&&n.msg.length<=200))
   if(old){w.v=3;initialize(w)}
   validateCiv(w)
+  // Old v3 saves can contain expired contributions from a dormant hero.
+  for(const h of w.heroes)if(h.mode==='dormant')restPolitics(w,h.id)
   // Charge fixed data separately so a growing history cannot consume its own reserve.
   const size=JSON.stringify(w).length
   ensure(size<=SAVE_LIMIT)

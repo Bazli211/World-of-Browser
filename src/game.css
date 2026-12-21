@@ -180,3 +180,4 @@ article small{display:block;color:#d9bfd6}
 article b,article em{color:#f6cf80;font-style:normal}
 article .link{padding:7px 12px 7px 0;min-height:40px}
 #scope{display:block;width:100%;font:inherit;background:#291d33;color:#ffebce;padding:9px;border:1px solid #9b7785;border-radius:5px;margin:10px 0}
+#milestones summary{cursor:pointer;color:var(--gold);padding:12px 0}

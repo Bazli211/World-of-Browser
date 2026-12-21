@@ -3,6 +3,11 @@ import { ensure, bounded, only } from './regions.ts'
 import type { World, Hero } from './engine.ts'
 
 export const DAY=600
+export const dayAt=(tick:number)=>1+Math.floor(tick/DAY)
+export function restPolitics(w:World,id:number){
+  const m=w.civ.members[id-1]
+  m.work=m.shared=m.beaten=m.days=0
+}
 type Entry=[number,string,number,number,number,number,number,string,number]
 export const events=['crown','defend','succession','vacate','commission','join','defect','refuse','found','build','shortage','recover','decline','abandon','claim','aid','alliance','renew','expire','war','capture','hold','peace','petition','concede','rise','standdown','revolt','repel','pact','mobilize']
 export const reasons=['vacancy','trial','rest','charter','pledge','refuge','safety','loyalty','service','growth','hunger','harvest','deserted','frontier','surplus','trust','interests','dispute','supplied','defense','deadline','exhaustion','withdrawal','unrest','defeat','grievance','support','protection','succession','relief','mobilization','peace']
@@ -10,18 +15,29 @@ export const newRealm=()=>({food:0,wood:0,fatigue:0,loss:0,idle:0,next:0,policy:
 export const newMember=(origin=-1)=>({origin,loyal:60,changed:-3000,anger:0,days:0,work:0,shared:0,beaten:0})
 export const newSite=(n:number)=>({tier:0,homes:0,unrest:0,fed:0,hungry:0,empty:0,protected:0,pressure:Array<number>(n).fill(0),service:Array<number>(n).fill(0)})
 export function initialize(w:World){
-  w.civ={v:1,day:Math.floor(w.tick/DAY),realms:w.crowns.map(newRealm),members:w.heroes.map(()=>newMember()),
+  w.civ={v:2,archive:[],day:Math.floor(w.tick/DAY),realms:w.crowns.map(newRealm),members:w.heroes.map(()=>newMember()),
     sites:w.regions.map(()=>newSite(w.crowns.length)),pairs:[],crises:[],log:[],counts:events.map(()=>0)}
 }
 export type Civ={v:number,day:number,realms:ReturnType<typeof newRealm>[],members:ReturnType<typeof newMember>[],
-  sites:ReturnType<typeof newSite>[],pairs:Pair[],crises:Crisis[],log:Entry[],counts:number[]}
+  sites:ReturnType<typeof newSite>[],pairs:Pair[],crises:Crisis[],archive:Entry[],log:Entry[],counts:number[]}
 type Pair={a:number,b:number,score:number,last:number,state:string,end:number,shared:number,war:null|{att:number,site:number,start:number,progress:number}}
 type Crisis={f:number,king:number,id:number,start:number,due:number,phase:string,back:number,oppose:number}
+// Move only displaced entries to the archive. A record never appears in both lists.
+const importance=(kind:string)=>kind==='commission'?3:
+  ['revolt','repel','found','crown'].includes(kind)?2:
+  +['capture','alliance','defect','join','war','petition','rise','hold','abandon'].includes(kind)
 export function record(w:World,kind:string,f:number,reason:string,actor=0,other=0,site=-1,g=-1,value=0){
   const c=w.civ,i=events.indexOf(kind)
   c.counts[i]=Math.min(1e9,c.counts[i]+1)
   c.log.push([w.tick,kind,f,g,actor,other,site,reason,value])
-  if(c.log.length>64)c.log.shift()
+  if(c.log.length<=64)return
+  const old=c.log.shift()!
+  if(!importance(old[1]))return
+  c.archive.push(old)
+  if(c.archive.length>32){
+    const ranks=c.archive.map(e=>importance(e[1]))
+    c.archive.splice(ranks.indexOf(Math.min(...ranks)),1)
+  }
 }
 type Actions={
   commission:(w:World,f:number)=>number,
@@ -34,6 +50,29 @@ const involves=(p:Pair,f:number)=>p.a===f||p.b===f
 export const council=(w:World,f:number,guests:Map<number,unknown>)=>{
   const id=w.crowns[f]
   return id&&w.heroes[id-1].mode==='auto'&&!guests.has(id)?id:0
+}
+// Derive legitimacy from the current reign and public conditions. No parallel title state.
+export function legitimacy(w:World,king:Hero){
+  const a=w.civ.realms[king.faction],start=king.life.titles[0]?.start??w.tick
+  const defenses=king.life.battles.filter(b=>b.tick>=start&&b.faction===king.faction&&b.outcome==='defended').length
+  return clamp(45+Math.min(20,Math.floor((w.tick-start)/DAY)*2)+Math.min(20,defenses*8)+
+    (a.food>=5?5:0)-(a.short?25:0)-(a.loss?20:0)-Math.floor(a.fatigue/5))
+}
+export function nextContest(w:World,king:Hero){
+  const last=king.life.battles[0]
+  if(!last||last.faction!==king.faction||last.tick<(king.life.titles[0]?.start??0))return king.trial
+  return Math.max(king.trial,last.tick+2*DAY)
+}
+export function willing(w:World,h:Hero,king:Hero){
+  const m=w.civ.members[h.id-1],a=w.civ.realms[h.faction]
+  if(h===king||nextContest(w,king)>w.tick||m.days||w.civ.crises.some(q=>q.f===h.faction))return false
+  // A first bid to prove oneself, a stronger record, public failures or a long wait.
+  const prior=h.life.battles.find(b=>b.faction===h.faction)
+  if(!prior&&!h.wins)return true
+  // Another contender's duel must not reset this hero's accumulated case.
+  const wait=Math.floor((w.tick-(prior?.tick??king.life.battles[0]?.tick??0))/DAY)
+  const merit=Math.min(20,Math.max(0,h.level-king.level)*3+Math.min(8,h.renown)+m.work)
+  return merit+Math.min(120,wait*10)+m.anger+(a.short?10:0)>=legitimacy(w,king)+Math.floor(m.loyal/4)
 }
 export function contact(w:World,x:number,y:number){
   const a=Math.min(x,y),b=Math.max(x,y),pairs=w.civ.pairs
@@ -257,7 +296,7 @@ export function daily(w:World,guests:Map<number,unknown>,act:Actions){
   }
   for(const h of live)if(npc(h)){
     const a=F[h.faction],m=M[h.id-1]
-    m.loyal=clamp(m.loyal+(a.short?-12:3)+2*m.shared-6*m.beaten-8*+(a.loss===3))
+    m.loyal=clamp(m.loyal+(a.short?-16:m.loyal<65?3:1)+m.shared-10*m.beaten-17*+(a.loss===3)-3*+(a.fatigue>=50))
   }
   function grievance(h:Hero){
     const f=h.faction,a=F[f],l=land[f],m=M[h.id-1]
@@ -421,17 +460,19 @@ export function daily(w:World,guests:Map<number,unknown>,act:Actions){
     if(p.apply()&&p.g>=0){used.add(p.f);used.add(p.g)}
   }
   audit.close?.(books)
-  for(const h of live){
-    const m=M[h.id-1]
-    m.work=m.shared=m.beaten=0
-  }
+  for(const m of M)m.work=m.shared=m.beaten=0
   for(const s of S){s.service.fill(0);s.pressure.fill(0)}
 }
 const range=(n:number,max:number)=>bounded(n,0,max)
 export function validateCiv(w:World){
   const c=w.civ,N=w.crowns.length,H=w.heroes.length,R=w.regions.length
-  only(c,'v day realms members sites pairs crises log counts')
-  ensure(c.v===1&&c.day===Math.floor(w.tick/DAY)&&N<=26)
+  const keys='v day realms members sites pairs crises log counts'
+  if(c.v===1){
+    only(c,keys)
+    c.v=2;c.archive=[]
+  }
+  only(c,keys+' archive')
+  ensure(c.v===2&&c.day===Math.floor(w.tick/DAY)&&N<=26)
   const list=(v:unknown[],n:number)=>Array.isArray(v)&&v.length===n
   ensure(list(c.realms,N)&&list(c.members,H)&&list(c.sites,R)&&list(c.counts,events.length)&&c.counts.every(v=>range(v,1e9)))
   const faction=(i:number)=>range(i,N-1),hero=(i:number)=>bounded(i,1,H),site=(i:number)=>range(i,R-1)
@@ -489,11 +530,13 @@ export function validateCiv(w:World){
     pending.add(f)
   }
   ensure(Array.isArray(c.log)&&c.log.length<=64)
+  ensure(Array.isArray(c.archive)&&c.archive.length<=32&&(!c.archive.length||c.log.length===64))
   let prev=0
   const seen=events.map(()=>0)
-  for(const e of c.log){
+  for(const [i,e] of [...c.archive,...c.log].entries()){
     ensure(list(e,9))
     const [t,k,f,g,a,b,r,why,n]=e
+    if(i<c.archive.length)ensure(importance(k))
     ensure(bounded(t,prev,w.tick)&&events.includes(k)&&reasons.includes(why)&&faction(f)&&(g===-1||faction(g)&&g!==f))
     ensure((!a&&a===0||hero(a))&&(b===0||hero(b))&&(r===-1||site(r))&&range(n,100))
     if(['war','capture','hold','peace','claim'].includes(k))ensure(site(r)&&faction(g))

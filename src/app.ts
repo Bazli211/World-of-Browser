@@ -1,4 +1,5 @@
 import { banner, diplomacy, story, totals } from './chronicle.ts'
+import { dayAt, legitimacy, nextContest } from './civ.ts'
 import { hotkey, skillTree } from './skillview.ts'
 import moonrise from '../content/packs/moonrise.json' with { type: 'json' }
 import { factionsIn, elementsIn, affinityOf, creature } from './extensions.ts'
@@ -317,15 +318,20 @@ function menu(){
     btn('home','Save and return to title')+'</div><p>'+el('saved').textContent+'. Export a copy before moving the HTML file or clearing browser data.</p>')
 }
 function chronicle(filter=''){
-  const w=world!,groups=factionsIn(w),log=w.civ.log
+  const w=world!,groups=factionsIn(w),{log,archive}=w.civ
   const option=(id:string,name:string)=>'<option value="'+id+'"'+(filter===id?' selected':'')+'>'+html(name)+'</option>'
-  const result=log.filter(([,k,f,g,a,b,r])=>!filter||['h'+a,'h'+b,'f'+f,'f'+g,'r'+r].includes(filter))
+  const matches=([,k,f,g,a,b,r]:typeof log[number])=>!filter||['h'+a,'h'+b,'f'+f,'f'+g,'r'+r].includes(filter)
   const link=(i:number)=>i?btn('bio-'+i,html(w.heroes[i-1].name),'link'):''
-  dialog('Chronicle','<p>'+totals(w)+'</p><label>Recent events · last 64<select id="scope">'+option('','All events')+
+  const render=(items:typeof log)=>items.filter(matches).reverse().map(e=>
+    '<article><em>Day '+dayAt(e[0])+'</em> '+html(story(w,e))+'<div>'+link(e[4])+(e[4]!==e[5]?link(e[5]):'')+'</div></article>').join('')
+  const past=render(archive)
+  dialog('Chronicle','<p>'+totals(w)+'</p><label>Filter history<select id="scope">'+option('','All events')+
     w.heroes.map(h=>option('h'+h.id,h.name)).join('')+groups.map((f,i)=>option('f'+i,f.name)).join('')+
     w.regions.map((r,i)=>option('r'+i,spec(r).name)).join('')+'</select></label>'+
-    (w.civ.counts.reduce((a,b)=>a+b)>64?'<small>Older details have rolled off. Totals include them.</small>':'')+
-    (result.reverse().map(e=>'<article><em>Day '+Math.ceil(e[0]/600)+'</em> '+html(story(w,e))+'<div>'+link(e[4])+(e[4]!==e[5]?link(e[5]):'')+'</div></article>').join('')||'<p>No recent events.</p>')+btn('journal','Back to Journal'),false)
+    (past?'<details id="milestones"><summary>Earlier milestones · up to 32</summary>'+past+'</details>':'')+
+    '<h3>Recent events · last 64</h3>'+
+    (w.civ.counts.reduce((a,b)=>a+b)>64?'<small>Older details may expire. Totals cover the full timeline.</small>':'')+
+    (render(log)||'<p>No recent events.</p>')+btn('journal','Back to Journal'),false)
   el('scope').onchange=e=>{chronicle((e.target as HTMLSelectElement).value);el('scope').focus()}
 }
 function civilizations(w:World){
@@ -386,10 +392,10 @@ function crowns(){
     !ready(w,h)?'Next challenge in '+Math.ceil((h.trial-w.tick)/10)+' seconds.':''
   dialog(w.crowns.length===2?'The two crowns':'Faction crowns',factionsIn(w).map((f,i)=>{
     const ruler=w.heroes.find(a=>a.id===w.crowns[i])
-    return '<div class="row"><div><b>'+html(f.title)+'</b><small>'+html(f.name)+' realm</small><small>'+html(diplomacy(w,i))+'</small></div><div>'+(ruler?html(ruler.name)+' · Lv. '+ruler.level+'<small>'+(ruler.trial>w.tick?'NPC protection '+Math.ceil((ruler.trial-w.tick)/10)+'s':'Open to NPC trials')+'</small>':'Vacant')+'</div></div>'
+    return '<div class="row"><div><b>'+html(f.title)+'</b><small>'+html(f.name)+' realm</small><small>'+html(diplomacy(w,i))+'</small></div><div>'+(ruler?html(ruler.name)+' · Lv. '+ruler.level+'<small>Legitimacy '+legitimacy(w,ruler)+'/100</small><small>'+(nextContest(w,ruler)>w.tick?'Ordinary NPC bids in '+Math.ceil((nextContest(w,ruler)-w.tick)/10)+'s':'Open to NPC bids')+'</small>':'Vacant')+'</div></div>'
   }).join('')+'<p>Vacant titles are claimed immediately. Fight a ruler in a 24-second trial. Move to dodge, attack within 10 tiles and burst within 3. Highest remaining HP percentage wins. Ties favour the ruler. A loss costs 30 seconds of recovery.</p>'+
     (msg?'<p>'+msg+'</p>':btn('trial',w.crowns[h.faction]?'Challenge ruler':'Claim title','primary'))+
-    politics(w,h)+btn('chronicle','Political history')+'<h3>World chronicle</h3><div id="events">'+w.news.map(n=>'<p><em>D'+(1+Math.floor(n.time/600))+'</em>'+html(n.msg)+'</p>').join('')+'</div>')
+    politics(w,h)+btn('chronicle','Political history')+'<h3>World chronicle</h3><div id="events">'+w.news.map(n=>'<p><em>D'+dayAt(n.time)+'</em>'+html(n.msg)+'</p>').join('')+'</div>')
 }
 function biography(id:number){
   const w=world!,h=w.heroes[id-1]
@@ -397,7 +403,7 @@ function biography(id:number){
   const life=h.life,groups=factionsIn(w)
   const place=(id:string)=>html(spec(w.regions.find(a=>a.id===id)!).name)
   const name=(i:number)=>html(w.heroes[i-1].name)
-  const date=(t:number|null)=>t===null||t<0?'Earlier':('Day '+(1+Math.floor(t/600)))
+  const date=(t:number|null)=>t===null||t<0?'Earlier':('Day '+dayAt(t))
   const tieList=life.ties.map(t=>{
     const kind=t.hunts>t.wins+t.losses?'Ally':'Rival'
     return '<div class="row"><div><b>'+name(t.id)+'</b><small>'+t.hunts+' shared hunts · '+t.wins+' wins · '+t.losses+' losses</small></div>'+kind+'</div>'

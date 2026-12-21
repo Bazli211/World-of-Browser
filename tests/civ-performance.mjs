@@ -1,8 +1,9 @@
-import {reference as old,oldStorage} from './civ-reference.mjs'
+import {reference as old,oldStorage,previous,previousStorage} from './civ-reference.mjs'
 import * as current from '../src/engine.ts'
 import {decode} from '../src/storage.ts'
 import {bundled} from '../src/regions.ts'
 import assert from 'node:assert/strict'
+import {gzipSync} from 'node:zlib'
 const clock=()=>performance.now(),json=JSON.stringify,bytes=w=>Buffer.byteLength(json(w))
 function stats(v){
   const sorted=v.slice().sort((a,b)=>a-b)
@@ -19,10 +20,10 @@ function scenario(engine,seed,extra=false,hosted=false){
 }
 const buckets={}
 for(let round=0;round<=5;round++){
-  const order=['baseline','matched','candidate']
+  const order=['baseline','matched','previous','candidate']
   if(round%2)order.reverse()
   for(const key of order){
-    const engine=key==='candidate'?current:old
+    const engine=key==='candidate'?current:key==='previous'?previous:old
     const w=scenario(engine,round+1,key==='matched')
     for(let i=0;i<2400;i++)engine.tick(w)
     assert.equal(w.heroes.length,key==='baseline'?3:5)
@@ -36,7 +37,7 @@ for(let round=0;round<=5;round++){
         if(round)(w.tick%600?samples.ordinary:samples.boundary).push(dt)
       }
       const elapsed=(clock()-t)/100
-      const start=clock();(engine===old?oldStorage.decode:decode)(json(w))
+      const start=clock();(engine===old?oldStorage.decode:engine===previous?previousStorage.decode:decode)(json(w))
       const load=clock()-start
       if(round){samples.reload.push(load);samples.batch.push(elapsed);means.push(elapsed)}
     }
@@ -48,7 +49,7 @@ for(const [key,values] of Object.entries(buckets)){
   const {runs,...v}=values
   result[key]={runs,...Object.fromEntries(Object.entries(v).map(([k,x])=>[k,stats(x)]))}
 }
-for(const engine of [old,current]){
+for(const engine of [old,previous,current]){
   const w=scenario(engine,7,false,true),guests=new Map([[4,{}]])
   for(let i=0;i<12000;i++)engine.tick(w,{},guests)
   const guest=structuredClone(w)
@@ -57,14 +58,16 @@ for(const engine of [old,current]){
   const latency=raws.map(raw=>{
     const loads=[]
     for(let i=0;i<110;i++){
-      const t=clock();(engine===old?oldStorage.decode:decode)(raw)
+      const t=clock();(engine===old?oldStorage.decode:engine===previous?previousStorage.decode:decode)(raw)
       if(i>=10)loads.push(clock()-t)
     }
     return stats(loads)
   })
-  result[engine===old?'hostBefore':'hostAfter']={heroes:w.heroes.length,chars:raws[0].length,bytes:bytes(w),
+  const gzip=raws.map(raw=>gzipSync(raw,{level:1}).length)
+  result[engine===old?'hostBefore':engine===previous?'hostPrevious':'hostAfter']={heroes:w.heroes.length,chars:raws[0].length,bytes:bytes(w),
     political:w.civ?bytes(w.civ):0,captains:w.civ?bytes(w.heroes.slice(4)):0,
-    payloadPerSecond:Math.ceil((bytes(w)+bytes(guest))/.095),latency}
+    uncompressedPerSecond:Math.ceil((bytes(w)+bytes(guest))/.095),
+    payloadPerSecond:Math.ceil((engine===current?gzip[0]+gzip[1]:bytes(w)+bytes(guest))/.095),latency}
 }
 console.log(process.version,json(result))
 assert.ok(result.candidate.ordinary[1]<1&&result.candidate.boundary[1]<5)

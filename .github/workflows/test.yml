@@ -15,6 +15,11 @@ jobs:
           ref: 0c00c9b000f6cf9e342e476c73b9a56c3e3b31f3
           path: .reference
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 020f9a8c018d529bcc8249bcc50911caea7591ff
+          path: .previous
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24

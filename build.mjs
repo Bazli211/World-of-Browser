@@ -12,6 +12,11 @@ const modules = names.map(name => {
     .replace(/^import (\{[^}]*\}) from ['"]\.\/(\w+)\.ts['"].*$/gm, 'const $1 = modules.$2')
     .replace(/^export /gm,'')
     .replace(/[ \t]+$/gm, '')
+  // Compact only line starts. Preserve line breaks for ASI and leave modules with
+  // template literals or continued strings alone, including data imported from JSON.
+  if(!/[\x60]|\\\r?\n/.test(js)){
+    js=js.replace(/^[ \t]+/gm,'').replace(/^\/\/[^\n]*/gm,'').replace(/\n{2,}/g,'\n')
+  }
   return 'modules.' + name + ' = (() => {\n' + js + '\nreturn {' + exports + '}\n})()'
 })
 const js = '"use strict";\nconst modules = {};\n' + modules.join(';\n')

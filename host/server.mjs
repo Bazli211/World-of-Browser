@@ -1,4 +1,5 @@
 // Run explicitly with Node 24. The offline build contains no network transport.
+import {gzipSync} from 'node:zlib'
 import {createServer} from 'node:http'
 import {createServer as secureServer} from 'node:https'
 import {randomBytes} from 'node:crypto'
@@ -66,6 +67,18 @@ function initial(){
   switchHero(w,{name:'Mira',race:1,affinity:1},'auto')
   switchHero(w,{id:1},'auto')
   return w
+}
+// Negotiate before accepting a command. A failed negotiation must never consume it.
+function encoding(header=''){
+  const weights=new Map()
+  for(const part of header.split(',')){
+    const m=/^\s*(gzip|identity|\*)\s*(?:;\s*q=(0(?:\.\d{0,3})?|1(?:\.0{0,3})?))?\s*$/i.exec(part)
+    if(m)weights.set(m[1].toLowerCase(),Number(m[2]??1))
+  }
+  const gzip=weights.get('gzip')??weights.get('*')??0
+  const raw=weights.get('identity')??(weights.get('*')===0?0:1)
+  if(gzip>0&&(!weights.has('identity')||gzip>=raw))return 'gzip'
+  return raw?'identity':''
 }
 export function room({file,cert,key,lanTest}={}){
   ensure(!!cert===!!key&&!(lanTest&&cert),'LAN test mode and TLS are separate options.')
@@ -135,12 +148,21 @@ export function room({file,cert,key,lanTest}={}){
       for await(const chunk of req){raw+=chunk;if(raw.length>1024)return reply(413)}
       const msg=JSON.parse(raw)
       if(![protocol,'wob-coop-1'].includes(msg.protocol)||msg.content!==content)return reply(409)
+      const format=encoding(req.headers['accept-encoding'])
+      res.setHeader('Vary','Accept-Encoding')
+      if(!format)return reply(406)
       const code=accept(seat,msg)
       if(code!==200)return reply(code)
       res.setHeader('X-Wob-Ack',String(seat.ack))
       const view=structuredClone(w)
       if(seat.id!==1){player(view).mode='auto';view.heroes[seat.id-1].mode='active'}
-      reply(200,JSON.stringify(view))
+      const snapshot=JSON.stringify(view)
+      if(format==='gzip'){
+        const body=gzipSync(snapshot,{level:1})
+        res.setHeader('Content-Encoding','gzip')
+        return reply(200,body)
+      }
+      reply(200,snapshot)
     }catch{reply(400)}
   }
   const server=cert?secureServer({cert,key},handle):createServer(handle)

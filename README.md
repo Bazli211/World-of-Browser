@@ -4,7 +4,11 @@
 
 A lightweight, offline-first sandbox RPG. Start a second hero in the same world and your first can keep fighting, gain levels and become the ruler you have to beat.
 
-## Living civilizations · 0.5.0
+## Living civilizations · 0.5.1
+
+Open **Crowns (C)** to see why an established ruler can keep the throne longer. A loyal captain may reconsider after a shortage or a lost campaign. Open **J → Read chronicle → Earlier milestones** to find recruitments and revolts after they leave recent history. Events share the same day as personal memories. A sleeping hero keeps their past without carrying yesterday’s work or defeat into the next active day.
+
+**Upgrading from 0.5.0** — Export a copy first. The new game reads existing worlds. The older game cannot read the new political archive. Back up hosted rooms separately and update the host and clients together.
 
 A ruler can train a captain who later unseats them. Leave the game running with no input for two simulated minutes, then open **J → Read chronicle**. Filter by character, faction or region. Select a name to see that hero’s history. Each day takes 60 seconds of play. An idle hero can still be attacked.
 

@@ -2,7 +2,7 @@
 import { data, BASE, VALE, spec, species, camp, gates, dist, key, tile, open, nextStep, neighbours, flood, validatePack, ensure } from './regions.ts'
 import { factionsIn, elementsIn, affinityOf, bossOf, creature, equipped, pinned } from './extensions.ts'
 import { freshBuild, skillVersion, learn, put, trainingGoal, lookup, available, reach, offensive, bonus, incoming, cast, tactic } from './skills.ts'
-import { initialize, newSite, newMember, record, daily, DAY, service, treaty, friction, reconcile, contests, finish } from './civ.ts'
+import { willing, dayAt, restPolitics, initialize, newSite, newMember, record, daily, DAY, service, treaty, friction, reconcile, contests, finish } from './civ.ts'
 import type { Civ } from './civ.ts'
 import { inscribe } from './fields.ts'
 import type { Field } from './fields.ts'
@@ -44,7 +44,7 @@ export const player=(w:World)=>w.heroes.find(h=>h.mode==='active')!
 export const region=(w:World,h=player(w))=>w.regions.find(r=>r.id===h.regionId)!
 export const maxHP=(h:Hero)=>90+10*h.level+h.guard*20+(h.path==='ward'?35:0)
 export const needed=(h:Hero)=>32+12*h.level
-export const day=(w:World)=>1+Math.floor(w.tick/600)
+export const day=(w:World)=>dayAt(w.tick)
 export const ready=(w:World,h:Hero)=>h.mode!=='dormant'&&h.level>=3&&h.trial<=w.tick
 export const atCamp=(r:Region,h:Hero)=>dist(h,camp(r,h.homeCamp))<=1
 export const validName=(s:string)=>typeof s==='string'&&/^[\p{L}\p{N}][\p{L}\p{N} '\-]{0,15}$/u.test(s)&&s===s.trim()
@@ -206,6 +206,7 @@ export function switchHero(w:World,choice:{id:number}|{name:string,race:number,a
   }
   old.mode=leave
   if(leave==='dormant'){
+    restPolitics(w,old.id)
     for(const r of w.regions){
       r.bolts=r.bolts.filter(b=>b.owner!==old.id)
       r.fields=r.fields.filter(f=>f.owner!==old.id)
@@ -222,6 +223,7 @@ export function switchHero(w:World,choice:{id:number}|{name:string,race:number,a
       announce(w,old.name+' relinquished the '+factionsIn(w)[old.faction].title+' title.')
     }
   }
+  w.civ.members[next.id-1].days=0
   next.mode='active'
   reconcile(w,new Map())
   announce(w,old.name+(leave==='auto'?' now roams freely. ':' rests in safety. ')+next.name+' takes the lead.')
@@ -383,8 +385,7 @@ function brain(w:World,r:Region,h:Hero):Action{
     if(!command(w,h,'forge')&&!h.potions)command(w,h,'buy')
   }
   const ruler=w.heroes[w.crowns[h.faction]-1]
-  if(ready(w,h)&&r.clock%50===h.id&&(!ruler||ruler.trial<=w.tick)&&
-     !w.civ.members[h.id-1].days&&!w.civ.crises.some(q=>q.f===h.faction))trial(w,h)
+  if(ready(w,h)&&r.clock%50===h.id&&(!ruler||willing(w,h,ruler)))trial(w,h)
   if(duelFor(w,h))return {}
   if(w.tick>=h.nextTrip&&!h.journey&&w.regions.length>1)plan(w,h)
   if(h.journey)return {travel:h.journey,attack:true}

@@ -1,13 +1,13 @@
-# Verification · World of Browser 0.5.0
+# Verification · World of Browser 0.5.1
 
 Run with Node.js 24 from the repository root. No npm install is required. Run `npm run check` for regressions and `npm run test:simulation` for the longer scenarios.
 
 | Command | Scope | Local result |
 | --- | --- | --- |
-| `npm run check` | Regenerate HTML in memory, compare exactly and run engine, UI, migration, pack, arena, economy, pet and server tests | 91 passed, zero failed, one LAN interface skip locally. Check the CI logs for the private IPv4 run |
+| `npm run check` | Regenerate HTML in memory, compare exactly and run engine, UI, migration, pack, arena, economy, pet and server tests | 97 passed, zero failed, one LAN interface skip locally. Check the CI logs for the private IPv4 run |
 | `npm run matchups` | Eight starting builds across the same 16 seeds | 128 of 128 reached a title |
 | `npm run balance` | Two policies, two camps, two races, four elements, 16 seeds | 512 of 512 reached level 3 |
-| `npm run succession` | Start with an incumbent human ruler and let the former player challenge them | 16 of 16 displaced the ruler by tick 1,136 |
+| `npm run succession` | Start with an incumbent human ruler and let the former player challenge them | 16 of 16 displaced the ruler by tick 3,837 |
 | `npm run exploration` | Eight synthetic regions arranged as a chain and branches, 60,000 ticks each | All three autonomous heroes explored every region in each topology, with 1,200 checked restores |
 | `node tests/soak.mjs 60000` | Two regions and 100 in-game days per seed | 960,000 ticks, 9,600 checked restores and 16 of 16 former heroes crowned |
 | `npm run duels` | Both bot assignments and title roles, 259 arena start times | 198,912 arena results, 3,072 full-world cross-checks, 722 replay matches |
@@ -16,15 +16,17 @@ Run with Node.js 24 from the repository root. No npm install is required. Run `n
 | `npm run browser` | Real Chrome at 1366 × 768 and 390 × 844, then two hosted browser sessions and a fresh guest profile | See the Actions run for the tested commit |
 | `./desktop/build.ps1` | Build Windows launcher | The Windows job extracts and compares the embedded HTML, then runs the headless Chrome checks |
 
-The long run recorded 19,833 former-hero kills. The new hero stayed idle at level 1. First titles occurred 15.3–60.0 simulated seconds into each world. The largest observed save was 29,907 JSON characters. These are deterministic scenarios with a small roster.
+The long run recorded 21,315 former-hero kills. The new hero stayed idle at level 1. First titles occurred 15.3–60.0 simulated seconds into each world. The largest observed save was 29,106 JSON characters. These are deterministic scenarios with a small roster.
 
-## Reproducing WOB-F04
+## Reproducing WOB-F04.1
 
-Read [the evidence, limitations and seed tables](civilizations.md). Use a separate v0.4.1 worktree to generate authentic legacy saves and measure the old runtime. CI pins that exact commit and compares the output of the fresh cohort byte for byte. From the repository root run the following in a POSIX shell.
+Read [the evidence, limitations and seed tables](civilizations.md). Use separate v0.4.1 and v0.5.0 worktrees to generate authentic saves and compare the runtimes. CI pins both revisions and compares the output of the fresh cohort byte for byte. From the repository root run the following in a POSIX shell.
 
 ```sh
 git worktree add --detach ../wob-041 0c00c9b000f6cf9e342e476c73b9a56c3e3b31f3
+git worktree add --detach ../wob-050 020f9a8c018d529bcc8249bcc50911caea7591ff
 export WOB_BASELINE=../wob-041
+export WOB_PREVIOUS=../wob-050
 npm run check
 npm run test:simulation
 node tests/civilizations.mjs observed.json
@@ -42,7 +44,7 @@ The natural cohort uses only creation, optional setup of Ember Reach, and empty 
 
 ## Release checks
 
-The standalone HTML measures 198,635 bytes (194.0 KiB). Version 0.5 adds 36,591 bytes for the political lifecycle, views, validation and recovery. It remains below 204,800 bytes and has no runtime network dependency.
+The standalone HTML measures 186,085 bytes (181.7 KiB). Build-time compaction and the stabilization changes together save 12,550 bytes against 0.5.0. It remains below 204,800 bytes and has no runtime network dependency.
 
 The Wayfarer run is separate from the original soak. Both simulate 960,000 world ticks. The [expansion test](../tests/expansion.mjs) observes skill ranks, checks the equipped slots and requires a recorded cooldown from a successful cast. It includes 960 periodic reloads and 16 side-by-side replays starting while a prerequisite has been learned. The [short tests](../tests/progression.test.mjs) also cover early spending, late installation, forward references, path conflicts, dependency ranks, dormancy and reclamation.
 
@@ -50,7 +52,7 @@ Both invited seats win simultaneous trials as challengers and again as defenders
 
 [The F02 fixture](../tests/fixtures/f03-legacy-v2.json) was captured from `b3b85a6` with Ember Reach, Moonrise, spent ranks in legacy training, a ruler and a sleeping hero. Tests compare the entire world with only the expected empty state added, then spend a point and restore twice. The original v1 fixture remains in the suite. [Combat checks](../tests/combat.test.mjs) exercise every affinity, field limits, defensive timing, autonomous use and reclamation. [Room tests](../tests/host.test.mjs) cover retries, forged actions, failed prerequisites, guest casting and persisted cooldowns.
 
-Test a candidate on a CI branch before advancing main. Review both jobs on the same commit, including private IPv4 checks. A successful runner with a skipped LAN check does not establish LAN coverage. Chrome tests exercise the skill graph, a locked slot, active and passive equipment, key and touch-sized button controls, cooldowns, a resume, Moonrise and a crown trial. Windows compares the actual extracted HTML with the checked-in file and reruns Chrome. See the [workflow runs](https://github.com/Bazli211/World-of-Browser/actions/workflows/test.yml) for per-commit evidence.
+Test a candidate on a CI branch before advancing main. Review all three jobs on the same commit, including private IPv4 checks. A successful runner with a skipped LAN check does not establish LAN coverage. Chrome tests exercise the skill graph, a locked slot, active and passive equipment, key and touch-sized button controls, cooldowns, a resume, Moonrise and a crown trial. Windows compares the actual extracted HTML with the checked-in file and reruns Chrome. See the [workflow runs](https://github.com/Bazli211/World-of-Browser/actions/workflows/test.yml) for per-commit evidence.
 
 ## Late-game trials
 
@@ -93,16 +95,16 @@ Run `npm run profile` to measure 200 batches of 100 ticks per configuration acro
 
 | Regions | Median tick | p95 tick | Median reload | p95 reload | Largest save, bytes |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 0.028 | 0.074 | 0.751 | 2.238 | 21,232 |
-| 2 | 0.021 | 0.052 | 1.002 | 2.034 | 24,711 |
+| 1 | 0.033 | 0.085 | 0.895 | 1.718 | 18,743 |
+| 2 | 0.019 | 0.038 | 0.976 | 1.716 | 22,304 |
 
 Distant actors run at reduced frequency and can move between regions. These timings are specific to this sample. This test excludes canvas work, frame rate, disk writes and network latency.
 
 ## Eight-region comparison
 
-The current `npm run background` sample across three worlds took 33,000 ticks. It recorded 1,217 kills and 305 trips. Median tick time was 0.03390 ms and p95 was 0.12809 ms. Results depend on CPU scheduling and are not a frame-rate guarantee.
+The current `npm run background` sample across three worlds took 33,000 ticks. It recorded 1,213 kills and 301 trips. Median tick time was 0.03246 ms and p95 was 0.04910 ms. Results depend on CPU scheduling and are not a frame-rate guarantee.
 
-On the seed 2026 network, Sora, Liora and Vex each reached all eight regions on both layouts. Each layout ran for 60,000 ticks and reloaded 600 times. The largest save measured 50,581 bytes. These synthetic regions reuse terrain under different IDs. They test routing and persistence across map connections.
+On the seed 2026 network, Sora, Liora and Vex each reached all eight regions on both layouts. Each layout ran for 60,000 ticks and reloaded 600 times. The largest save measured 50,283 bytes. These synthetic regions reuse terrain under different IDs. They test routing and persistence across map connections.
 
 ## Hands-on checks still useful
 

@@ -134,6 +134,22 @@ async function smoke(){
     check(q('dialog').textContent.includes('Allies and rivals'),'History missing')
     click('close');key('m');click('hunt-16');run(5)
     fits()
+    const dated=engine.createWorld(2,'Clock',0,0)
+    for(const t of [0,600,1200]){
+      while(dated.tick<t)engine.tick(dated,{})
+      check(engine.command(dated,engine.player(dated),'pledge-'+modules.regions.data.factions[1-engine.player(dated).faction].id),'Pledge')
+    }
+    key('Escape');await chooseSave(dated);click('confirmImport')
+    key('j');click('chronicle')
+    const dates=[...document.querySelectorAll('article')].filter(a=>a.textContent.includes('new pledge')).map(a=>a.querySelector('em').textContent)
+    check(dates.join(',')==='Day 3,Day 2,Day 1','Chronicle dates '+dates)
+    click('close')
+    for(let i=0;i<75;i++)modules.civ.record(dated,'defend',0,'trial',2,3)
+    key('Escape');await chooseSave(dated);click('confirmImport')
+    key('j');click('chronicle');q('#milestones summary').click()
+    check(q('#milestones').open&&q('#milestones').innerText.includes('commissioned'),'Lost milestones')
+    q('#milestones button').click();check(q('dialog').textContent.includes('Recent memories'),'Missing archived biography')
+    click('close')
     const idle=engine.createWorld(1,'Idle',1,1)
     for(let i=0;i<7200;i++)engine.tick(idle,{})
     key('Escape');await chooseSave(idle);click('confirmImport')
@@ -147,7 +163,7 @@ async function smoke(){
       }
       q('article button').click();check(q('dialog').textContent.includes('Recent memories'),'Missing biography');readable()
       click('close');key('m');check(q('dialog').textContent.includes('unrest'),'Missing banner');readable()
-      click('close');key('c');readable();click('close')
+      click('close');key('c');check(q('dialog').textContent.includes('Legitimacy'),'Missing legitimacy');readable();click('close')
       key('Escape');click('view');run(1)
     }
     // Reproduce an older title with no dates and a compatible rename at the maximum label length.

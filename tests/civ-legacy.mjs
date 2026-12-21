@@ -61,16 +61,24 @@ console.log(metrics)
 // The long-established former rulers in the main cohort may never want to leave.
 // A separate, genuinely early retirement also has to survive migration and reclaim.
 for(const [k,n] of Object.entries(metrics))if(k!=='joined')assert.ok(n>0,k)
-const early=old.createWorld(7,'Sky',1,3)
-for(let i=0;i<50;i++)old.tick(early)
-old.switchHero(early,{name:'Mira',race:1,affinity:3},'auto')
-const a=decode(json(oldStorage.decode(json(early))))
-while(a.tick<60000&&a.heroes[0].faction===1)tick(a,{})
-assert.ok(a.civ.log.some(e=>e[1]==='defect'&&e[5]===1))
-const b=decode(json(a)),prior=structuredClone(b.heroes[0])
-assert.ok(switchHero(b,{id:1},'auto'))
-assert.deepEqual(b.heroes[0],{...prior,mode:'active'})
-console.log('Reclaimed early retiree after autonomous defection at',b.tick)
+// Repeat the whole early-retirement cohort. Political changes can change which
+// heroes leave. Seed 7's original v0.5.0 move and reclaim are covered in civ-upgrade.
+const moves=[]
+for(let seed=1;seed<=24;seed++){
+  const early=old.createWorld(seed,'Sky',seed%2,seed%4)
+  for(let i=0;i<50;i++)old.tick(early)
+  old.switchHero(early,{name:'Mira',race:seed%2,affinity:seed%4},'auto')
+  const a=decode(json(oldStorage.decode(json(early))))
+  while(a.tick<60000&&a.heroes[0].faction===seed%2)tick(a,{})
+  if(a.heroes[0].faction===seed%2)continue
+  assert.ok(a.civ.log.some(e=>e[1]==='defect'&&e[5]===1))
+  const b=decode(json(a)),prior=structuredClone(b.heroes[0])
+  assert.ok(switchHero(b,{id:1},'auto'))
+  assert.deepEqual(b.heroes[0],{...prior,mode:'active'})
+  moves.push([seed,b.tick])
+}
+assert.ok(moves.length)
+console.log('Reclaimed autonomous defectors from 24 early retirements',moves)
 // Paired control fixture. Withdraw the idle lead from both competing factions by
 // adding an observer faction. No kills, co-hunts or presence by the lead can help either side.
 for(const observer of [false,true]){
