@@ -3,12 +3,12 @@ import {readFileSync, mkdtempSync, writeFileSync, rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {pathToFileURL} from 'node:url'
-import {spawnSync} from 'node:child_process'
+import {spawn} from 'node:child_process'
+import {once} from 'node:events'
 
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8')
 async function smoke(){
-  const result=document.createElement('output')
-  document.body.appendChild(result)
+  const report=status=>console.log('WOB_RESULT='+encodeURIComponent(status)+';')
   const q=selector=>{
     const item=document.querySelector(selector)
     if(!item)throw Error('Missing '+selector)
@@ -121,8 +121,8 @@ async function smoke(){
     key('c')
     check(q('dialog').textContent.includes('defeated'),'Trial result not recorded')
     fits()
-    result.textContent='PASS'
-  }catch(error){result.textContent=String(error)}
+    report('PASS')
+  }catch(error){report(String(error))}
 }
 // Only the test copy overrides the frame clock. The game script is unchanged.
 const instrumented=html.replace('<script>', '<script>window.requestAnimationFrame=f=>window.gameFrame=f;Math.random=()=>2026/4294967296</script><script>')
@@ -132,12 +132,22 @@ for(const size of ['1366,768','390,844']){
   try{
     const file=join(dir,'test.html')
     writeFileSync(file,instrumented)
-    const result=spawnSync(process.env.CHROME_BIN||'google-chrome',[
+    // File decoding and toBlob run outside Chrome's virtual clock. Keep this real
+    // disposable process alive until the async smoke test reports its own result.
+    const child=spawn(process.env.CHROME_BIN||'google-chrome',[
       '--headless','--disable-gpu','--disable-background-networking','--no-first-run',
-      '--window-size='+size,'--user-data-dir='+join(dir,'profile'),'--virtual-time-budget=5000','--dump-dom',pathToFileURL(file).href
-    ],{encoding:'utf8',timeout:30000})
-    const status=result.stdout?.match(/<output>(.*?)<\/output>/s)?.[1]
-    if(result.status!==0||status!=='PASS')throw Error(status||result.error||result.stderr||'Smoke test did not finish')
+      '--window-size='+size,'--user-data-dir='+join(dir,'profile'),'--enable-logging=stderr',
+      pathToFileURL(file).href
+    ],{timeout:30000,stdio:['ignore','ignore','pipe']})
+    let log='',status
+    child.stderr.setEncoding('utf8')
+    child.stderr.on('data',chunk=>{
+      log=(log+chunk).slice(-32768)
+      const message=log.match(/WOB_RESULT=([^;\s]+);/)
+      if(message&&!status){status=decodeURIComponent(message[1]);child.kill()}
+    })
+    await once(child,'close')
+    if(status!=='PASS')throw Error(status||'Chrome '+size+' exited without reporting. '+log.split('\n').filter(l=>l.includes('CONSOLE')).slice(-4).join('\n'))
     console.log('PASS · Chrome '+size+' · creation, combat, menus, handoff, reclaim, resume, pixel/ASCII edges, rejected and valid imports, atlas round trip + reload, journal, pets, playable crown duel')
   }finally{rmSync(dir,{recursive:true,force:true,maxRetries:3})}
 }
