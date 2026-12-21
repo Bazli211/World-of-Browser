@@ -383,6 +383,7 @@ function loadout(message=''){
 function packSummary(p:Addon){
   const list=(items:{name:string}[])=>items.map(a=>html(a.name)).join(', ')
   return '<p>'+html(p.author)+' · '+html(p.license)+' · v'+p.version+'</p>'+
+    (p.tree?'<p>Skill tree · '+list(p.tree.nodes)+'</p>':'')+
     (p.skills.length?'<p>Techniques · '+list(p.skills)+'</p>':'')+
     (p.elements.length?'<p>Elements · '+list(p.elements)+'</p>':'')+
     (p.factions.length?'<p>Factions · '+list(p.factions)+'</p>':'')+
@@ -454,7 +455,7 @@ function atlas(){
 }
 function previewPack(p:Pack|Addon){
   try{
-    if(p.api===2){
+    if(p.api===2||p.api===3){
       staged=stagePack(world!,p)
       const update=world!.addons.some(a=>a.id===p.id)
       dialog(update?'Update expansion':'Add expansion','<h3>'+html(p.name)+'</h3>'+packSummary(p)+

@@ -1,6 +1,8 @@
 // One deterministic 100 ms tick. Positions belong to exactly one local grid.
 import { data, BASE, VALE, spec, species, camp, gates, dist, key, tile, open, nextStep, neighbours, flood, validatePack, ensure } from './regions.ts'
 import { factionsIn, elementsIn, affinityOf, bossOf, creature, equipped, pinned } from './extensions.ts'
+import { freshBuild, skillVersion, learn, put } from './skills.ts'
+import type { Build } from './skills.ts'
 import type { Addon } from './extensions.ts'
 import { newLife, aim, sharedHunt, beginReign, endReign, battle } from './history.ts'
 import type { Life } from './history.ts'
@@ -18,7 +20,7 @@ export type Hero=XY & {
   id:number, name:string, race:number, faction:number, affinity:number, mode:Mode, owned:boolean,
   level:number, xp:number, kills:number, points:number, power:number, guard:number, hp:number,
   move:number, cooldown:number, burst:number, trial:number, wins:number, falls:number, face:number,
-  homeCamp:number,skill:string,life:Life,regionId:string, exploration:Exploration, persona:string, journey:string, nextTrip:number, visits:number,
+  build:Build,homeCamp:number,skill:string,life:Life,regionId:string, exploration:Exploration, persona:string, journey:string, nextTrip:number, visits:number,
   mastery:number, path:string, ore:number, gold:number, potions:number, blade:number, renown:number,
   contract:null|{place:string,progress:number}, memories:string[]
 }
@@ -29,7 +31,7 @@ export type Region=RegionMap & {
   influence:number[],controller:number
 }
 export type World={
-  v:2,worldId:string,pack:string,seed:number,tick:number,regions:Region[],heroes:Hero[],
+  v:2,skillVersion:number,worldId:string,pack:string,seed:number,tick:number,regions:Region[],heroes:Hero[],
   addons:Addon[],content:string[],duels:Duel[],crowns:number[],news:{time:number,msg:string}[],pactUntil:number
 }
 export type Action={dx?:number,dy?:number,attack?:boolean,burst?:boolean,goal?:XY,prey?:number,travel?:string}
@@ -88,7 +90,7 @@ function hero(home:Region,id:number,name:string,race:number,affinity:number,owne
   const initial=legacyFields(id)
   return {id,name,race,homeCamp:race,faction:race,affinity,owned,mode:owned?'active':'auto',...camp(home,race),
     level:1,xp:0,kills:0,points:0,power:0,guard:0,hp:100,move:0,cooldown:0,burst:0,
-    trial:0,wins:0,falls:0,face:race?-1:1,...initial,life:newLife(initial.persona)}
+    trial:0,wins:0,falls:0,face:race?-1:1,...initial,build:freshBuild(),life:newLife(initial.persona)}
 }
 function spawn(w:World,r:Region,b:Beast,first=false){
   const d=spec(r),a=camp(r,0),z=camp(r,1)
@@ -127,7 +129,7 @@ export function createWorld(seed:number,name:string,race:number,affinity:number,
   ensure(validName(name)&&factions[race]&&elements[affinity],'Check the character details.')
   const home=initRegion(seed>>>0,null)
   makeVale(home)
-  const w:World={v:2,worldId,pack:BASE,seed:seed>>>0,tick:0,regions:[home],addons:[],content:[BASE],pactUntil:0,duels:[],
+  const w:World={v:2,skillVersion,worldId,pack:BASE,seed:seed>>>0,tick:0,regions:[home],addons:[],content:[BASE],pactUntil:0,duels:[],
     heroes:[hero(home,1,name,race,affinity),hero(home,2,name.toLowerCase()==='liora'?'Aster':'Liora',0,1,false),hero(home,3,name.toLowerCase()==='vex'?'Nox':'Vex',1,2,false)],
     crowns:factions.map(()=>0),news:[]}
   Object.assign(w.heroes[1],{x:11,y:5})
@@ -219,6 +221,8 @@ function settle(w:World,d:Duel,id:number){
 }
 export function command(w:World,h:Hero,cmd:string){
   if(h.mode==='dormant'||!w.heroes.includes(h)||duelFor(w,h))return false
+  if(cmd.startsWith('learn:'))return learn(w,h,cmd.slice(6))
+  if(/^slot:[0-3]:/.test(cmd))return put(w,h,Number(cmd[5]),cmd.slice(7))
   if(cmd==='trial')return !!trial(w,h)
   if(cmd==='guard'||cmd==='power')return upgrade(h,cmd)
   const r=region(w,h)

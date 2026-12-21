@@ -1,5 +1,7 @@
 // API 2 adds definitions to a world without requiring another map or executable scripts.
 import { data, ensure, open, dist, gates, catalogue, species, spec, label, namespace, bounded, only } from './regions.ts'
+import { registerBase, validateTree, compatible } from './skills.ts'
+import type { Tree } from './skills.ts'
 import type { XY } from './regions.ts'
 import type { World, Hero, Region, Beast } from './engine.ts'
 
@@ -10,7 +12,7 @@ type Faction=Named & {title:string}
 type Boss=Named & XY & {region:string,hp:number,xp:number,damage:number,speed:number,glyph:string,sprite:number,rage:number}
 type Pet=Named & {palette:string[],frames:string[][]}
 export type Addon=Named & {
-  api:2,version:number,requires:Record<string,number>,author:string,license:string,
+  api:2|3,tree?:Tree,version:number,requires:Record<string,number>,author:string,license:string,
   skills:Skill[],elements:Element[],factions:Faction[],bosses:Boss[],companions:Pet[]
 }
 const categories=['skills','elements','factions','bosses','companions'] as const
@@ -28,10 +30,11 @@ export function definitions(w:World){
   ensure(Array.isArray(w.addons)&&w.addons.length<=6)
   const index=catalogue(w.regions)
   const names=new Set([...index.definitions.values()].map((v:any)=>v.name))
+  const all=registerBase(index.definitions)
   const sites=new Set<string>()
   for(const a of w.addons){
-    only(a,'id name api version requires author license skills elements factions bosses companions')
-    ensure(a.api===2&&namespace(a.id)&&!index.versions.has(a.id)&&bounded(a.version,1,9999))
+    only(a,'id name api version requires author license skills elements factions bosses companions'+(a.api===3?' tree':''))
+    ensure((a.api===2||a.api===3)&&namespace(a.id)&&!index.versions.has(a.id)&&bounded(a.version,1,9999))
     ensure(label(a.name)&&label(a.author)&&label(a.license))
     ensure(a.requires&&typeof a.requires==='object'&&!Array.isArray(a.requires)&&a.requires[data.id]===data.version)
     for(const [id,value] of Object.entries(a.requires))ensure(index.versions.has(id)&&index.versions.get(id)===value,'Missing pack dependency.')
@@ -47,6 +50,10 @@ export function definitions(w:World){
         index.definitions.set(item.id,item)
         names.add(item.name)
       }
+    }
+    if(a.api===3){
+      validateTree(a.tree!,a.id,a.requires,index.definitions,all)
+      size+=a.tree!.nodes.length
     }
     ensure(size>0&&JSON.stringify(a).length<=32000)
     for(const s of a.skills){
@@ -96,6 +103,7 @@ export function registerAddon(w:World,p:Addon){
   // Work only on a staged copy. Appended IDs keep existing numeric slots stable.
   definitions(w)
   if(i!==-1){
+    if(previous.tree)compatible(previous.tree,p.tree!)
     // Changes to definition order need a separate migration.
     for(const group of categories){
       ensure(previous[group].length===p[group].length&&previous[group].every((v,j)=>v.id===p[group][j].id),'Keep definition IDs and order.')

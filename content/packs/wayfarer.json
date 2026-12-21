@@ -1,0 +1,8 @@
+{
+  "id":"wob.wayfarer","name":"Wayfarer","api":3,"version":1,
+  "author":"World of Browser","license":"MIT","requires":{"wob.base":1},
+  "skills":[],"elements":[],"factions":[],"bosses":[],"companions":[],
+  "tree":{"version":1,"nodes":[
+    {"id":"wob.wayfarer:tide","name":"Crosswind","kind":"active","effect":"wave","level":5,"costs":[2,1],"requires":{"wob.base:echo":1},"path":"","cooldown":30}
+  ]}
+}

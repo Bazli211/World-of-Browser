@@ -1,3 +1,4 @@
+import { freshBuild, skillVersion, validateBuild } from './skills.ts'
 import { validateLife } from './history.ts'
 import { definitions, factionsIn, elementsIn, bossesIn, creature, equipped, pinned, registerAddon } from './extensions.ts'
 import type { Addon } from './extensions.ts'
@@ -23,8 +24,8 @@ function migrate(old:any):World{
     ensure(h)
     return {...b,origin:{x:h.x,y:h.y}}
   })
-  return {v:2,worldId:'legacy-'+old.seed,pack:BASE,seed:old.seed,tick:old.tick,regions:[r],addons:[],content:[BASE],pactUntil:0,duels:[],
-    heroes:old.heroes.map((h:any)=>({...h,...legacyFields(h.id),nextTrip:old.tick+150+h.id*30})),
+  return {v:2,skillVersion,worldId:'legacy-'+old.seed,pack:BASE,seed:old.seed,tick:old.tick,regions:[r],addons:[],content:[BASE],pactUntil:0,duels:[],
+    heroes:old.heroes.map((h:any)=>({...h,...legacyFields(h.id),build:freshBuild(),nextTrip:old.tick+150+h.id*30})),
     news:old.news,crowns:old.crowns}
 }
 function checkRegion(w:World,r:Region,i:number){
@@ -67,6 +68,12 @@ export function decode(raw:string):World{
   ensure(w.heroes.filter(h=>h.mode==='active').length===1)
   ensure(new Set(w.heroes.map(h=>h.name.toLowerCase())).size===w.heroes.length)
   if(!Object.hasOwn(w,'addons'))w.addons=[]
+  if(!Object.hasOwn(w,'skillVersion')){
+    ensure(w.heroes.every(h=>!Object.hasOwn(h,'build')))
+    w.skillVersion=skillVersion
+    for(const h of w.heroes)h.build=freshBuild()
+  }
+  ensure(w.skillVersion===skillVersion)
   definitions(w)
   w.regions.forEach((r,i)=>checkRegion(w,r,i))
   const content=pinned(w),factions=factionsIn(w),elements=elementsIn(w)
@@ -91,7 +98,8 @@ export function decode(raw:string):World{
     ensure(stays.every(s=>recent.includes(s.id)&&uint(s.at,w.tick)))
     ensure(target===''?h.journey==='':target!==h.regionId&&routes(w,h.regionId).get(target)?.first===h.journey)
     ensure([h.points,h.power,h.guard,h.level,h.hp,h.kills,h.falls,h.trial,h.xp,h.move,h.cooldown,h.burst,h.wins,h.visits,h.nextTrip,h.ore,h.gold,h.potions,h.renown,h.mastery].every(n=>uint(n)))
-    ensure(h.hp>0&&h.hp<=maxHP(h)&&h.level>=1&&h.level<=1e7&&h.points+h.guard+h.power===h.level-1&&h.xp<needed(h)&&[1,-1].includes(h.face)&&h.power<=4&&uint(h.blade,3)&&uint(h.potions,5))
+    ensure(h.hp>0&&h.hp<=maxHP(h)&&h.level>=1&&h.level<=1e7&&h.xp<needed(h)&&[1,-1].includes(h.face)&&h.power<=4&&uint(h.blade,3)&&uint(h.potions,5))
+    validateBuild(w,h)
     ensure(Array.isArray(h.memories)&&h.memories.length<=6&&h.memories.every(s=>typeof s==='string'&&s.length<=200))
     ensure(h.contract===null||w.regions.some(a=>a.id===h.contract!.place)&&uint(h.contract.progress,2))
   })
@@ -135,7 +143,7 @@ export function save(store:Store,w:World){
 // Existing terrain, creature identities, gates and both camps must stay in place.
 export function stagePack(current:World,p:Pack|Addon){
   const w=structuredClone(current)
-  if(p.api===2){
+  if(p.api===2||p.api===3){
     registerAddon(w,p as Addon)
     announce(w,(p as Addon).name+' installed at version '+p.version+'.')
     return decode(JSON.stringify(w))

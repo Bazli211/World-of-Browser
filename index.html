@@ -321,9 +321,122 @@ function validatePack(regions            ,p     ){
 
 return {data,bundled,VALE,BASE,MAX_REGIONS,spec,species,camp,dist,key,tile,open,neighbours,flood,nextStep,gates,ensure,validateTerrain,connected,only,bounded,label,namespace,catalogue,validatePack}
 })();
+modules.skills = (() => {
+// Registry data selects a closed set of engine effects. Only owned ranks cost points.
+const core = {"version":1,"nodes":[{"id":"wob.base:lance","name":"Piercing Star","kind":"active","effect":"lance","level":2,"costs":[1,1,2],"requires":{},"path":"","cooldown":34},{"id":"wob.base:wave","name":"Ripple","kind":"active","effect":"wave","level":2,"costs":[1,1,2],"requires":{},"path":"","cooldown":42},{"id":"wob.base:block","name":"Shelter","kind":"active","effect":"block","level":2,"costs":[1,1,2],"requires":{},"path":"","cooldown":38},{"id":"wob.base:edge","name":"Keen Edge","kind":"passive","effect":"edge","level":3,"costs":[1,2],"requires":{"wob.base:lance":1},"path":"","cooldown":0},{"id":"wob.base:echo","name":"Quickening","kind":"passive","effect":"haste","level":3,"costs":[1,2],"requires":{"wob.base:wave":1},"path":"","cooldown":0},{"id":"wob.base:hide","name":"Iron Skin","kind":"passive","effect":"hide","level":3,"costs":[1,2],"requires":{"wob.base:block":1},"path":"","cooldown":0},{"id":"wob.base:storm","name":"Starfall","kind":"active","effect":"storm","level":6,"costs":[2,2],"requires":{"wob.base:edge":1,"wob.base:wave":1},"path":"fury","cooldown":58},{"id":"wob.base:veil","name":"Still Veil","kind":"active","effect":"veil","level":6,"costs":[2,2],"requires":{"wob.base:hide":1,"wob.base:wave":1},"path":"ward","cooldown":54}]}
+const { data, label, bounded, ensure, only } = modules.regions
+
+
+
+
+
+
+
+
+
+
+const skillVersion=core.version
+const freshBuild=()      =>({ranks:{},slots:['','','',''],ready:{},block:0,veil:0})
+const nodes=(w      )          =>[...core.nodes             ,...w.addons.flatMap(a=>a.tree?.nodes??[])]
+const base=new Map((core.nodes             ).map(n=>[n.id,n]))
+const lookup=(w      ,id       )=>base.get(id)??w.addons.find(a=>id.startsWith(a.id+':'))?.tree?.nodes.find(n=>n.id===id)
+const record=(v        )=>!!v&&typeof v==='object'&&!Array.isArray(v)
+const active=['lance','wave','block','storm','veil']
+const passive=['edge','haste','hide']
+function validateTree(tree     ,owner       ,dependencies                      ,index                   ,all                    ){
+  only(tree,'version nodes')
+  ensure(tree.version===skillVersion&&Array.isArray(tree.nodes)&&bounded(tree.nodes.length,1,12),'Unsupported skill tree.')
+  for(const n of tree.nodes){
+    only(n,'id name kind effect level costs requires path cooldown')
+    ensure(typeof n.id==='string'&&n.id.startsWith(owner+':')&&/^[a-z][a-z0-9-]{0,23}$/.test(n.id.slice(owner.length+1))&&!index.has(n.id)&&label(n.name))
+    ensure(typeof n.effect==='string'&&(n.kind==='active'?active.includes(n.effect)&&bounded(n.cooldown,24,120):
+      n.kind==='passive'&&passive.includes(n.effect)&&n.cooldown===0))
+    ensure(bounded(n.level,2,60)&&['','fury','ward'].includes(n.path)&&Array.isArray(n.costs)&&bounded(n.costs.length,1,3)&&n.costs.every(c=>bounded(c,1,5)))
+    ensure(record(n.requires)&&Object.keys(n.requires).length<=3)
+    index.set(n.id,n);all.set(n.id,n)
+  }
+  const visiting=new Set        (),done=new Map               ()
+  function visit(n        )       {
+    if(done.has(n.id))return done.get(n.id)
+    ensure(!visiting.has(n.id),'Circular skill tree.')
+    visiting.add(n.id)
+    let path=n.path
+    for(const [id,rank] of Object.entries(n.requires)){
+      const parent=all.get(id),pack=id.split(':')[0]
+      ensure(parent&&bounded(rank,1,parent.costs.length)&&parent.level<=n.level,'Invalid prerequisite.')
+      if(n.id.startsWith(owner+':'))ensure(pack===owner||Object.hasOwn(dependencies,pack),'Unpinned prerequisite.')
+      const choice=visit(parent)
+      ensure(!choice||!path||path===choice,'Incompatible mastery paths.')
+      path=path||choice
+    }
+    visiting.delete(n.id);done.set(n.id,path)
+    return path
+  }
+  for(const n of tree.nodes)visit(n)
+}
+function compatible(old     ,next     ){
+  for(const a of old.nodes){
+    const b=next?.nodes.find(n=>n.id===a.id)
+    ensure(b&&a.kind===b.kind&&a.effect===b.effect&&a.level===b.level&&a.path===b.path&&a.cooldown===b.cooldown&&
+      String(a.costs)===String(b.costs)&&Object.keys(a.requires).length===Object.keys(b.requires).length&&
+      Object.entries(a.requires).every(([id,rank])=>b.requires[id]===rank),'Skill revision requires a migration.')
+  }
+}
+function eligible(h     ,n        ){
+  return h.level>=n.level&&(!n.path||h.path===n.path)&&
+    Object.entries(n.requires).every(([id,rank])=>h.build.ranks[id]>=rank)
+}
+function learn(w      ,h     ,id       ){
+  const n=lookup(w,id),rank=h.build.ranks[id]??0
+  if(!n||!eligible(h,n)||rank>=n.costs.length||h.points<n.costs[rank])return false
+  h.points-=n.costs[rank]
+  h.build.ranks[id]=rank+1
+  return true
+}
+function put(w      ,h     ,slot       ,id       ){
+  const s=h.build.slots
+  if(!bounded(slot,0,3)||s[slot]===id)return false
+  if(id){
+    if(!h.build.ranks[id]||lookup(w,id)?.kind!==(slot===3?'passive':'active'))return false
+    const old=s.indexOf(id)
+    if(old!==-1)s[old]=s[slot]
+  }
+  s[slot]=id
+  return true
+}
+function validateBuild(w      ,h     ){
+  const b=h.build
+  only(b,'ranks slots ready block veil')
+  ensure(record(b.ranks)&&record(b.ready)&&bounded(b.block,0,w.tick+18)&&bounded(b.veil,0,w.tick+10))
+  let spent=h.power+h.guard
+  for(const [id,rank] of Object.entries(b.ranks)){
+    const n=lookup(w,id)
+    ensure(n&&eligible(h,n)&&bounded(rank,1,n.costs.length))
+    for(let i=0;i<rank;i++)spent+=n.costs[i]
+  }
+  ensure(spent+h.points===h.level-1,'Skill points do not balance.')
+  ensure(Array.isArray(b.slots)&&b.slots.length===4&&b.slots.every((id,i)=>id===''||
+    typeof id==='string'&&b.slots.indexOf(id)===i&&b.ranks[id]&&lookup(w,id)?.kind===(i===3?'passive':'active')))
+  for(const [id,end] of Object.entries(b.ready)){
+    const n=lookup(w,id)
+    ensure(n?.kind==='active'&&b.ranks[id]&&bounded(end,1,w.tick+n.cooldown))
+  }
+  for(const [effect,end] of [['block',b.block],['veil',b.veil]]         )
+    if(end)ensure(Object.keys(b.ready).some(id=>lookup(w,id)?.effect===effect))
+}
+function registerBase(index                   ){
+  const all=new Map                ()
+  validateTree(core        ,data.id,{},index,all)
+  return all
+}
+
+return {skillVersion,freshBuild,nodes,lookup,validateTree,compatible,eligible,learn,put,validateBuild,registerBase}
+})();
 modules.extensions = (() => {
 // API 2 adds definitions to a world without requiring another map or executable scripts.
 const { data, ensure, open, dist, gates, catalogue, species, spec, label, namespace, bounded, only } = modules.regions
+const { registerBase, validateTree, compatible } = modules.skills
+
 
 
 
@@ -352,10 +465,11 @@ function definitions(w      ){
   ensure(Array.isArray(w.addons)&&w.addons.length<=6)
   const index=catalogue(w.regions)
   const names=new Set([...index.definitions.values()].map((v    )=>v.name))
+  const all=registerBase(index.definitions)
   const sites=new Set        ()
   for(const a of w.addons){
-    only(a,'id name api version requires author license skills elements factions bosses companions')
-    ensure(a.api===2&&namespace(a.id)&&!index.versions.has(a.id)&&bounded(a.version,1,9999))
+    only(a,'id name api version requires author license skills elements factions bosses companions'+(a.api===3?' tree':''))
+    ensure((a.api===2||a.api===3)&&namespace(a.id)&&!index.versions.has(a.id)&&bounded(a.version,1,9999))
     ensure(label(a.name)&&label(a.author)&&label(a.license))
     ensure(a.requires&&typeof a.requires==='object'&&!Array.isArray(a.requires)&&a.requires[data.id]===data.version)
     for(const [id,value] of Object.entries(a.requires))ensure(index.versions.has(id)&&index.versions.get(id)===value,'Missing pack dependency.')
@@ -371,6 +485,10 @@ function definitions(w      ){
         index.definitions.set(item.id,item)
         names.add(item.name)
       }
+    }
+    if(a.api===3){
+      validateTree(a.tree ,a.id,a.requires,index.definitions,all)
+      size+=a.tree .nodes.length
     }
     ensure(size>0&&JSON.stringify(a).length<=32000)
     for(const s of a.skills){
@@ -420,6 +538,7 @@ function registerAddon(w      ,p      ){
   // Work only on a staged copy. Appended IDs keep existing numeric slots stable.
   definitions(w)
   if(i!==-1){
+    if(previous.tree)compatible(previous.tree,p.tree )
     // Changes to definition order need a separate migration.
     for(const group of categories){
       ensure(previous[group].length===p[group].length&&previous[group].every((v,j)=>v.id===p[group][j].id),'Keep definition IDs and order.')
@@ -687,6 +806,8 @@ modules.engine = (() => {
 // One deterministic 100 ms tick. Positions belong to exactly one local grid.
 const { data, BASE, VALE, spec, species, camp, gates, dist, key, tile, open, nextStep, neighbours, flood, validatePack, ensure } = modules.regions
 const { factionsIn, elementsIn, affinityOf, bossOf, creature, equipped, pinned } = modules.extensions
+const { freshBuild, skillVersion, learn, put } = modules.skills
+
 
 const { newLife, aim, sharedHunt, beginReign, endReign, battle } = modules.history
 
@@ -774,7 +895,7 @@ function hero(home       ,id       ,name       ,race       ,affinity       ,owne
   const initial=legacyFields(id)
   return {id,name,race,homeCamp:race,faction:race,affinity,owned,mode:owned?'active':'auto',...camp(home,race),
     level:1,xp:0,kills:0,points:0,power:0,guard:0,hp:100,move:0,cooldown:0,burst:0,
-    trial:0,wins:0,falls:0,face:race?-1:1,...initial,life:newLife(initial.persona)}
+    trial:0,wins:0,falls:0,face:race?-1:1,...initial,build:freshBuild(),life:newLife(initial.persona)}
 }
 function spawn(w      ,r       ,b      ,first=false){
   const d=spec(r),a=camp(r,0),z=camp(r,1)
@@ -813,7 +934,7 @@ function createWorld(seed       ,name       ,race       ,affinity       ,worldId
   ensure(validName(name)&&factions[race]&&elements[affinity],'Check the character details.')
   const home=initRegion(seed>>>0,null)
   makeVale(home)
-  const w      ={v:2,worldId,pack:BASE,seed:seed>>>0,tick:0,regions:[home],addons:[],content:[BASE],pactUntil:0,duels:[],
+  const w      ={v:2,skillVersion,worldId,pack:BASE,seed:seed>>>0,tick:0,regions:[home],addons:[],content:[BASE],pactUntil:0,duels:[],
     heroes:[hero(home,1,name,race,affinity),hero(home,2,name.toLowerCase()==='liora'?'Aster':'Liora',0,1,false),hero(home,3,name.toLowerCase()==='vex'?'Nox':'Vex',1,2,false)],
     crowns:factions.map(()=>0),news:[]}
   Object.assign(w.heroes[1],{x:11,y:5})
@@ -905,6 +1026,8 @@ function settle(w      ,d     ,id       ){
 }
 function command(w      ,h     ,cmd       ){
   if(h.mode==='dormant'||!w.heroes.includes(h)||duelFor(w,h))return false
+  if(cmd.startsWith('learn:'))return learn(w,h,cmd.slice(6))
+  if(/^slot:[0-3]:/.test(cmd))return put(w,h,Number(cmd[5]),cmd.slice(7))
   if(cmd==='trial')return !!trial(w,h)
   if(cmd==='guard'||cmd==='power')return upgrade(h,cmd)
   const r=region(w,h)
@@ -1205,6 +1328,7 @@ function tick(w      ,input       ={},guests=new Map               ())         {
 return {HZ,MAX,player,region,maxHP,needed,day,ready,atCamp,validName,announce,remember,initRegion,legacyFields,createWorld,install,switchHero,upgrade,trial,command,tick}
 })();
 modules.storage = (() => {
+const { freshBuild, skillVersion, validateBuild } = modules.skills
 const { validateLife } = modules.history
 const { definitions, factionsIn, elementsIn, bossesIn, creature, equipped, pinned, registerAddon } = modules.extensions
 
@@ -1230,8 +1354,8 @@ function migrate(old    )      {
     ensure(h)
     return {...b,origin:{x:h.x,y:h.y}}
   })
-  return {v:2,worldId:'legacy-'+old.seed,pack:BASE,seed:old.seed,tick:old.tick,regions:[r],addons:[],content:[BASE],pactUntil:0,duels:[],
-    heroes:old.heroes.map((h    )=>({...h,...legacyFields(h.id),nextTrip:old.tick+150+h.id*30})),
+  return {v:2,skillVersion,worldId:'legacy-'+old.seed,pack:BASE,seed:old.seed,tick:old.tick,regions:[r],addons:[],content:[BASE],pactUntil:0,duels:[],
+    heroes:old.heroes.map((h    )=>({...h,...legacyFields(h.id),build:freshBuild(),nextTrip:old.tick+150+h.id*30})),
     news:old.news,crowns:old.crowns}
 }
 function checkRegion(w      ,r       ,i       ){
@@ -1274,6 +1398,12 @@ function decode(raw       )      {
   ensure(w.heroes.filter(h=>h.mode==='active').length===1)
   ensure(new Set(w.heroes.map(h=>h.name.toLowerCase())).size===w.heroes.length)
   if(!Object.hasOwn(w,'addons'))w.addons=[]
+  if(!Object.hasOwn(w,'skillVersion')){
+    ensure(w.heroes.every(h=>!Object.hasOwn(h,'build')))
+    w.skillVersion=skillVersion
+    for(const h of w.heroes)h.build=freshBuild()
+  }
+  ensure(w.skillVersion===skillVersion)
   definitions(w)
   w.regions.forEach((r,i)=>checkRegion(w,r,i))
   const content=pinned(w),factions=factionsIn(w),elements=elementsIn(w)
@@ -1298,7 +1428,8 @@ function decode(raw       )      {
     ensure(stays.every(s=>recent.includes(s.id)&&uint(s.at,w.tick)))
     ensure(target===''?h.journey==='':target!==h.regionId&&routes(w,h.regionId).get(target)?.first===h.journey)
     ensure([h.points,h.power,h.guard,h.level,h.hp,h.kills,h.falls,h.trial,h.xp,h.move,h.cooldown,h.burst,h.wins,h.visits,h.nextTrip,h.ore,h.gold,h.potions,h.renown,h.mastery].every(n=>uint(n)))
-    ensure(h.hp>0&&h.hp<=maxHP(h)&&h.level>=1&&h.level<=1e7&&h.points+h.guard+h.power===h.level-1&&h.xp<needed(h)&&[1,-1].includes(h.face)&&h.power<=4&&uint(h.blade,3)&&uint(h.potions,5))
+    ensure(h.hp>0&&h.hp<=maxHP(h)&&h.level>=1&&h.level<=1e7&&h.xp<needed(h)&&[1,-1].includes(h.face)&&h.power<=4&&uint(h.blade,3)&&uint(h.potions,5))
+    validateBuild(w,h)
     ensure(Array.isArray(h.memories)&&h.memories.length<=6&&h.memories.every(s=>typeof s==='string'&&s.length<=200))
     ensure(h.contract===null||w.regions.some(a=>a.id===h.contract .place)&&uint(h.contract.progress,2))
   })
@@ -1342,7 +1473,7 @@ function save(store      ,w      ){
 // Existing terrain, creature identities, gates and both camps must stay in place.
 function stagePack(current      ,p           ){
   const w=structuredClone(current)
-  if(p.api===2){
+  if(p.api===2||p.api===3){
     registerAddon(w,p         )
     announce(w,(p         ).name+' installed at version '+p.version+'.')
     return decode(JSON.stringify(w))
@@ -2346,6 +2477,7 @@ function loadout(message=''){
 function packSummary(p      ){
   const list=(items                )=>items.map(a=>html(a.name)).join(', ')
   return '<p>'+html(p.author)+' · '+html(p.license)+' · v'+p.version+'</p>'+
+    (p.tree?'<p>Skill tree · '+list(p.tree.nodes)+'</p>':'')+
     (p.skills.length?'<p>Techniques · '+list(p.skills)+'</p>':'')+
     (p.elements.length?'<p>Elements · '+list(p.elements)+'</p>':'')+
     (p.factions.length?'<p>Factions · '+list(p.factions)+'</p>':'')+
@@ -2417,7 +2549,7 @@ function atlas(){
 }
 function previewPack(p           ){
   try{
-    if(p.api===2){
+    if(p.api===2||p.api===3){
       staged=stagePack(world ,p)
       const update=world .addons.some(a=>a.id===p.id)
       dialog(update?'Update expansion':'Add expansion','<h3>'+html(p.name)+'</h3>'+packSummary(p)+

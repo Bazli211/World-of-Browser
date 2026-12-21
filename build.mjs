@@ -3,7 +3,7 @@ import { stripTypeScriptTypes } from 'node:module'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { Script } from 'node:vm'
 const read = path => readFileSync(path, 'utf8').replaceAll('\r\n','\n')
-const names = ['regions','extensions','history','arena','exploration','engine','storage','art','pets','world','app']
+const names = ['regions','skills','extensions','history','arena','exploration','engine','storage','art','pets','world','app']
 const modules = names.map(name => {
   let js = stripTypeScriptTypes(read('src/' + name + '.ts'))
   const exports = [...js.matchAll(/^export (?:function|const|class) (\w+)/gm)].map(m => m[1])

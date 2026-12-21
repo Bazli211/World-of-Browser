@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "nodes": [
+    {"id":"wob.base:lance","name":"Piercing Star","kind":"active","effect":"lance","level":2,"costs":[1,1,2],"requires":{},"path":"","cooldown":34},
+    {"id":"wob.base:wave","name":"Ripple","kind":"active","effect":"wave","level":2,"costs":[1,1,2],"requires":{},"path":"","cooldown":42},
+    {"id":"wob.base:block","name":"Shelter","kind":"active","effect":"block","level":2,"costs":[1,1,2],"requires":{},"path":"","cooldown":38},
+    {"id":"wob.base:edge","name":"Keen Edge","kind":"passive","effect":"edge","level":3,"costs":[1,2],"requires":{"wob.base:lance":1},"path":"","cooldown":0},
+    {"id":"wob.base:echo","name":"Quickening","kind":"passive","effect":"haste","level":3,"costs":[1,2],"requires":{"wob.base:wave":1},"path":"","cooldown":0},
+    {"id":"wob.base:hide","name":"Iron Skin","kind":"passive","effect":"hide","level":3,"costs":[1,2],"requires":{"wob.base:block":1},"path":"","cooldown":0},
+    {"id":"wob.base:storm","name":"Starfall","kind":"active","effect":"storm","level":6,"costs":[2,2],"requires":{"wob.base:edge":1,"wob.base:wave":1},"path":"fury","cooldown":58},
+    {"id":"wob.base:veil","name":"Still Veil","kind":"active","effect":"veil","level":6,"costs":[2,2],"requires":{"wob.base:hide":1,"wob.base:wave":1},"path":"ward","cooldown":54}
+  ]
+}

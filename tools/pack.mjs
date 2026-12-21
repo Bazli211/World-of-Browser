@@ -11,4 +11,4 @@ for(const path of paths.length?paths:['content/packs/ember.json']){
   w=stagePack(w,JSON.parse(readFileSync(path,'utf8')))
 }
 for(const r of w.regions)console.log(r.id,spec(r).name,r.width+'×'+r.height,r.beasts.length+' creatures',r.pack?'v'+r.pack.version:'base')
-for(const p of w.addons)console.log(p.id,'v'+p.version,p.skills.length+' skills',p.elements.length+' elements',p.factions.length+' factions',p.bosses.length+' bosses',p.companions.length+' companions')
+for(const p of w.addons)console.log(p.id,'v'+p.version,p.skills.length+' techniques',(p.tree?.nodes.length??0)+' skill nodes',p.elements.length+' elements',p.factions.length+' factions',p.bosses.length+' bosses',p.companions.length+' companions')
