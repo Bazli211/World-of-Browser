@@ -63,3 +63,9 @@ npm run pack -- content/packs/ember.json content/packs/moonrise.json content/pac
 ```
 
 Use **Travel → Import or update a pack**. Confirm only after reviewing the preview. Revisions can change display names or add nodes. Retain existing IDs, effects, kinds, levels, costs, prerequisites, paths and cooldowns. A dependent pack pinned to a previous version blocks the revision. The game checks a staged copy including all heroes before switching worlds. Removal, refunds and custom migration scripts are unsupported.
+
+## Civilizations in version 0.5
+
+API 1 maps and API 2/3 add-ons need no political fields. A new map gets an empty site and ordinary influence. A faction requires its stable ID, name and title. Installing one extends influence, contribution arrays and empty public stores in the same staged copy. It begins without a ruler, diplomatic obligations or spawned heroes. A willing traveller can pledge to a dormant faction after day five. Government, relief and trials then use the shared rules.
+
+Keep definition IDs and their order on revision. Renaming a compatible faction updates historical labels too. Six add-ons with four factions each support 26 factions including the base pair. The two lifetime commissions apply across the world. No executable policies, removal or automatic transfer of existing territory are supported. The [test pack generator](../tests/faction-pack.mjs) demonstrates a faction-only pack.

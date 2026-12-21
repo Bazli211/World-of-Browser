@@ -4,11 +4,22 @@
 
 A lightweight, offline-first sandbox RPG. Start a second hero in the same world and your first can keep fighting, gain levels and become the ruler you have to beat.
 
+## Living civilizations · 0.5.0
+
+A ruler can train a captain who later unseats them. Leave the game running with no input for two simulated minutes, then open **J → Read chronicle**. Filter by character, faction or region. Select a name to see that hero’s history. Each day takes 60 seconds of play. An idle hero can still be attacked.
+
+* **Journal (J)** shows food, materials, fatigue, priorities and current conflicts. A council handles public decisions while a human holds the crown.
+* **Travel (M)** shows who controls each region and how many households live there. The banner marks a settlement. In ASCII, 1 means outpost, 2 village and 3 stronghold. Walk through the same gates as before.
+* **Crowns (C)** shows claimants, protection, war progress and treaty timers. Only an arena victory can replace an incumbent in a rebellion. A personal peace pact pauses territorial war for one day.
+* **Legacy (L)** lets an earlier hero roam, join another faction and fight for power. Choose dormancy to freeze their progress and release any title. Reclaim them between fights. Captains belong to the world and never consume a playable slot.
+
+Read [a real uprising in the Vale](docs/civilizations.md) and the [reproduction guide](docs/verification.md).
+
 ## Progression and multiplayer fixes · 0.4.1
 
 Roaming heroes now learn the prerequisites for expansion skills. To see this in an offline world, use **M → Import or update a pack** to install [Wayfarer](content/packs/wayfarer.json). A hero left on **Roam freely** can earn Ripple, Quickening and Crosswind independently. Existing characters keep their points, equipment and cooldowns on load.
 
-Both players in a hosted room now have 90 simulated seconds of protection from automatic NPC challenges after winning a crown fight. Combat stats and the save format are unchanged.
+Both players in a hosted room now have 90 simulated seconds of protection from automatic NPC challenges after winning a crown fight. Version 0.5 retains those combat values and upgrades the save format.
 
 ### Combat and Skill Evolution
 
@@ -45,11 +56,11 @@ For an optional expansion, press **M → Add Moonrise**, then **K → Change ele
 | Switch or reclaim a hero | L |
 | Pause, help, sound, ASCII view, save export and import | Esc or Menu |
 
-Local play keeps one world with up to eight playable heroes and two independent rivals. Time stops while the page is hidden, closed or in a menu. **Export world** saves a portable JSON file. Browser storage can be unavailable or tied to the file's path. Export before moving the game, replacing a world or clearing browser data. Use one tab per world.
+Local play keeps one world with up to eight playable heroes and two original rivals and up to two commissioned captains. Time stops while the page is hidden, closed or in a menu. **Export world** saves a portable JSON file. Browser storage can be unavailable or tied to the file's path. Export before moving the game, replacing a world or clearing browser data. Use one tab per world.
 
 ### Moving an older world
 
-Export your existing world from the old HTML before changing files. Open the new HTML and use **Import save**. If the browser has the earlier save at the same path, choose **Continue journey**. The original Vale is preserved. Use **M → Add Ember Reach** to add the expansion. New worlds start with both regions. Keep a backup for the old build. After saving new skills or installing an API 3 pack, use version 0.4 or later to open that world.
+Export your existing world from the old HTML before changing files. Open the new HTML and use **Import save**. If the browser has the earlier save at the same path, choose **Continue journey**. The original Vale is preserved. Use **M → Add Ember Reach** to add the expansion. New worlds start with both regions. Keep a backup for the old build. Version 0.5 writes v3 saves. It reads v1 and v2 without overwriting the old slots. If both v3 snapshots are damaged, **Recover older save** offers the earlier version when available. Export immediately after recovery. Older builds cannot read v3.
 
 ### Optional ways to play
 

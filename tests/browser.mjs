@@ -150,6 +150,20 @@ async function smoke(){
       click('close');key('c');readable();click('close')
       key('Escape');click('view');run(1)
     }
+    // Reproduce an older title with no dates and a compatible rename at the maximum label length.
+    const names={api:2,id:'test.long',version:1,requires:{'wob.base':1},name:'Court',author:'Test',license:'MIT',
+      factions:[{id:'test.long:house',name:'Court',title:'Warden'}],skills:[],elements:[],companions:[],bosses:[]}
+    const original=storage.stagePack(idle,names)
+    const wide='ABCDEFGHIJKLMNOPQRSTUVWX'
+    names.version++;names.factions[0].name=wide;names.factions[0].title=wide
+    const revised=storage.stagePack(original,names)
+    revised.heroes[1].life.titles[0].start=null
+    key('Escape');await chooseSave(revised);click('confirmImport')
+    key('c')
+    check(q('dialog').textContent.includes(wide)&&q('dialog').scrollWidth<=q('dialog').clientWidth+1,'Renamed faction clipped')
+    click('close');key('l');click('bio-2')
+    check(q('dialog').textContent.includes('Earlier'),'Undated reign')
+    click('close')
     const trial=engine.createWorld(70,'Sora',0,0)
     for(const h of trial.heroes.slice(0,2))Object.assign(h,{level:3,points:2,mastery:12})
     engine.trial(trial,trial.heroes[1])
@@ -210,6 +224,6 @@ for(const size of ['1366,768','390,844']){
     })
     await once(child,'close')
     if(status!=='PASS')throw Error(status||'Chrome '+size+' exited without reporting. '+log.split('\n').filter(l=>l.includes('CONSOLE')).slice(-4).join('\n'))
-    console.log('PASS · Chrome '+size+' · creation, combat, skill graph, hotbar, cooldown resume, menus, handoff, reclaim, resume, pixel/ASCII edges, rejected and valid imports, atlas round trip + reload, journal, pets, crown duel, NPC history, Moonrise pack and reload')
+    console.log('PASS · Chrome '+size+' · creation, civilizations, chronicle, combat, skill graph, hotbar, cooldown resume, menus, handoff, reclaim, resume, pixel/ASCII edges, rejected and valid imports, atlas round trip + reload, journal, pets, crown duel, NPC history, Moonrise pack and reload')
   }finally{rmSync(dir,{recursive:true,force:true,maxRetries:3})}
 }

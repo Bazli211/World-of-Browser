@@ -63,3 +63,11 @@ Use the server and page from the same checkout. Rooms still pin the base and Emb
 | `cast:0` | Equipped active, cooldown and target on the current grid. The host determines all damage, timers and effects. |
 
 Protocol 1 retains its old input subset. A sequence retry cannot buy a second rank or recast. Never share a room save as a client action. Back up older hosted saves before upgrading.
+
+## Civilizations and upgrades
+
+Use the matching 0.5 game and host. Stop the server before copying a room. Before replacing a v1 or v2 file, the host creates a sibling backup with the suffix `.pre-v3`. A conflicting backup stops the save. Keep both files and inspect the conflict before resuming. To revert, stop the server, preserve the v3 room separately and copy the untouched backup back to the original filename for the old build.
+
+The host controls one political clock. Seats 1 and 4 stay reserved, including while idle. New captains have no invitation. A guest sees their own character as active, while the host stores the guest in the original roster position. The council uses public stores for a human ruler and cannot change that player's allegiance. The Journal, Atlas, Crowns and biography views are read-only for political inspection. Refresh a panel to see newer decisions. Shared sessions still disable local handoff and content installation.
+
+The polling delay remains 95 ms after a reply. Larger worlds produce larger snapshots. See [traffic measurements](civilizations.md). Private IPv4 regression checks use two browser profiles on one machine. Real cross-device connectivity is a separate owner playtest.

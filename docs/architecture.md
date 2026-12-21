@@ -1,4 +1,4 @@
-# World of Browser 0.4.1 · Engine and roadmap
+# World of Browser 0.5.0 · Engine and roadmap
 
 The world is one persistent history with one active local hero. A new hero can meet an earlier one as a roaming rival or a reigning boss. The offline page runs without network requests and includes its default maps, art, sound and rules.
 
@@ -62,6 +62,26 @@ The planner computes one purchase at a time from the hero's saved ranks. A tempo
 
 When all active slots are occupied, an expansion ability can replace a matching effect or use slot three. Among eligible actions on a bar with an expansion active, the NPC prefers the skill whose cooldown expired earliest. Unused skills lead, with slot order breaking ties. Base-only bars retain their previous priority. The player always controls their own casts.
 
+## WOB-F04 · Living Civilizations
+
+The [daily resolver](../src/civ.ts) is independent of rendering. The [engine](../src/engine.ts) injects three ordinary transitions for commissioning, pledging and crown trials. The simulation uses no external services. Its data structures follow installed faction and region order. A global day closes after movement, hazards and arena results on every 600th tick. A new captain acts on the next tick. Opening a menu, reconnecting or decoding never runs a day.
+
+| Package | Decision and boundary |
+| --- | --- |
+| A · Leadership | The crown array remains authoritative. Vacancies use the normal trial path. Simultaneously eligible candidates at day close rank by renown, service and rotating ID. An NPC ruler directs policy. Council decisions use actor zero when the seat belongs to a human or is empty. A four-point preference for the current policy damps small changes. |
+| B · Allegiance | Public stores pay 3 food and 2 materials for each of two lifetime commissions. Reserve the base opportunities for five inactive days. Spawn a real level-one hero at a legal Vale camp tile. The permanent origin survives defection. Invitations cost 2 food on acceptance. A disaffected traveller can found a vacant expansion faction by a free pledge. Both use the regular allegiance transition. Keep 8 owned slots, two originals and two possible captains. |
+| C · Control | Six influence still claims an unsettled frontier. Once founded, a site changes hands only by campaign or abandonment. Use the existing controller. A capture loses at most one tier, resets claims, sets unrest to at least 30 and grants two days of protection. Three unprotected days without any active member release a settlement. |
+| D · Stores | A faction earns up to three service credits per region each day. Gather 1 food and 1 material for service plus 1 food for at least three. A staffed landless faction also forages 1 of each. Worked sites earn two food per tier subject to households and one material per tier. Unworked sites earn half capacity in food. Siege and mobilization suspend site income. Protect six stored food and charge half the excess rounded up for spoilage. Cap each balance at 99. Pay households in rotating order before campaigns. Reserve projected upkeep before voluntary purchases. Outpost, village and stronghold cost 2/3, 4/5 and 6/8 food/materials. |
+| E · Relations | Contact creates a canonical pair, pruned after five inactive neutral days. Resolve existing campaigns, claims and agreements before finalizing proposals. Shared activity earns 4, a co-hunt adds 8 and relief adds 12. Disputed days cost 12 instead. A mutually acceptable alliance needs 20 standing and is reviewed after five days. Expiry protects the pair for another day. War needs −30 standing and a specific serviced dispute. Only one war per participant and target. |
+| F · Civil conflict | Two days of grievance at 60 reserve a challenger. A petition can end by concession, or displace external war with mobilization and a real arena trial. Support uses loyalty, hunting ties and rivalry. Protection applies to both seats. Cancel invalid preparations, time out after five days and finish any actual fight. The ordinary title history records the result. A five-day cooldown prevents immediate repeat petitions. |
+| G · History | [Chronicle formatting](../src/chronicle.ts) resolves IDs on demand. The [UI](../src/app.ts) escapes the text, filters 64 recent tuples and links biographies. Counts saturate at one billion. Shared rendering and the [map marker](../src/world.ts) never spend public funds or advance time. |
+
+A disputed frontier needs six hostile influence or two consecutive unprotected service days after a claim. Effective service pressure is limited by half local influence rounded up. Add local presence, full supply and a defending stronghold, then subtract one for high fatigue. Daily movement is bounded to two campaign points. A side wins at four, with local action required for capture. A draw ends after five days at most unless the global pact pauses the clock. Both sides enter three protected days. Alliances bind only the pair. Buying a pact extends each live campaign by exactly 600 ticks once and suspends its supply charge. Ordinary hunting continues.
+
+Proposals are ranked before any voluntary payment. Resolve emergency relief first, then recruitment, construction, alliances and war. Rotating priorities break equal scores. Recheck recipients, cash, claims and occupied targets. Defections preserve the earlier service ledger. Local players and hosted seats remain excluded from autonomous commands, invitations and civil votes. A defender can face a challenger while idle. Existing exploration and combat determine where service occurs.
+
+The v3 envelope contains a version 1 political section. Legacy migration begins with neutral diplomacy, no captains or fabricated events and the number of already completed days. Validate existing titles, seats, packs, hero identities, scores, deadlines, canonical pairs and civil participants before rotating snapshots. The 512,000-unit guard applies before parsing and after migration. Large imports also reserve space for growing histories and skills. The build rejects output above 204,800 bytes. See [measured limits and remaining work](civilizations.md).
+
 ## Runtime rules
 
 The fixed step is 100 ms. Each tick snapshots the acting heroes by region before anyone moves. This prevents a hero from acting twice on arrival. Projectiles, creatures, local hazards and navigation belong to one grid. Movement and skill cooldowns use world time while local creatures and hazards use regional time. A bounded breadth-first search visits at most the cells in the current region. A seed and independent random stream per region keep installation from regenerating the original map. Rendering and cosmetic animation have their own state.
@@ -80,7 +100,7 @@ These are playable slices. The following areas remain open for later milestones.
 | --- | --- | --- |
 | G00–G02 | Seeded ticks, player commands, controller handoff, import/export, pixel and ASCII views | Formal event and replay contracts, more device testing |
 | G03–G04 | Four base elements and optional pack elements, burning grass, steam, mud, wind, training, ranked branches, three active slots, a passive and two exclusive mastery paths | More effects and field balance from player sessions |
-| G05–G06 | Personal goals, allies, rivals, three NPC profiles, autonomous succession, direct ruler duels, faction influence, a temporary truce | Faction alliances and wider political simulation |
+| G05–G06 | Personal goals, allies, rivals, three NPC profiles, autonomous succession, direct ruler duels, faction influence, treaties, campaigns and uprisings | Larger civilizations and optional political content |
 | G07 | Procedural base map, map packs, bounded navigation, independent regional clocks | Streaming chunks and large-world load tests |
 | G08 | Regional hunts, ore, gold, crafting, tonics, renown, personal and world records | Broader quest generation, inventory and markets |
 | G09 | Data-only map, creature, element, technique, skill tree, faction, boss and companion packs, version checks, staging and compatible updates | Removal and custom migration rules |

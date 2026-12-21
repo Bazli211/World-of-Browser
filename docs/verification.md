@@ -1,10 +1,10 @@
-# Verification · World of Browser 0.4.1
+# Verification · World of Browser 0.5.0
 
 Run with Node.js 24 from the repository root. No npm install is required. Run `npm run check` for regressions and `npm run test:simulation` for the longer scenarios.
 
 | Command | Scope | Local result |
 | --- | --- | --- |
-| `npm run check` | Regenerate HTML in memory, compare exactly and run engine, UI, migration, pack, arena, economy, pet and server tests | 73 passed, zero failed, one LAN interface skip locally. Check the CI logs for the private IPv4 run |
+| `npm run check` | Regenerate HTML in memory, compare exactly and run engine, UI, migration, pack, arena, economy, pet and server tests | 91 passed, zero failed, one LAN interface skip locally. Check the CI logs for the private IPv4 run |
 | `npm run matchups` | Eight starting builds across the same 16 seeds | 128 of 128 reached a title |
 | `npm run balance` | Two policies, two camps, two races, four elements, 16 seeds | 512 of 512 reached level 3 |
 | `npm run succession` | Start with an incumbent human ruler and let the former player challenge them | 16 of 16 displaced the ruler by tick 1,136 |
@@ -16,11 +16,33 @@ Run with Node.js 24 from the repository root. No npm install is required. Run `n
 | `npm run browser` | Real Chrome at 1366 × 768 and 390 × 844, then two hosted browser sessions and a fresh guest profile | See the Actions run for the tested commit |
 | `./desktop/build.ps1` | Build Windows launcher | The Windows job extracts and compares the embedded HTML, then runs the headless Chrome checks |
 
-The long run recorded 21,309 former-hero kills. The new hero stayed idle at level 1. First titles occurred 15.3–65.7 simulated seconds into each world. The largest observed save was 20,095 JSON characters. These are deterministic scenarios with a small roster.
+The long run recorded 19,833 former-hero kills. The new hero stayed idle at level 1. First titles occurred 15.3–60.0 simulated seconds into each world. The largest observed save was 29,907 JSON characters. These are deterministic scenarios with a small roster.
+
+## Reproducing WOB-F04
+
+Read [the evidence, limitations and seed tables](civilizations.md). Use a separate v0.4.1 worktree to generate authentic legacy saves and measure the old runtime. CI pins that exact commit and compares the output of the fresh cohort byte for byte. From the repository root run the following in a POSIX shell.
+
+```sh
+git worktree add --detach ../wob-041 0c00c9b000f6cf9e342e476c73b9a56c3e3b31f3
+export WOB_BASELINE=../wob-041
+npm run check
+npm run test:simulation
+node tests/civilizations.mjs observed.json
+cmp docs/civilizations.json observed.json
+npm run civ:extended
+npm run profile
+npm run background
+npm run browser
+node tests/host-browser.mjs --lan-test
+```
+
+The natural cohort uses only creation, optional setup of Ember Reach, and empty ticks. A separate generated-save exercise includes early retirement, a paired observer faction and compatible content revisions. Controlled [boundary cases](../tests/civ.test.mjs) include competing attackers, failed spawns, deadlines, protected territory and recovery. The tested maximum roster and pack count are described in [the stress workload](../tests/civ-stress.mjs).
+
+[CI](../.github/workflows/test.yml) must pass all three jobs at the candidate SHA before promotion. Inspect the output for skipped interface checks. Avoid interpreting mobile-sized desktop Chrome or same-machine private IPv4 as real hardware tests.
 
 ## Release checks
 
-The standalone HTML measures 162,044 bytes (158.2 KiB). The increase of 1,728 bytes over v0.4.0 covers NPC skill choices and hosted crown protection. It remains below 204,800 bytes and has no runtime network dependency.
+The standalone HTML measures 198,635 bytes (194.0 KiB). Version 0.5 adds 36,591 bytes for the political lifecycle, views, validation and recovery. It remains below 204,800 bytes and has no runtime network dependency.
 
 The Wayfarer run is separate from the original soak. Both simulate 960,000 world ticks. The [expansion test](../tests/expansion.mjs) observes skill ranks, checks the equipped slots and requires a recorded cooldown from a successful cast. It includes 960 periodic reloads and 16 side-by-side replays starting while a prerequisite has been learned. The [short tests](../tests/progression.test.mjs) also cover early spending, late installation, forward references, path conflicts, dependency ranks, dormancy and reclamation.
 
@@ -50,7 +72,7 @@ The other 99,456 fights were same-race, evenly split between Human and Demon pai
 | Ward + Iron Skin | 35,137 | 35,574 | 53.32% |
 | Fury + Quickening | 36,330 | 32,479 | 51.89% |
 
-The existing checks on share of total wins remain in place. The combined direct race check requires 44–56% for each side. All fights resolved before timeout. At offset zero, 354 original and 368 swapped trials lasted long enough for the age-nine reload. Each replay reproduced its complete world. This measures scripted bots on base content. Combat values are unchanged in 0.4.1.
+The existing checks on share of total wins remain in place. The combined direct race check requires 44–56% for each side. All fights resolved before timeout. At offset zero, 354 original and 368 swapped trials lasted long enough for the age-nine reload. Each replay reproduced its complete world. This measures scripted bots on base content. Combat values are unchanged in 0.5.0.
 
 ## Mirrored starts
 
@@ -71,16 +93,16 @@ Run `npm run profile` to measure 200 batches of 100 ticks per configuration acro
 
 | Regions | Median tick | p95 tick | Median reload | p95 reload | Largest save, bytes |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 0.019 | 0.071 | 0.433 | 1.201 | 14,775 |
-| 2 | 0.019 | 0.060 | 0.743 | 2.889 | 18,169 |
+| 1 | 0.028 | 0.074 | 0.751 | 2.238 | 21,232 |
+| 2 | 0.021 | 0.052 | 1.002 | 2.034 | 24,711 |
 
 Distant actors run at reduced frequency and can move between regions. These timings are specific to this sample. This test excludes canvas work, frame rate, disk writes and network latency.
 
 ## Eight-region comparison
 
-The current `npm run background` sample across three worlds took 33,000 ticks. It recorded 1,238 kills and 289 trips. Median tick time was 0.02333 ms and p95 was 0.08433 ms. Results depend on CPU scheduling and are not a frame-rate guarantee.
+The current `npm run background` sample across three worlds took 33,000 ticks. It recorded 1,217 kills and 305 trips. Median tick time was 0.03390 ms and p95 was 0.12809 ms. Results depend on CPU scheduling and are not a frame-rate guarantee.
 
-On the seed 2026 network, Sora, Liora and Vex each reached all eight regions on both layouts. Each layout ran for 60,000 ticks and reloaded 600 times. The largest save measured 39,375 bytes. These synthetic regions reuse terrain under different IDs. They test routing and persistence across map connections.
+On the seed 2026 network, Sora, Liora and Vex each reached all eight regions on both layouts. Each layout ran for 60,000 ticks and reloaded 600 times. The largest save measured 50,581 bytes. These synthetic regions reuse terrain under different IDs. They test routing and persistence across map connections.
 
 ## Hands-on checks still useful
 
