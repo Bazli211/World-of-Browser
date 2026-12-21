@@ -134,7 +134,7 @@ test('two-slot save recovers after corruption and interrupted write',()=>{
   assert.equal(load(store).w.tick,0)
 })
 test('incompatible or malformed imports are rejected',()=>{
-  for(const patch of [{v:3},{pack:'absent'},{heroes:[]},{regions:[]},{crowns:[3,1]}]){
+  for(const patch of [{v:4},{v:2},{pack:'absent'},{heroes:[]},{regions:[]},{crowns:[3,1]}]){
     assert.throws(()=>decode(JSON.stringify({...fresh(),...patch})))
   }
   for(const patch of [{bolts:[{}]},{patches:[{owner:16}]},{terrain:[]}]){

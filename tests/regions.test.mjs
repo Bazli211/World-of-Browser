@@ -11,7 +11,7 @@ const pack=()=>structuredClone(bundled)
 const reach=bundled.region.id
 test('v1 real save retains every legacy field, both crowns, terrain, controller states and in-flight target',()=>{
   const w=migrate(),r=region(w)
-  assert.equal(w.v,2);assert.equal(r.id,VALE)
+  assert.equal(w.v,3);assert.equal(r.id,VALE)
   for(const k of ['seed','tick','crowns','news'])assert.deepEqual(w[k],original[k])
   for(const k of ['terrain','rng','beasts','patches'])assert.deepEqual(r[k],original[k])
   for(const [i,h] of original.heroes.entries())for(const [k,v] of Object.entries(h))assert.deepEqual(w.heroes[i][k],v)

@@ -613,9 +613,81 @@ function inscribe(r       ,p   ,h     ,kind       ){
 
 return {limit,checkFields,inscribe}
 })();
+modules.civ = (() => {
+// Global-day politics. This module has no engine runtime dependency.
+const { ensure, bounded, only } = modules.regions
+
+
+const DAY=600
+
+const events=['crown','defend','succession','vacate','commission','join','defect','refuse','found','build','shortage','recover','decline','abandon','claim','aid','alliance','renew','expire','war','capture','hold','peace','petition','concede','rise','standdown','revolt','repel','pact']
+const reasons=['vacancy','trial','rest','charter','pledge','refuge','safety','loyalty','service','growth','hunger','harvest','deserted','frontier','surplus','trust','interests','dispute','supplied','defense','deadline','exhaustion','withdrawal','unrest','defeat','grievance','support','protection','succession','relief','mobilization','peace']
+const newRealm=()=>({food:0,wood:0,fatigue:0,loss:0,idle:0,next:0,policy:'gather',why:'service',claim:-1,streak:0,absent:0,short:0,cool:0})
+const newMember=(origin=-1)=>({origin,loyal:60,changed:-3000,anger:0,days:0,work:0,shared:0,beaten:0})
+const newSite=(n       )=>({tier:0,homes:0,unrest:0,fed:0,hungry:0,empty:0,protected:0,service:Array        (n).fill(0)})
+function initialize(w      ){
+  w.civ={v:1,day:Math.floor(w.tick/DAY),realms:w.crowns.map(newRealm),members:w.heroes.map(()=>newMember()),
+    sites:w.regions.map(()=>newSite(w.crowns.length)),pairs:[],crises:[],log:[],counts:events.map(()=>0)}
+}
+
+
+
+
+function record(w      ,kind       ,f       ,reason       ,actor=0,other=0,site=-1,g=-1,value=0){
+  const c=w.civ,i=events.indexOf(kind)
+  c.counts[i]=Math.min(1e9,c.counts[i]+1)
+  c.log.push([w.tick,kind,f,g,actor,other,site,reason,value])
+  if(c.log.length>64)c.log.shift()
+}
+function daily(w      ){
+  const c=w.civ
+  ensure(w.tick===(c.day+1)*DAY)
+  c.day++
+}
+const range=(n       ,max       )=>bounded(n,0,max)
+function validateCiv(w      ){
+  const c=w.civ,N=w.crowns.length,H=w.heroes.length,R=w.regions.length
+  only(c,'v day realms members sites pairs crises log counts')
+  ensure(c.v===1&&c.day===Math.floor(w.tick/DAY)&&N<=26)
+  const list=(v          ,n       )=>Array.isArray(v)&&v.length===n
+  ensure(list(c.realms,N)&&list(c.members,H)&&list(c.sites,R)&&list(c.counts,events.length)&&c.counts.every(v=>range(v,1e9)))
+  const faction=(i       )=>range(i,N-1),hero=(i       )=>bounded(i,1,H),site=(i       )=>range(i,R-1)
+  for(const a of c.realms){
+    only(a,'food wood fatigue loss idle next policy why claim streak absent short cool')
+    ensure(range(a.food,99)&&range(a.wood,99)&&range(a.fatigue,100)&&[a.loss,a.idle,a.streak,a.absent,a.short].every(n=>range(n,100)))
+    ensure(range(a.next,w.tick+3000)&&range(a.cool,w.tick+3000)&&(a.claim===-1||site(a.claim)))
+    ensure(['gather','build','defend','relief','peace','campaign','contact','recruit'].includes(a.policy)&&reasons.includes(a.why))
+  }
+  for(const m of c.members){
+    only(m,'origin loyal changed anger days work shared beaten')
+    ensure(m.origin===-1&&bounded(m.changed,-3000,w.tick)&&[m.loyal,m.anger,m.days].every(n=>range(n,100))&&range(m.work,24)&&range(m.shared,1)&&range(m.beaten,1))
+  }
+  c.sites.forEach((s,i)=>{
+    only(s,'tier homes unrest fed hungry empty protected service')
+    ensure(range(s.tier,3)&&bounded(s.homes,+!!s.tier,2*s.tier)&&(!s.tier||faction(w.regions[i].controller)))
+    ensure([s.unrest,s.fed,s.hungry,s.empty].every(n=>range(n,100))&&range(s.protected,w.tick+1200))
+    ensure(list(s.service,N)&&s.service.every(n=>range(n,3)))
+  })
+  ensure(list(c.pairs,0)&&list(c.crises,0))
+  ensure(Array.isArray(c.log)&&c.log.length<=64)
+  let prev=0
+  const seen=events.map(()=>0)
+  for(const e of c.log){
+    ensure(list(e,9))
+    const [t,k,f,g,a,b,r,why,n]=e
+    ensure(bounded(t,prev,w.tick)&&events.includes(k)&&reasons.includes(why)&&faction(f)&&(g===-1||faction(g)&&g!==f))
+    ensure((!a&&a===0||hero(a))&&(b===0||hero(b))&&(r===-1||site(r))&&range(n,100))
+    ensure(++seen[events.indexOf(k)]<=c.counts[events.indexOf(k)])
+    prev=t
+  }
+}
+
+return {DAY,events,reasons,newRealm,newMember,newSite,initialize,record,daily,validateCiv}
+})();
 modules.extensions = (() => {
 // API 2 adds definitions to a world without requiring another map or executable scripts.
 const { data, ensure, open, dist, gates, catalogue, species, spec, label, namespace, bounded, only } = modules.regions
+const { newRealm } = modules.civ
 const { registerBase, validateTree, compatible } = modules.skills
 
 
@@ -731,6 +803,8 @@ function registerAddon(w      ,p      ){
   }else{
     for(let j=0;j<p.factions.length;j++){
       w.crowns.push(0)
+      w.civ.realms.push(newRealm())
+      for(const s of w.civ.sites)s.service.push(0)
       for(const r of w.regions)r.influence.push(0)
     }
     for(const boss of p.bosses){
@@ -1003,6 +1077,8 @@ modules.engine = (() => {
 const { data, BASE, VALE, spec, species, camp, gates, dist, key, tile, open, nextStep, neighbours, flood, validatePack, ensure } = modules.regions
 const { factionsIn, elementsIn, affinityOf, bossOf, creature, equipped, pinned } = modules.extensions
 const { freshBuild, skillVersion, learn, put, trainingGoal, lookup, available, reach, offensive, bonus, incoming, cast, tactic } = modules.skills
+const { initialize, newSite, newMember, record, daily, DAY } = modules.civ
+
 const { inscribe } = modules.fields
 
 
@@ -1132,11 +1208,12 @@ function createWorld(seed       ,name       ,race       ,affinity       ,worldId
   ensure(validName(name)&&factions[race]&&elements[affinity],'Check the character details.')
   const home=initRegion(seed>>>0,null)
   makeVale(home)
-  const w      ={v:2,skillVersion,worldId,pack:BASE,seed:seed>>>0,tick:0,regions:[home],addons:[],content:[BASE],pactUntil:0,duels:[],
+  const w      ={v:3,civ:null                  ,skillVersion,worldId,pack:BASE,seed:seed>>>0,tick:0,regions:[home],addons:[],content:[BASE],pactUntil:0,duels:[],
     heroes:[hero(home,1,name,race,affinity),hero(home,2,name.toLowerCase()==='liora'?'Aster':'Liora',0,1,false),hero(home,3,name.toLowerCase()==='vex'?'Nox':'Vex',1,2,false)],
     crowns:factions.map(()=>0),news:[]}
   Object.assign(w.heroes[1],{x:11,y:5})
   Object.assign(w.heroes[2],{x:23,y:15})
+  initialize(w)
   populate(w,home)
   announce(w,name+' entered the Vale. Both crowns are unclaimed.')
   return w
@@ -1150,6 +1227,7 @@ function install(w      ,pack     ){
   r.influence=w.crowns.map(()=>0)
   populate(w,r)
   w.regions.push(r)
+  w.civ.sites.push(newSite(w.crowns.length))
   w.content=pinned(w)
   announce(w,spec(r).name+' joined the world.')
   return r
@@ -1168,6 +1246,7 @@ function switchHero(w      ,choice                                              
     if(!validName(name)||!factions[race]||!elements[affinity]||w.heroes.length>=MAX+2||w.heroes.some(h=>h.name.toLowerCase()===name.toLowerCase()))return false
     next=hero(w.regions[0],w.heroes.length+1,name,race,affinity)
     w.heroes.push(next)
+    w.civ.members.push(newMember())
   }
   old.mode=leave
   if(leave==='dormant'){
@@ -1181,6 +1260,7 @@ function switchHero(w      ,choice                                              
       }
     }
     if(w.crowns[old.faction]===old.id){
+      record(w,'vacate',old.faction,'rest',old.id)
       endReign(w,old)
       w.crowns[old.faction]=0
       announce(w,old.name+' relinquished the '+factionsIn(w)[old.faction].title+' title.')
@@ -1208,6 +1288,7 @@ function trial(w      ,h     ) {
   }
   w.crowns[h.faction]=h.id
   h.trial=w.tick+300;h.wins++;beginReign(w,h)
+  record(w,'crown',h.faction,'vacancy',h.id)
   const msg=h.name+' claimed the '+title+' title!'
   remember(h,msg);announce(w,msg)
   return msg
@@ -1218,6 +1299,7 @@ function settle(w      ,d     ,id       ,humanControlled        ){
   if(!defended)victor.wins++
   w.crowns[d.faction]=id
   battle(w,victor,loser,defended)
+  record(w,defended?'defend':'succession',d.faction,'trial',id,loser.id)
   victor.trial=w.tick+(humanControlled?900:300)
   loser.trial=w.tick+300
   const msg=victor.name+' defeated '+loser.name+' and '+(defended?'kept':'took')+' the '+factionsIn(w)[d.faction].title+' title.'
@@ -1585,12 +1667,14 @@ function tick(w      ,input       ={},guests=new Map               ())         {
       return !id
     })
   }
+  if(w.tick%DAY===0)daily(w)
   return lead.regionId===view?visible:[]
 }
 
 return {HZ,MAX,player,region,maxHP,needed,day,ready,atCamp,validName,announce,remember,initRegion,legacyFields,createWorld,install,switchHero,upgrade,trial,command,tick}
 })();
 modules.storage = (() => {
+const { initialize, validateCiv } = modules.civ
 const { checkFields } = modules.fields
 const { freshBuild, skillVersion, validateBuild } = modules.skills
 const { validateLife } = modules.history
@@ -1604,12 +1688,13 @@ const { validateDuels } = modules.arena
 
 
 
-const slots=['wob.world.v2.a','wob.world.v2.b']
+const slots=['wob.world.v3.a','wob.world.v3.b']
+const oldSlots=['wob.world.v2.a','wob.world.v2.b']
 const legacySlots=['wob.vale.v1.a','wob.vale.v1.b']
 const SAVE_LIMIT=512000
 const uint=(n       ,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=0&&n<=max
 // Copy the original generated state. No generator, progression or event runs during migration.
-function migrate(old    )      {
+function migrate(old    ){
   ensure(old.pack===BASE&&Array.isArray(old.heroes)&&Array.isArray(old.bolts))
   const r=initRegion(old.seed,null)
   Object.assign(r,{rng:old.rng,terrain:old.terrain,beasts:old.beasts,patches:old.patches,clock:old.tick})
@@ -1655,8 +1740,10 @@ function checkRegion(w      ,r       ,i       ){
 function decode(raw       )      {
   ensure(typeof raw==='string'&&raw.length<=SAVE_LIMIT)
   const parsed=JSON.parse(raw)
-  const w      =parsed.v===1?migrate(parsed):parsed
-  ensure(w.v===2&&w.pack===BASE&&uint(w.tick,1e12)&&uint(w.seed,4294967295)&&uint(w.pactUntil))
+  const old=parsed.v===1||parsed.v===2
+  ensure(old?!Object.hasOwn(parsed,'civ'):parsed.v===3&&parsed.civ&&parsed.skillVersion===skillVersion)
+  const w      =parsed.v===1?{...migrate(parsed),v:3,civ:undefined       }:parsed
+  ensure(w.pack===BASE&&uint(w.tick,1e12)&&uint(w.seed,4294967295)&&uint(w.pactUntil))
   ensure(typeof w.worldId==='string'&&/^[a-zA-Z0-9-]{1,64}$/.test(w.worldId))
   ensure(Array.isArray(w.regions)&&w.regions.length>=1&&w.regions.length<=MAX_REGIONS)
   ensure(Array.isArray(w.heroes)&&w.heroes.length>=3&&w.heroes.length<=MAX+2)
@@ -1704,6 +1791,9 @@ function decode(raw       )      {
   if(!Object.hasOwn(w,'duels'))w.duels=[] // initial F01 worlds
   validateDuels(w)
   ensure(Array.isArray(w.news)&&w.news.length<=80&&w.news.every(n=>uint(n.time,w.tick)&&typeof n.msg==='string'&&n.msg.length<=200))
+  if(old){w.v=3;initialize(w)}
+  validateCiv(w)
+  ensure(JSON.stringify(w).length<=SAVE_LIMIT-80000,'Insufficient save space for future history.')
   return w
 }
 
@@ -1722,8 +1812,10 @@ function latest(store      ,keys         ,onError=()=>{}){
 function load(store      ){
   let recovered=false
   const warn=()=>{recovered=true}
-  const found=latest(store,slots,warn)??latest(store,legacySlots,warn)
-  return found&&{...found,recovered}
+  const current=latest(store,slots,warn)
+  const fallback=!current&&recovered
+  const found=current??latest(store,oldSlots,warn)??latest(store,legacySlots,warn)
+  return found&&{...found,recovered,fallback}
 }
 function save(store      ,w      ){
   const world=JSON.stringify(w)
@@ -1760,7 +1852,7 @@ function stagePack(current      ,p           ){
   return decode(JSON.stringify(w))
 }
 
-return {slots,legacySlots,SAVE_LIMIT,decode,load,save,stagePack}
+return {slots,oldSlots,legacySlots,SAVE_LIMIT,decode,load,save,stagePack}
 })();
 modules.art = (() => {
 // Original pixel art. The landscape is cached and only the small foreground is animated.
@@ -2480,7 +2572,7 @@ function icons(root        =document.body){
     if(!c.dataset.drawn){icon(c.getContext('2d') ,c.dataset.icon );c.dataset.drawn='1'}
   })
 }
-let world                , cached                , shifted=false,recovery=false
+let world                , cached                , shifted=false,recovery=false,older=false
 let race=0,affinity=0,draft='Rowan',leave                 ='auto'
 let ascii=false,music=false,audio
 let base                  ,effects         =[],goal             ,prey
@@ -2528,8 +2620,8 @@ function showTitle(creating=false){
     const h=player(cached)
     race=h.race;affinity=h.affinity
     panel.innerHTML=heading('Continue in '+html(spec(region(cached)).name))+'<h3>'+html(h.name)+' · Lv. '+h.level+'</h3><p>'+html(factionsIn(cached)[h.faction].name)+' · '+html(affinityOf(cached,h).name)+' · Day '+day(cached)+'</p>'+
-      (recovery?'<p role="status">One snapshot was unreadable. Recovered a valid save. Export a backup after continuing.</p>':'')+
-      btn('resume','Continue journey '+pic('arrow'),'primary')+'<div class="sub">'+btn('replace','New world','link')+' · '+btn('import','Import save','link')+'</div>'
+      (older?'<p role="status">The new snapshots are unreadable. Recover this older world from before the upgrade?</p>':recovery?'<p role="status">One snapshot was unreadable. Recovered a valid save. Export a backup after continuing.</p>':'')+
+      btn('resume',(older?'Recover older save ':'Continue journey ')+pic('arrow'),'primary')+'<div class="sub">'+btn('replace','New world','link')+' · '+btn('import','Import save','link')+'</div>'
   }else{
     const choice=(items                ,act       ,selected       )=>items.map((n,i)=>
       '<button type="button" data-act="'+act+i+'"'+pressed(i===selected)+'>'+pic(n.name)+n.name+'</button>').join('')
@@ -2610,7 +2702,7 @@ function persist(){
   }
 }
 function start(w      ,terrain=background(w,ascii)){
-  if(!session){cached=w;recovery=false}
+  if(!session){cached=w;recovery=false;older=false}
   world=w;shifted=false
   el('legacy').hidden=!!session
   if(modal.open)modal.close()
@@ -2771,6 +2863,7 @@ function journal(){
   const place=h.contract&&spec(w.regions.find(a=>a.id===h.contract .place) ).name
   const offer=(id       ,name       ,cost       ,ok        )=>'<div class="row"><div>'+name+'<small>'+cost+'</small></div><button data-act="do-'+id+'"'+(ok?'':' disabled')+'>'+id[0].toUpperCase()+id.slice(1)+'</button></div>'
   dialog('Field journal','<p>'+h.gold+' gold · '+h.ore+' ore · '+h.potions+' tonics · '+h.renown+' renown</p>'+
+    '<h3>Civilizations</h3><p>'+w.civ.day+' days recorded · '+w.civ.log.length+' recent events</p>'+
     offer('drink','Healing tonic · H','Restore 60 HP',h.potions>0&&h.hp<maxHP(h))+
     '<h3>Hunting board</h3>'+(h.contract?'<p>'+html(place )+' · '+h.contract.progress+' of 3 creatures defeated</p>'+btn('do-abandon','Abandon hunt','link'):
       '<p>Defeat 3 creatures in '+html(spec(r).name)+' for 12 gold and 1 renown.</p>'+btn('do-contract','Accept hunt'))+
@@ -3099,7 +3192,7 @@ if(session){
   panel.textContent='Joining shared world…';resize()
   session.start(receive,status)
 }else{
-  try{const previous=load(localStorage);cached=previous?.w;recovery=previous?.recovered??false}catch{ /* The export button still works without storage. */ }
+  try{const previous=load(localStorage);cached=previous?.w;older=previous?.fallback??false;recovery=previous?.recovered??false}catch{ /* The export button still works without storage. */ }
   showTitle()
 }
 icons();requestAnimationFrame(frame)

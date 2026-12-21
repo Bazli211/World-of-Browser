@@ -2,6 +2,8 @@
 import { data, BASE, VALE, spec, species, camp, gates, dist, key, tile, open, nextStep, neighbours, flood, validatePack, ensure } from './regions.ts'
 import { factionsIn, elementsIn, affinityOf, bossOf, creature, equipped, pinned } from './extensions.ts'
 import { freshBuild, skillVersion, learn, put, trainingGoal, lookup, available, reach, offensive, bonus, incoming, cast, tactic } from './skills.ts'
+import { initialize, newSite, newMember, record, daily, DAY } from './civ.ts'
+import type { Civ } from './civ.ts'
 import { inscribe } from './fields.ts'
 import type { Field } from './fields.ts'
 import type { Build } from './skills.ts'
@@ -33,7 +35,7 @@ export type Region=RegionMap & {
   influence:number[],controller:number
 }
 export type World={
-  v:2,skillVersion:number,worldId:string,pack:string,seed:number,tick:number,regions:Region[],heroes:Hero[],
+  v:3,civ:Civ,skillVersion:number,worldId:string,pack:string,seed:number,tick:number,regions:Region[],heroes:Hero[],
   addons:Addon[],content:string[],duels:Duel[],crowns:number[],news:{time:number,msg:string}[],pactUntil:number
 }
 export type Action={slot?:number,dx?:number,dy?:number,attack?:boolean,burst?:boolean,goal?:XY,prey?:number,travel?:string}
@@ -131,11 +133,12 @@ export function createWorld(seed:number,name:string,race:number,affinity:number,
   ensure(validName(name)&&factions[race]&&elements[affinity],'Check the character details.')
   const home=initRegion(seed>>>0,null)
   makeVale(home)
-  const w:World={v:2,skillVersion,worldId,pack:BASE,seed:seed>>>0,tick:0,regions:[home],addons:[],content:[BASE],pactUntil:0,duels:[],
+  const w:World={v:3,civ:null as unknown as Civ,skillVersion,worldId,pack:BASE,seed:seed>>>0,tick:0,regions:[home],addons:[],content:[BASE],pactUntil:0,duels:[],
     heroes:[hero(home,1,name,race,affinity),hero(home,2,name.toLowerCase()==='liora'?'Aster':'Liora',0,1,false),hero(home,3,name.toLowerCase()==='vex'?'Nox':'Vex',1,2,false)],
     crowns:factions.map(()=>0),news:[]}
   Object.assign(w.heroes[1],{x:11,y:5})
   Object.assign(w.heroes[2],{x:23,y:15})
+  initialize(w)
   populate(w,home)
   announce(w,name+' entered the Vale. Both crowns are unclaimed.')
   return w
@@ -149,6 +152,7 @@ export function install(w:World,pack:Pack){
   r.influence=w.crowns.map(()=>0)
   populate(w,r)
   w.regions.push(r)
+  w.civ.sites.push(newSite(w.crowns.length))
   w.content=pinned(w)
   announce(w,spec(r).name+' joined the world.')
   return r
@@ -167,6 +171,7 @@ export function switchHero(w:World,choice:{id:number}|{name:string,race:number,a
     if(!validName(name)||!factions[race]||!elements[affinity]||w.heroes.length>=MAX+2||w.heroes.some(h=>h.name.toLowerCase()===name.toLowerCase()))return false
     next=hero(w.regions[0],w.heroes.length+1,name,race,affinity)
     w.heroes.push(next)
+    w.civ.members.push(newMember())
   }
   old.mode=leave
   if(leave==='dormant'){
@@ -180,6 +185,7 @@ export function switchHero(w:World,choice:{id:number}|{name:string,race:number,a
       }
     }
     if(w.crowns[old.faction]===old.id){
+      record(w,'vacate',old.faction,'rest',old.id)
       endReign(w,old)
       w.crowns[old.faction]=0
       announce(w,old.name+' relinquished the '+factionsIn(w)[old.faction].title+' title.')
@@ -207,6 +213,7 @@ export function trial(w:World,h:Hero) {
   }
   w.crowns[h.faction]=h.id
   h.trial=w.tick+300;h.wins++;beginReign(w,h)
+  record(w,'crown',h.faction,'vacancy',h.id)
   const msg=h.name+' claimed the '+title+' title!'
   remember(h,msg);announce(w,msg)
   return msg
@@ -217,6 +224,7 @@ function settle(w:World,d:Duel,id:number,humanControlled:boolean){
   if(!defended)victor.wins++
   w.crowns[d.faction]=id
   battle(w,victor,loser,defended)
+  record(w,defended?'defend':'succession',d.faction,'trial',id,loser.id)
   victor.trial=w.tick+(humanControlled?900:300)
   loser.trial=w.tick+300
   const msg=victor.name+' defeated '+loser.name+' and '+(defended?'kept':'took')+' the '+factionsIn(w)[d.faction].title+' title.'
@@ -584,5 +592,6 @@ export function tick(w:World,input:Action={},guests=new Map<number,Action>()):Ef
       return !id
     })
   }
+  if(w.tick%DAY===0)daily(w)
   return lead.regionId===view?visible:[]
 }

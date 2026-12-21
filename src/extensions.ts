@@ -1,5 +1,6 @@
 // API 2 adds definitions to a world without requiring another map or executable scripts.
 import { data, ensure, open, dist, gates, catalogue, species, spec, label, namespace, bounded, only } from './regions.ts'
+import { newRealm } from './civ.ts'
 import { registerBase, validateTree, compatible } from './skills.ts'
 import type { Tree } from './skills.ts'
 import type { XY } from './regions.ts'
@@ -115,6 +116,8 @@ export function registerAddon(w:World,p:Addon){
   }else{
     for(let j=0;j<p.factions.length;j++){
       w.crowns.push(0)
+      w.civ.realms.push(newRealm())
+      for(const s of w.civ.sites)s.service.push(0)
       for(const r of w.regions)r.influence.push(0)
     }
     for(const boss of p.bosses){

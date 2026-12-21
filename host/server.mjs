@@ -2,7 +2,7 @@
 import {createServer} from 'node:http'
 import {createServer as secureServer} from 'node:https'
 import {randomBytes} from 'node:crypto'
-import {readFileSync,writeFileSync,renameSync,existsSync} from 'node:fs'
+import {copyFileSync,constants,readFileSync,writeFileSync,renameSync,existsSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
 import {createWorld,install,tick,switchHero,command,player} from '../src/engine.ts'
 import {bundled,BASE,ensure} from '../src/regions.ts'
@@ -69,7 +69,9 @@ function initial(){
 }
 export function room({file,cert,key,lanTest}={}){
   ensure(!!cert===!!key&&!(lanTest&&cert),'LAN test mode and TLS are separate options.')
-  const w=file&&existsSync(file)?decode(readFileSync(file,'utf8')):initial()
+  const prior=file&&existsSync(file)?readFileSync(file,'utf8'):undefined
+  const w=prior===undefined?initial():decode(prior)
+  let migrate=prior!==undefined&&JSON.parse(prior).v!==3
   ensure(w.heroes.length===4&&player(w).id===1&&w.heroes[3].mode==='auto'&&w.regions.length===2&&w.addons.length===0&&
     JSON.stringify(w.regions[1].pack)===JSON.stringify(bundled),'Incompatible hosted world')
   const seats=[1,4].map(id=>({id,token:token(),last:0,action:{},queue:[],ack:0}))
@@ -80,6 +82,12 @@ export function room({file,cert,key,lanTest}={}){
     if(!file||saved===w.tick)return
     const raw=JSON.stringify(w)
     decode(raw)
+    if(migrate){
+      const backup=file+'.pre-v3'
+      if(!existsSync(backup))copyFileSync(file,backup,constants.COPYFILE_EXCL)
+      ensure(readFileSync(backup,'utf8')===prior,'Check the existing migration backup.')
+      migrate=false
+    }
     writeFileSync(file+'.tmp',raw,{mode:0o600})
     renameSync(file+'.tmp',file)
     saved=w.tick

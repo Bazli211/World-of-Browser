@@ -29,7 +29,7 @@ function icons(root:Element=document.body){
     if(!c.dataset.drawn){icon(c.getContext('2d')!,c.dataset.icon!);c.dataset.drawn='1'}
   })
 }
-let world:World|undefined, cached:World|undefined, shifted=false,recovery=false
+let world:World|undefined, cached:World|undefined, shifted=false,recovery=false,older=false
 let race=0,affinity=0,draft='Rowan',leave:'auto'|'dormant'='auto'
 let ascii=false,music=false,audio:AudioContext|undefined
 let base:HTMLCanvasElement,effects:Visual[]=[],goal:XY|undefined,prey:number|undefined
@@ -77,8 +77,8 @@ function showTitle(creating=false){
     const h=player(cached)
     race=h.race;affinity=h.affinity
     panel.innerHTML=heading('Continue in '+html(spec(region(cached)).name))+'<h3>'+html(h.name)+' · Lv. '+h.level+'</h3><p>'+html(factionsIn(cached)[h.faction].name)+' · '+html(affinityOf(cached,h).name)+' · Day '+day(cached)+'</p>'+
-      (recovery?'<p role="status">One snapshot was unreadable. Recovered a valid save. Export a backup after continuing.</p>':'')+
-      btn('resume','Continue journey '+pic('arrow'),'primary')+'<div class="sub">'+btn('replace','New world','link')+' · '+btn('import','Import save','link')+'</div>'
+      (older?'<p role="status">The new snapshots are unreadable. Recover this older world from before the upgrade?</p>':recovery?'<p role="status">One snapshot was unreadable. Recovered a valid save. Export a backup after continuing.</p>':'')+
+      btn('resume',(older?'Recover older save ':'Continue journey ')+pic('arrow'),'primary')+'<div class="sub">'+btn('replace','New world','link')+' · '+btn('import','Import save','link')+'</div>'
   }else{
     const choice=(items:{name:string}[],act:string,selected:number)=>items.map((n,i)=>
       '<button type="button" data-act="'+act+i+'"'+pressed(i===selected)+'>'+pic(n.name)+n.name+'</button>').join('')
@@ -159,7 +159,7 @@ function persist(){
   }
 }
 function start(w:World,terrain=background(w,ascii)){
-  if(!session){cached=w;recovery=false}
+  if(!session){cached=w;recovery=false;older=false}
   world=w;shifted=false
   el('legacy').hidden=!!session
   if(modal.open)modal.close()
@@ -320,6 +320,7 @@ function journal(){
   const place=h.contract&&spec(w.regions.find(a=>a.id===h.contract!.place)!).name
   const offer=(id:string,name:string,cost:string,ok:boolean)=>'<div class="row"><div>'+name+'<small>'+cost+'</small></div><button data-act="do-'+id+'"'+(ok?'':' disabled')+'>'+id[0].toUpperCase()+id.slice(1)+'</button></div>'
   dialog('Field journal','<p>'+h.gold+' gold · '+h.ore+' ore · '+h.potions+' tonics · '+h.renown+' renown</p>'+
+    '<h3>Civilizations</h3><p>'+w.civ.day+' days recorded · '+w.civ.log.length+' recent events</p>'+
     offer('drink','Healing tonic · H','Restore 60 HP',h.potions>0&&h.hp<maxHP(h))+
     '<h3>Hunting board</h3>'+(h.contract?'<p>'+html(place!)+' · '+h.contract.progress+' of 3 creatures defeated</p>'+btn('do-abandon','Abandon hunt','link'):
       '<p>Defeat 3 creatures in '+html(spec(r).name)+' for 12 gold and 1 renown.</p>'+btn('do-contract','Accept hunt'))+
@@ -648,7 +649,7 @@ if(session){
   panel.textContent='Joining shared world…';resize()
   session.start(receive,status)
 }else{
-  try{const previous=load(localStorage);cached=previous?.w;recovery=previous?.recovered??false}catch{ /* The export button still works without storage. */ }
+  try{const previous=load(localStorage);cached=previous?.w;older=previous?.fallback??false;recovery=previous?.recovered??false}catch{ /* The export button still works without storage. */ }
   showTitle()
 }
 icons();requestAnimationFrame(frame)

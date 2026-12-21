@@ -1,3 +1,4 @@
+import { initialize, validateCiv } from './civ.ts'
 import { checkFields } from './fields.ts'
 import { freshBuild, skillVersion, validateBuild } from './skills.ts'
 import { validateLife } from './history.ts'
@@ -11,12 +12,13 @@ import { validateDuels } from './arena.ts'
 import type { World, Region } from './engine.ts'
 import type { XY } from './regions.ts'
 
-export const slots=['wob.world.v2.a','wob.world.v2.b']
+export const slots=['wob.world.v3.a','wob.world.v3.b']
+export const oldSlots=['wob.world.v2.a','wob.world.v2.b']
 export const legacySlots=['wob.vale.v1.a','wob.vale.v1.b']
 export const SAVE_LIMIT=512000
 const uint=(n:number,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=0&&n<=max
 // Copy the original generated state. No generator, progression or event runs during migration.
-function migrate(old:any):World{
+function migrate(old:any){
   ensure(old.pack===BASE&&Array.isArray(old.heroes)&&Array.isArray(old.bolts))
   const r=initRegion(old.seed,null)
   Object.assign(r,{rng:old.rng,terrain:old.terrain,beasts:old.beasts,patches:old.patches,clock:old.tick})
@@ -62,8 +64,10 @@ function checkRegion(w:World,r:Region,i:number){
 export function decode(raw:string):World{
   ensure(typeof raw==='string'&&raw.length<=SAVE_LIMIT)
   const parsed=JSON.parse(raw)
-  const w:World=parsed.v===1?migrate(parsed):parsed
-  ensure(w.v===2&&w.pack===BASE&&uint(w.tick,1e12)&&uint(w.seed,4294967295)&&uint(w.pactUntil))
+  const old=parsed.v===1||parsed.v===2
+  ensure(old?!Object.hasOwn(parsed,'civ'):parsed.v===3&&parsed.civ&&parsed.skillVersion===skillVersion)
+  const w:World=parsed.v===1?{...migrate(parsed),v:3,civ:undefined as any}:parsed
+  ensure(w.pack===BASE&&uint(w.tick,1e12)&&uint(w.seed,4294967295)&&uint(w.pactUntil))
   ensure(typeof w.worldId==='string'&&/^[a-zA-Z0-9-]{1,64}$/.test(w.worldId))
   ensure(Array.isArray(w.regions)&&w.regions.length>=1&&w.regions.length<=MAX_REGIONS)
   ensure(Array.isArray(w.heroes)&&w.heroes.length>=3&&w.heroes.length<=MAX+2)
@@ -111,6 +115,9 @@ export function decode(raw:string):World{
   if(!Object.hasOwn(w,'duels'))w.duels=[] // initial F01 worlds
   validateDuels(w)
   ensure(Array.isArray(w.news)&&w.news.length<=80&&w.news.every(n=>uint(n.time,w.tick)&&typeof n.msg==='string'&&n.msg.length<=200))
+  if(old){w.v=3;initialize(w)}
+  validateCiv(w)
+  ensure(JSON.stringify(w).length<=SAVE_LIMIT-80000,'Insufficient save space for future history.')
   return w
 }
 type Store=Pick<Storage,'getItem'|'setItem'>
@@ -129,8 +136,10 @@ function latest(store:Store,keys:string[],onError=()=>{}){
 export function load(store:Store){
   let recovered=false
   const warn=()=>{recovered=true}
-  const found=latest(store,slots,warn)??latest(store,legacySlots,warn)
-  return found&&{...found,recovered}
+  const current=latest(store,slots,warn)
+  const fallback=!current&&recovered
+  const found=current??latest(store,oldSlots,warn)??latest(store,legacySlots,warn)
+  return found&&{...found,recovered,fallback}
 }
 export function save(store:Store,w:World){
   const world=JSON.stringify(w)

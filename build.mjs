@@ -3,7 +3,7 @@ import { stripTypeScriptTypes } from 'node:module'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { Script } from 'node:vm'
 const read = path => readFileSync(path, 'utf8').replaceAll('\r\n','\n')
-const names = ['regions','skills','fields','extensions','history','arena','exploration','engine','storage','art','pets','world','skillview','app']
+const names = ['regions','skills','fields','civ','extensions','history','arena','exploration','engine','storage','art','pets','world','skillview','app']
 const modules = names.map(name => {
   let js = stripTypeScriptTypes(read('src/' + name + '.ts'))
   const exports = [...js.matchAll(/^export (?:function|const|class) (\w+)/gm)].map(m => m[1])
@@ -19,6 +19,7 @@ new Script(js)
 const html = '<!-- Built with node build.mjs. Edit src/ and content/. -->\n' +
   read('src/shell.html').replace('/*STYLE*/', () => read('src/game.css'))
     .replace('/*GAME*/', () => js.replaceAll('</script', '<\\/script'))
+if (Buffer.byteLength(html)>204800)throw Error('Offline HTML exceeds 200 KiB')
 if (process.argv.includes('--check')) {
   if (read('index.html') !== html) throw Error('Rebuild index.html with npm run build')
 } else writeFileSync('index.html',html)
