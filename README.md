@@ -4,7 +4,13 @@
 
 A lightweight, offline-first sandbox RPG. Start a second hero in the same world and your first can keep fighting, gain levels and become the ruler you have to beat.
 
-## Combat and Skill Evolution · 0.4.0
+## Progression and multiplayer fixes · 0.4.1
+
+Roaming heroes now learn the prerequisites for expansion skills. To see this in an offline world, use **M → Import or update a pack** to install [Wayfarer](content/packs/wayfarer.json). A hero left on **Roam freely** can earn Ripple, Quickening and Crosswind independently. Existing characters keep their points, equipment and cooldowns on load.
+
+Both players in a hosted room now have 90 simulated seconds of protection from automatic NPC challenges after winning a crown fight. Combat stats and the save format are unchanged.
+
+### Combat and Skill Evolution
 
 Press **K** at level 2. Pick Piercing Star for a line attack, Ripple for nearby enemies or Shelter for defense. Unlock a rank, then equip it in one of three slots. Press **1–3** or tap a slot to cast. The passive slot **P** works automatically. Training and skill ranks share one point per level. Old investments stay in place.
 
@@ -58,15 +64,12 @@ Use Node.js 24. No package installation is needed for the build or simulation te
 ```sh
 npm run build
 npm run check
-npm run matchups
-npm run balance
-npm run duels
-npm run succession
-npm run exploration
+npm run test:simulation
 npm run background
 npm run profile
-node tests/soak.mjs 60000
 ```
+
+For focused checks, run `npm run expansion` for autonomous Wayfarer progression or `npm run duels` for both bot assignments and the full timing sweep. [Verification](docs/verification.md) describes each simulation.
 
 The build removes erasable TypeScript syntax. It does not run a static type checker. The optional `npm run browser` smoke test needs Chrome on the path as `google-chrome`, or the full executable path in `CHROME_BIN`. It uses a disposable profile.
 

@@ -1,4 +1,4 @@
-# World of Browser 0.4 · Engine and roadmap
+# World of Browser 0.4.1 · Engine and roadmap
 
 The world is one persistent history with one active local hero. A new hero can meet an earlier one as a roaming rival or a reigning boss. The offline page runs without network requests and includes its default maps, art, sound and rules.
 
@@ -47,6 +47,20 @@ Heroes keep a starting camp when they change faction. New factions have independ
 **Ruler fights.** The duel grid has no persistent terrain marks. Slots, cooldowns, defenses, affinity reactions and the passive apply. Both defenses start before either attack resolves. Separate arena scaling gives Humans +7 from three tiles and Demons +2 within two tiles. Field bonuses stay +3 from four tiles or within two tiles respectively. Ranged bots try to keep distance, melee bots close in. The [duel benchmark](../tests/duels.mjs) swaps challengers and rulers and checks broad win-rate bounds. Results only characterize these scripted policies.
 
 **NPC policy.** A Warden prioritizes defensive ranks. Hunters and Explorers start with offense. The hero’s existing path takes precedence. The policy can reserve points for a rank, fill empty slots, pursue a capstone and select eligible pack nodes. It issues the same learn, slot and cast requests as local play. Dormant heroes receive no turns. No runtime model, remote API or extra map is required.
+
+## WOB-F03.1 · Progression and multiplayer stabilization
+
+| Task | Decision | Evidence |
+| --- | --- | --- |
+| A · NPC planning | Prefer foundational ranks, then new compatible branches, then upgrades. Resolve required ranks recursively in the validated graph. | Multi-rank, shared, incompatible and cross-pack prerequisites in [progression tests](../tests/progression.test.mjs) |
+| B · Crown protection | Use the server's controller map at the end of the fight. Preserve the guest's stored mode and the existing single-player save schema. | Simultaneous hosted victories, defenses and losses in [host tests](../tests/host.test.mjs) |
+| C · Duel analysis | Keep combat stats fixed. Swap bot assignments and title roles independently. Record direct Human–Demon outcomes separately across all 259 movement offsets. | [Duel experiment](../tests/duels.mjs) |
+| D · Expansion regression | Start untrained heroes and verify the individual progression steps through the first successful cast and reload. | [16-world Wayfarer run](../tests/expansion.mjs) |
+| E · Device handoff | Deferred to a physical LAN session on the owner's devices. | [Hosting guide](hosting.md) |
+
+The planner computes one purchase at a time from the hero's saved ranks. A temporary lookup table avoids revisiting shared prerequisites within a decision. A level or mastery conflict anywhere on a required branch skips that goal before spending. An affordable goal uses the regular command path. Otherwise the hero holds points for its next purchase. Packs and their nodes are considered in installed order. No planner state needs migration.
+
+When all active slots are occupied, an expansion ability can replace a matching effect or use slot three. Among eligible actions on a bar with an expansion active, the NPC prefers the skill whose cooldown expired earliest. Unused skills lead, with slot order breaking ties. Base-only bars retain their previous priority. The player always controls their own casts.
 
 ## Runtime rules
 

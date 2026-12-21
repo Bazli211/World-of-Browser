@@ -15,6 +15,8 @@ jobs:
           node-version: 24
       - name: Reproduce build and test simulation and UI
         run: npm run check
+      - name: Verify autonomous pack progression, duel balance, succession and long simulations
+        run: npm run test:simulation
       - name: Exercise standalone file in Chrome
         run: npm run browser
       - name: Exercise hosted Chrome over a private IPv4 address

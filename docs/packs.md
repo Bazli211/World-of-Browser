@@ -54,6 +54,8 @@ Copy [Wayfarer](../content/packs/wayfarer.json) and replace its namespace. Set `
 | `path` | Empty string, `fury` or `ward`. All ancestors must allow the same path. |
 | `cooldown` | Integer 24–120 world ticks for an active skill, zero for a passive. Ten ticks equal one second. |
 
+Roaming heroes may spend earned points on prerequisites from multiple packs. Put preferred goals first within a pack. Keep some skills open to each mastery path if both should participate. A compatible node can be learned without being equipped. Running `npm run expansion` checks that Wayfarer is learned, equipped and actually cast in autonomous play.
+
 Pack-level `requires` pins exact integer versions for the base and every direct external prerequisite pack. Load dependencies first. A node can refer forward inside its own tree. Unknown keys, duplicate IDs, circular requirements, incompatible branches, unknown effects and scripts fail validation. All effects use existing engine behavior.
 
 ```sh

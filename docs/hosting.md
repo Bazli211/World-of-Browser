@@ -48,6 +48,10 @@ Close the previous tab before opening its private invitation on another device. 
 
 The hosted browser test starts two separate Chrome profiles and then reconnects the guest with an empty, phone-sized profile after travelling. It checks the resumed region and the next numbered command. CI runs these loopback tests on Linux and Windows. For a physical handoff, repeat with two devices on a trusted LAN and a trusted TLS certificate, and verify that a hunt accepted after reconnect is visible to the host.
 
+## Crown protection in 0.4.1
+
+Winning or defending a contested crown grants the host and guest 900 ticks (90 simulated seconds) before NPCs can automatically challenge them. The host identifies human-controlled seats from the authoritative controls for the tick. Neither an idle guest nor a reconnect changes the seat's status. NPC winners, defeated challengers and vacant title claims keep 300 ticks. The timer is saved and survives restart. Previously recorded deadlines keep their original values.
+
 ## Skill commands in 0.4
 
 Use the server and page from the same checkout. Rooms still pin the base and Ember Reach. API 2 and 3 imports remain local. The built-in skill tree is available to both seats. The server evaluates numbered `wob-coop-2` commands in order for the authenticated seat. The client submits an intent and renders the next host snapshot. The command acknowledgement also advances when a legal request fails its in-game requirements.
