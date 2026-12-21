@@ -1,5 +1,6 @@
 // Crown trials play on a separate grid. A fighter's original position and health stay in the world.
 import { affinityOf, equipped } from './extensions.ts'
+import { available, bonus, incoming, reach, cast, offensive, tactic } from './skills.ts'
 import { dist, ensure } from './regions.ts'
 import type { XY } from './regions.ts'
 import type { Action, Hero, World } from './engine.ts'
@@ -36,18 +37,23 @@ function bot(w:World,d:Duel,a:Fighter,b:Fighter,h:Hero):Action{
   const goal=dist(a,b)>(h.race?1:4)?b:undefined
   // Occasionally strafe to evade a travelling shot, at the cost of delaying an approach.
   const phase=(w.tick*(a.id%3+1)+a.id*7)%37
+  if(!h.race&&dist(a,b)<4&&a.x!==b.x&&phase>=5)return {dx:Math.sign(a.x-b.x),attack:true,slot:tactic(w,h,dist(a,b)),burst:dist(a,b)<=3}
   if(phase<5)return {dy:a.y>=6||a.y>2&&w.tick%7<3?-1:1,attack:true}
-  return {goal,attack:true,burst:dist(a,b)<=2}
+  return {goal,attack:true,slot:tactic(w,h,dist(a,b)),burst:dist(a,b)<=3}
 }
-function hit(w:World,d:Duel,side:number,pulse=false){
+function hit(w:World,d:Duel,side:number,pulse=false,extra=0){
   const a=d.fighters[side],b=d.fighters[1-side],h=w.heroes[a.id-1]
-  const bonus=h.race?dist(a,b)<=2:dist(a,b)>=4
-  b.hp-=(pulse?16:10)+Math.min(4,h.power)*2+h.blade+(bonus?3:0)+(h.path==='fury'?4:0)
+  const racial=h.race?dist(a,b)<=2:dist(a,b)>=3
+  let amount=extra+bonus(w,h,'edge')*2+(pulse?16:10)+Math.min(4,h.power)*2+h.blade+(racial?(h.race?2:7):0)+(h.path==='fury'?4:0)
   const element=affinityOf(w,h).reaction,technique=equipped(w,h)
-  if(technique?.kind===(pulse?'burst':'strike'))b.hp-=technique.power
+  if(technique?.kind===(pulse?'burst':'strike'))amount+=technique.power
   const heal=(element==='drain'?3:0)+(technique?.kind==='mend'&&pulse?technique.power:0)
   if(heal&&a.hp>0)a.hp=Math.min(a.cap,a.hp+heal)
-  if(element==='burn')b.hp-=3
+  if(element==='burn')amount+=2
+  if(element==='push')amount+=2
+  const damage=incoming(w,w.heroes[b.id-1],amount)
+  if(!damage)return
+  b.hp-=damage
   if(element==='root')b.move=Math.max(b.move,d.age+4)
   if(element==='chill')b.cast=Math.max(b.cast,d.age+3)
   if(element==='push'){
@@ -71,9 +77,18 @@ export function fight(w:World,d:Duel,inputs:Map<number,Action>){
       Object.assign(a,p);a.move=d.age+2
     }
   }
+  // Establish both defenses before either side deals damage.
+  const actions=d.fighters.map((a,i)=>inputs.get(a.id)??bot(w,d,a,d.fighters[1-i],w.heroes[a.id-1]))
+  const strikes=actions.map((action,i)=>{
+    const a=d.fighters[i],h=w.heroes[a.id-1],n=available(w,h,action.slot!)
+    if(!n||offensive(n)&&dist(a,d.fighters[1-i])>reach(n))return 0
+    const rank=cast(w,h,n)
+    return offensive(n)?rank*2+(n.effect==='storm'?4:0):0
+  })
   for(const [side,a] of d.fighters.entries()){
     const b=d.fighters[1-side],n=dist(a,b)
-    const cmd=inputs.get(a.id)??bot(w,d,a,b,w.heroes[a.id-1])
+    const cmd=actions[side]
+    if(strikes[side])hit(w,d,side,false,strikes[side])
     if(cmd.attack&&a.cast<=d.age&&n<=10){
       const path=[]
       for(let i=1;i<=n;i++)path.push({x:Math.round(a.x+(b.x-a.x)*i/n),y:Math.round(a.y+(b.y-a.y)*i/n)})

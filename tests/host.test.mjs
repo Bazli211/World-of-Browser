@@ -127,3 +127,43 @@ test('hosted client retries a lost response across reload without spending a ski
   assert.deepEqual(sent,[[1,'guard'],[1,'guard'],[2,'power'],[2,'power']])
   assert.equal(store.get('commands'),'[]')
 })
+
+test('the server validates each seat’s ranks, costs, loadout and casts, including retries',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'wob-skills-')),file=join(dir,'game.wob.json')
+  const world=createWorld(2026,'Sora',0,0)
+  install(world,bundled)
+  switchHero(world,{name:'Lily',race:1,affinity:2},'auto')
+  Object.assign(player(world),{level:3,points:2})
+  switchHero(world,{id:1},'auto')
+  writeFileSync(file,JSON.stringify(world))
+  const {server,seats,step,persist}=room({file})
+  t.after(()=>{server.close();rmSync(dir,{recursive:true,force:true})})
+  server.listen(0,'127.0.0.1');await once(server,'listening')
+  const origin='http://127.0.0.1:'+server.address().port
+  const post=(seat,extra)=>fetch(origin+'/sync',{method:'POST',body:JSON.stringify({...packet,protocol:'wob-coop-2',...extra}),
+    headers:{origin,authorization:'Bearer '+seats[seat].token,'content-type':'application/json'}})
+  const view=async()=>player(decode(await (await post(1,{})).text()))
+  for(const extra of [{action:{slot:0}},{seq:1,command:'cast:3'},{seq:1,command:'slot:1:wob.base:block',points:99},
+    {seq:1,command:'learn:wob.base:wave',rank:3},{command:'cast:0',protocol:'wob-coop-1'}])
+    assert.equal((await post(1,extra)).status,400)
+  let seq=0
+  for(const command of ['learn:wob.base:veil','slot:0:wob.base:block','cast:0','learn:wob.base:block','slot:0:wob.base:block','cast:0']){
+    seq++
+    for(let i=0;i<2;i++)assert.equal((await post(1,{seq,command})).status,200)
+    step()
+    const h=await view()
+    assert.equal(h.points,seq<4?2:1)
+    if(seq<6)assert.equal(h.build.block,0)
+  }
+  const h=await view()
+  assert.equal(h.build.block,18)
+  for(const command of ['slot:0:','slot:1:wob.base:block','cast:1']){
+    await post(1,{seq:++seq,command});step()
+  }
+  assert.equal((await view()).build.block,h.build.block)
+  await post(0,{seq:1,command:'learn:wob.base:block'});step()
+  persist()
+  const saved=decode(readFileSync(file,'utf8'))
+  assert.deepEqual(player(saved).build.ranks,{})
+  assert.equal(saved.heroes[3].build.ready['wob.base:block'],44)
+})

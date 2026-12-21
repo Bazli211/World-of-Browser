@@ -1,7 +1,9 @@
 // One deterministic 100 ms tick. Positions belong to exactly one local grid.
 import { data, BASE, VALE, spec, species, camp, gates, dist, key, tile, open, nextStep, neighbours, flood, validatePack, ensure } from './regions.ts'
 import { factionsIn, elementsIn, affinityOf, bossOf, creature, equipped, pinned } from './extensions.ts'
-import { freshBuild, skillVersion, learn, put } from './skills.ts'
+import { freshBuild, skillVersion, learn, put, eligible, lookup, available, reach, offensive, bonus, incoming, cast, tactic } from './skills.ts'
+import { inscribe } from './fields.ts'
+import type { Field } from './fields.ts'
 import type { Build } from './skills.ts'
 import type { Addon } from './extensions.ts'
 import { newLife, aim, sharedHunt, beginReign, endReign, battle } from './history.ts'
@@ -26,7 +28,7 @@ export type Hero=XY & {
 }
 export type Beast=XY & {boss?:string,assist?:{id:number,until:number},id:number,kind:number,hp:number,move:number,strike:number,spawn:number,rooted:number,chilled:number,burned:number,source:number}
 export type Region=RegionMap & {
-  seed:number,rng:number,clock:number,beasts:Beast[],
+  seed:number,rng:number,clock:number,fields:Field[],beasts:Beast[],
   bolts:{path:XY[],owner:number,target:number,origin:XY}[],patches:(XY & {end:number,owner:number})[],
   influence:number[],controller:number
 }
@@ -34,7 +36,7 @@ export type World={
   v:2,skillVersion:number,worldId:string,pack:string,seed:number,tick:number,regions:Region[],heroes:Hero[],
   addons:Addon[],content:string[],duels:Duel[],crowns:number[],news:{time:number,msg:string}[],pactUntil:number
 }
-export type Action={dx?:number,dy?:number,attack?:boolean,burst?:boolean,goal?:XY,prey?:number,travel?:string}
+export type Action={slot?:number,dx?:number,dy?:number,attack?:boolean,burst?:boolean,goal?:XY,prey?:number,travel?:string}
 export type Effect=XY & {label:string,tint:string,kind:string}
 export const player=(w:World)=>w.heroes.find(h=>h.mode==='active')!
 export const region=(w:World,h=player(w))=>w.regions.find(r=>r.id===h.regionId)!
@@ -59,7 +61,7 @@ function random(r:Region,n:number){
 export function initRegion(seed:number,pack:Pack|null):Region{
   const d=pack?.region??data.region
   return {id:d.id,pack,width:d.width,height:d.height,seed,rng:seed,clock:0,
-    terrain:pack?[...pack.region.layout]:[],beasts:[],bolts:[],patches:[],influence:factions.map(()=>0),controller:-1}
+    terrain:pack?[...pack.region.layout]:[],beasts:[],fields:[],bolts:[],patches:[],influence:factions.map(()=>0),controller:-1}
 }
 // The original generator stays pinned to the base content. Installed regions carry their own layouts.
 function makeVale(r:Region){
@@ -170,6 +172,7 @@ export function switchHero(w:World,choice:{id:number}|{name:string,race:number,a
   if(leave==='dormant'){
     for(const r of w.regions){
       r.bolts=r.bolts.filter(b=>b.owner!==old.id)
+      r.fields=r.fields.filter(f=>f.owner!==old.id)
       r.patches=r.patches.filter(p=>p.owner!==old.id)
       for(const b of r.beasts){
         if(b.source===old.id){b.burned=0;b.source=0}
@@ -295,11 +298,48 @@ function line(r:Region,a:XY,b:XY) {
 function candidates(r:Region,h:Hero){
   return r.beasts.filter(b=>!b.spawn).sort((a,b)=>dist(a,h)-dist(b,h))
 }
+// Train through the same commands as a player. Reserve points for a chosen rank.
+function develop(w:World,h:Hero){
+  const guard=h.persona==='Warden',ward=h.path?h.path==='ward':guard
+  const primary=ward?'block':'lance',trait=ward?'hide':'edge',cap=ward?'veil':'storm'
+  // A reclaimed hero may already own unequipped skills, including pack nodes.
+  const plan=[primary,trait,'wave',cap,primary,cap,trait,primary,'wave','wave']
+  const target=new Map<string,number>()
+  for(const key of plan){
+    const id='wob.base:'+key,n=lookup(w,id)!
+    const rank=(target.get(id)??0)+1
+    target.set(id,rank)
+    if(h.build.ranks[id]>=rank||!eligible(h,n))continue
+    if(!command(w,h,'learn:'+id))return
+    if(!h.build.slots.includes(id)){
+      const i=n.kind==='passive'?3:h.build.slots.indexOf('')
+      if(i>=0&&i<=3&&!h.build.slots[i])command(w,h,'slot:'+i+':'+id)
+    }
+    return
+  }
+  for(const pack of w.addons)for(const n of pack.tree?.nodes??[]){
+    if(eligible(h,n)&&(h.build.ranks[n.id]??0)<n.costs.length){
+      if(command(w,h,'learn:'+n.id)&&!h.build.slots.includes(n.id)){
+        const slot=n.kind==='passive'?3:2
+        command(w,h,'slot:'+slot+':'+n.id)
+      }
+      return
+    }
+  }
+  command(w,h,h.power<4&&(h.persona==='Hunter'||h.power+(guard?1:0)<=h.guard)?'power':'guard')
+}
 function brain(w:World,r:Region,h:Hero):Action{
   h.life.goal=aim(w,h)
-  const guardian=h.persona==='Warden',hunter=h.persona==='Hunter'
-  if(h.points)upgrade(h,h.power<4&&(hunter||h.power+(guardian?1:0)<=h.guard)?'power':'guard')
+  const guardian=h.persona==='Warden'
   if(!h.path&&h.mastery>=12)command(w,h,guardian?'ward':'fury')
+  if(h.points)develop(w,h)
+  if(r.clock%24===h.id&&h.build.slots.includes('')){
+    for(const id of Object.keys(h.build.ranks)){
+      if(h.build.slots.includes(id))continue
+      const i=lookup(w,id)!.kind==='passive'?3:h.build.slots.indexOf('')
+      if(i>=0&&i<4&&!h.build.slots[i])command(w,h,'slot:'+i+':'+id)
+    }
+  }
   if(!h.contract)command(w,h,'contract')
   if(h.potions&&h.hp<maxHP(h)/2)command(w,h,'drink')
   if(atCamp(r,h)){
@@ -314,9 +354,32 @@ function brain(w:World,r:Region,h:Hero):Action{
   const retreat=h.persona==='Warden'?.50:h.persona==='Hunter'?.23:.32
   if(h.hp<maxHP(h)*retreat||atCamp(r,h)&&h.hp<maxHP(h)*.85)return {goal:camp(r,h.homeCamp),attack:true}
   const enemies=candidates(r,h)
-  return {prey:enemies[0]?.id,attack:true,burst:enemies.filter(b=>dist(h,b)<=3).length>=2}
+  return {prey:enemies[0]?.id,attack:true,slot:enemies.length?tactic(w,h,dist(h,enemies[0])):undefined,burst:enemies.filter(b=>dist(h,b)<=3).length>=2}
 }
 function move(p:XY,target:XY){p.x=target.x;p.y=target.y}
+function technique(w:World,r:Region,h:Hero,a:Action,fx:Effect[]){
+  const n=available(w,h,a.slot!)
+  if(!n)return
+  const area=n.effect!=='lance',radius=reach(n)
+  const targets=offensive(n)?candidates(r,h).filter(b=>dist(h,b)<=radius&&line(r,h,b).length):[]
+  if(offensive(n)&&!targets.length)return
+  const rank=cast(w,h,n),element=affinityOf(w,h)
+  fx.push({x:h.x,y:h.y,label:n.name,kind:'burst',tint:element.color})
+  if(!targets.length)return
+  if(area){
+    for(let y=h.y-radius;y<=h.y+radius;y++)for(let x=h.x-radius;x<=h.x+radius;x++){
+      const p={x,y}
+      if(open(r,p)&&dist(h,p)<=2&&line(r,h,p).length)inscribe(r,p,h,element.reaction)
+    }
+  }else{
+    const target=targets.find(b=>b.id===a.prey)??targets[0]
+    const path=line(r,h,target)
+    for(const p of path)inscribe(r,p,h,element.reaction)
+    for(const b of targets)if(path.some(p=>key(r,p)===key(r,b)))impact(w,r,b,h,fx,false,h,rank*4)
+    return
+  }
+  for(const b of targets)impact(w,r,b,h,fx,false,h,rank*3+(n.effect==='storm'?6:0))
+}
 function execute(w:World,r:Region,h:Hero,a:Action,fx:Effect[]){
   const npc=h.mode==='auto'
   if(atCamp(r,h)&&r.clock%5===0)h.hp=Math.min(maxHP(h),h.hp+10)
@@ -347,6 +410,7 @@ function execute(w:World,r:Region,h:Hero,a:Action,fx:Effect[]){
       h.move=w.tick+2
     }
   }
+  if(a.slot!==undefined)technique(w,r,h,a,fx)
   if(a.burst&&h.burst<=w.tick){
     h.burst=w.tick+60
     fx.push({x:h.x,y:h.y,label:'',kind:'burst',tint:affinityOf(w,h).color})
@@ -389,11 +453,11 @@ function damage(w:World,r:Region,b:Beast,h:Hero,n:number,fx:Effect[]){
     if(r.id===h.regionId)fx.push({x:h.x,y:h.y,label:'Level '+h.level+'!',tint:'#fff1a5',kind:'level'})
   }
 }
-function impact(w:World,r:Region,b:Beast,h:Hero,fx:Effect[],burst=false,origin:XY=h){
+function impact(w:World,r:Region,b:Beast,h:Hero,fx:Effect[],burst=false,origin:XY=h,extra=0){
   h.mastery++
   const effect=affinityOf(w,h).reaction
   const technique=equipped(w,h)
-  let combo=technique?.kind===(burst?'burst':'strike')?technique.power:0
+  let combo=extra+bonus(w,h,'edge')*2+(technique?.kind===(burst?'burst':'strike')?technique.power:0)
   const heal=(effect==='drain'?3:0)+(technique?.kind==='mend'&&burst?technique.power:0)
   if(heal)h.hp=Math.min(maxHP(h),h.hp+heal)
   if(effect==='burn'){
@@ -420,12 +484,20 @@ function impact(w:World,r:Region,b:Beast,h:Hero,fx:Effect[],burst=false,origin:X
         r.patches.push({x:b.x,y:b.y,end:r.clock+35,owner:b.source})
     }
   }
-  const bonus=h.race===0 && dist(origin,b)>=4 || h.race===1 && dist(origin,b)<=2
-  damage(w,r,b,h,(burst?20:12)+Math.min(12,h.power*3)+combo+(bonus?3:0)+h.blade*2+(h.path==='fury'?5:0),fx)
+  const racial=h.race===0 && dist(origin,b)>=4 || h.race===1 && dist(origin,b)<=2
+  damage(w,r,b,h,(burst?20:12)+Math.min(12,h.power*3)+combo+(racial?3:0)+h.blade*2+(h.path==='fury'?5:0),fx)
 }
 function monster(w:World,r:Region,b:Beast,fx:Effect[],actors:Hero[]) {
   if(b.spawn){if(r.clock>=b.spawn)spawn(w,r,b);return}
   if(r.clock%5===0) {
+    const f=r.fields.find(v=>key(r,v)===key(r,b))
+    if(f){
+      if(f.kind==='chill'||f.kind==='mud')b.chilled=Math.max(b.chilled,r.clock+12)
+      if(f.kind==='root'||f.kind==='mud')b.rooted=Math.max(b.rooted,r.clock+6)
+      if(f.kind==='push'||f.kind==='steam')b.strike=Math.max(b.strike,r.clock+3)
+      if(['burn','steam','flare'].includes(f.kind))damage(w,r,b,w.heroes[f.owner-1],f.kind==='flare'?5:2,fx)
+      if(b.spawn)return
+    }
     const patch=r.patches.find(p=>key(r,p)===key(r,b))
     const owner=patch?.owner || (b.burned>r.clock?b.source:0)
     if(owner)damage(w,r,b,w.heroes[owner-1],3,fx)
@@ -443,7 +515,7 @@ function monster(w:World,r:Region,b:Beast,fx:Effect[],actors:Hero[]) {
     if(r.clock<b.strike)return
     const enemy=creature(w,r,b)
     const rage=b.boss&&b.hp*2<=enemy.hp?bossOf(w,b).rage:0
-    const n=enemy.damage+rage+Math.min(8,Math.floor(victim.level/2))
+    const n=incoming(w,victim,enemy.damage+rage+Math.min(8,Math.floor(victim.level/2)))
     victim.hp-=n
     b.strike=r.clock+11
     fx.push({x:victim.x,y:victim.y,label:'−'+n,kind:'wound',tint:'#ff8372'})
@@ -484,8 +556,9 @@ export function tick(w:World,input:Action={},guests=new Map<number,Action>()):Ef
     if(!live&&w.tick%(actors.length?3:4))continue
     const fx:Effect[]=r.id===view?visible:[]
     r.clock++
+    if(r.fields.length)r.fields=r.fields.filter(f=>f.end>r.clock)
     if(r.patches.length)r.patches=r.patches.filter(p=>p.end>r.clock)
-    if(!actors.length&&!r.bolts.length&&!r.patches.length){
+    if(!actors.length&&!r.bolts.length&&!r.patches.length&&!r.fields.length){
       for(const b of r.beasts){
         if(b.spawn&&b.spawn<=r.clock)spawn(w,r,b)
         else if(!b.spawn&&b.burned>r.clock&&r.clock%5===0&&b.source)damage(w,r,b,w.heroes[b.source-1],3,fx)

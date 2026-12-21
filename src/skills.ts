@@ -105,3 +105,35 @@ export function registerBase(index:Map<string,object>){
   validateTree(core as Tree,data.id,{},index,all)
   return all
 }
+
+export function bonus(w:World,h:Hero,effect:string){
+  const id=h.build.slots[3]
+  return id&&lookup(w,id)?.effect===effect?h.build.ranks[id]:0
+}
+export function incoming(w:World,h:Hero,n:number){
+  if(h.build.veil>w.tick)return 0
+  return Math.max(1,Math.ceil((n-bonus(w,h,'hide')*2)/(h.build.block>w.tick?2:1)))
+}
+export const reach=(n:NodeDef)=>n.effect==='lance'?6:n.effect==='storm'?3:2
+export const offensive=(n:NodeDef)=>n.effect!=='block'&&n.effect!=='veil'
+export function available(w:World,h:Hero,slot:number){
+  if(h.mode==='dormant'||!bounded(slot,0,2))return
+  const id=h.build.slots[slot]
+  if(!id||!h.build.ranks[id]||h.build.ready[id]>w.tick)return
+  return lookup(w,id)
+}
+// Executed only after the host/simulation has found a legal target.
+export function cast(w:World,h:Hero,n:NodeDef){
+  const b=h.build,rank=b.ranks[n.id]
+  b.ready[n.id]=w.tick+n.cooldown-3*bonus(w,h,'haste')
+  if(n.effect==='block')b.block=w.tick+9+3*rank
+  if(n.effect==='veil')b.veil=w.tick+4+2*rank
+  return rank
+}
+// A policy may choose a slot. It cannot grant a cast or bypass cooldowns.
+export function tactic(w:World,h:Hero,distance:number){
+  for(let i=0;i<3;i++){
+    const n=available(w,h,i)
+    if(n&&(offensive(n)?distance<=reach(n):distance<=3&&h.build.block<=w.tick&&h.build.veil<=w.tick))return i
+  }
+}

@@ -430,7 +430,74 @@ function registerBase(index                   ){
   return all
 }
 
-return {skillVersion,freshBuild,nodes,lookup,validateTree,compatible,eligible,learn,put,validateBuild,registerBase}
+function bonus(w      ,h     ,effect       ){
+  const id=h.build.slots[3]
+  return id&&lookup(w,id)?.effect===effect?h.build.ranks[id]:0
+}
+function incoming(w      ,h     ,n       ){
+  if(h.build.veil>w.tick)return 0
+  return Math.max(1,Math.ceil((n-bonus(w,h,'hide')*2)/(h.build.block>w.tick?2:1)))
+}
+const reach=(n        )=>n.effect==='lance'?6:n.effect==='storm'?3:2
+const offensive=(n        )=>n.effect!=='block'&&n.effect!=='veil'
+function available(w      ,h     ,slot       ){
+  if(h.mode==='dormant'||!bounded(slot,0,2))return
+  const id=h.build.slots[slot]
+  if(!id||!h.build.ranks[id]||h.build.ready[id]>w.tick)return
+  return lookup(w,id)
+}
+// Executed only after the host/simulation has found a legal target.
+function cast(w      ,h     ,n        ){
+  const b=h.build,rank=b.ranks[n.id]
+  b.ready[n.id]=w.tick+n.cooldown-3*bonus(w,h,'haste')
+  if(n.effect==='block')b.block=w.tick+9+3*rank
+  if(n.effect==='veil')b.veil=w.tick+4+2*rank
+  return rank
+}
+// A policy may choose a slot. It cannot grant a cast or bypass cooldowns.
+function tactic(w      ,h     ,distance       ){
+  for(let i=0;i<3;i++){
+    const n=available(w,h,i)
+    if(n&&(offensive(n)?distance<=reach(n):distance<=3&&h.build.block<=w.tick&&h.build.veil<=w.tick))return i
+  }
+}
+
+return {skillVersion,freshBuild,nodes,lookup,validateTree,compatible,eligible,learn,put,validateBuild,registerBase,bonus,incoming,reach,offensive,available,cast,tactic}
+})();
+modules.fields = (() => {
+// One bounded local-clock effect per walkable tile. Never rewrite a map.
+const { key, open, only, bounded, ensure } = modules.regions
+
+
+
+
+const limit=32
+const kinds=['burn','chill','root','push','steam','mud','flare']
+function checkFields(w      ,r       ){
+  const seen=new Set        ()
+  ensure(Array.isArray(r.fields)&&r.fields.length<=limit)
+  for(const f of r.fields){
+    only(f,'kind end owner x y')
+    ensure(open(r,f)&&!seen.has(key(r,f))&&kinds.includes(f.kind)&&bounded(f.end,r.clock+1,r.clock+24))
+    ensure(bounded(f.owner,1,w.heroes.length)&&w.heroes[f.owner-1].mode!=='dormant')
+    seen.add(key(r,f))
+  }
+}
+function inscribe(r       ,p   ,h     ,kind       ){
+  if(!open(r,p)||!kinds.includes(kind))return
+  const i=r.fields.findIndex(f=>key(r,p)===key(r,f))
+  if(i!==-1){
+    const old=r.fields.splice(i,1)[0].kind
+    const pair=[old,kind]
+    if(pair.includes('burn')&&pair.includes('chill'))kind='steam'
+    else if(pair.includes('root')&&pair.includes('chill'))kind='mud'
+    else if(pair.includes('push')&&pair.includes('burn'))kind='flare'
+  }
+  if(r.fields.length===limit)r.fields.shift()
+  r.fields.push({x:p.x,y:p.y,kind,end:r.clock+24,owner:h.id})
+}
+
+return {limit,checkFields,inscribe}
 })();
 modules.extensions = (() => {
 // API 2 adds definitions to a world without requiring another map or executable scripts.
@@ -648,6 +715,7 @@ return {aims,newLife,aim,sharedHunt,beginReign,endReign,battle,validateLife}
 modules.arena = (() => {
 // Crown trials play on a separate grid. A fighter's original position and health stay in the world.
 const { affinityOf, equipped } = modules.extensions
+const { available, bonus, incoming, reach, cast, offensive, tactic } = modules.skills
 const { dist, ensure } = modules.regions
 
 
@@ -684,18 +752,23 @@ function bot(w      ,d     ,a        ,b        ,h     )       {
   const goal=dist(a,b)>(h.race?1:4)?b:undefined
   // Occasionally strafe to evade a travelling shot, at the cost of delaying an approach.
   const phase=(w.tick*(a.id%3+1)+a.id*7)%37
+  if(!h.race&&dist(a,b)<4&&a.x!==b.x&&phase>=5)return {dx:Math.sign(a.x-b.x),attack:true,slot:tactic(w,h,dist(a,b)),burst:dist(a,b)<=3}
   if(phase<5)return {dy:a.y>=6||a.y>2&&w.tick%7<3?-1:1,attack:true}
-  return {goal,attack:true,burst:dist(a,b)<=2}
+  return {goal,attack:true,slot:tactic(w,h,dist(a,b)),burst:dist(a,b)<=3}
 }
-function hit(w      ,d     ,side       ,pulse=false){
+function hit(w      ,d     ,side       ,pulse=false,extra=0){
   const a=d.fighters[side],b=d.fighters[1-side],h=w.heroes[a.id-1]
-  const bonus=h.race?dist(a,b)<=2:dist(a,b)>=4
-  b.hp-=(pulse?16:10)+Math.min(4,h.power)*2+h.blade+(bonus?3:0)+(h.path==='fury'?4:0)
+  const racial=h.race?dist(a,b)<=2:dist(a,b)>=3
+  let amount=extra+bonus(w,h,'edge')*2+(pulse?16:10)+Math.min(4,h.power)*2+h.blade+(racial?(h.race?2:7):0)+(h.path==='fury'?4:0)
   const element=affinityOf(w,h).reaction,technique=equipped(w,h)
-  if(technique?.kind===(pulse?'burst':'strike'))b.hp-=technique.power
+  if(technique?.kind===(pulse?'burst':'strike'))amount+=technique.power
   const heal=(element==='drain'?3:0)+(technique?.kind==='mend'&&pulse?technique.power:0)
   if(heal&&a.hp>0)a.hp=Math.min(a.cap,a.hp+heal)
-  if(element==='burn')b.hp-=3
+  if(element==='burn')amount+=2
+  if(element==='push')amount+=2
+  const damage=incoming(w,w.heroes[b.id-1],amount)
+  if(!damage)return
+  b.hp-=damage
   if(element==='root')b.move=Math.max(b.move,d.age+4)
   if(element==='chill')b.cast=Math.max(b.cast,d.age+3)
   if(element==='push'){
@@ -719,9 +792,18 @@ function fight(w      ,d     ,inputs                   ){
       Object.assign(a,p);a.move=d.age+2
     }
   }
+  // Establish both defenses before either side deals damage.
+  const actions=d.fighters.map((a,i)=>inputs.get(a.id)??bot(w,d,a,d.fighters[1-i],w.heroes[a.id-1]))
+  const strikes=actions.map((action,i)=>{
+    const a=d.fighters[i],h=w.heroes[a.id-1],n=available(w,h,action.slot )
+    if(!n||offensive(n)&&dist(a,d.fighters[1-i])>reach(n))return 0
+    const rank=cast(w,h,n)
+    return offensive(n)?rank*2+(n.effect==='storm'?4:0):0
+  })
   for(const [side,a] of d.fighters.entries()){
     const b=d.fighters[1-side],n=dist(a,b)
-    const cmd=inputs.get(a.id)??bot(w,d,a,b,w.heroes[a.id-1])
+    const cmd=actions[side]
+    if(strikes[side])hit(w,d,side,false,strikes[side])
     if(cmd.attack&&a.cast<=d.age&&n<=10){
       const path=[]
       for(let i=1;i<=n;i++)path.push({x:Math.round(a.x+(b.x-a.x)*i/n),y:Math.round(a.y+(b.y-a.y)*i/n)})
@@ -806,7 +888,9 @@ modules.engine = (() => {
 // One deterministic 100 ms tick. Positions belong to exactly one local grid.
 const { data, BASE, VALE, spec, species, camp, gates, dist, key, tile, open, nextStep, neighbours, flood, validatePack, ensure } = modules.regions
 const { factionsIn, elementsIn, affinityOf, bossOf, creature, equipped, pinned } = modules.extensions
-const { freshBuild, skillVersion, learn, put } = modules.skills
+const { freshBuild, skillVersion, learn, put, eligible, lookup, available, reach, offensive, bonus, incoming, cast, tactic } = modules.skills
+const { inscribe } = modules.fields
+
 
 
 const { newLife, aim, sharedHunt, beginReign, endReign, battle } = modules.history
@@ -864,7 +948,7 @@ function random(r       ,n       ){
 function initRegion(seed       ,pack          )       {
   const d=pack?.region??data.region
   return {id:d.id,pack,width:d.width,height:d.height,seed,rng:seed,clock:0,
-    terrain:pack?[...pack.region.layout]:[],beasts:[],bolts:[],patches:[],influence:factions.map(()=>0),controller:-1}
+    terrain:pack?[...pack.region.layout]:[],beasts:[],fields:[],bolts:[],patches:[],influence:factions.map(()=>0),controller:-1}
 }
 // The original generator stays pinned to the base content. Installed regions carry their own layouts.
 function makeVale(r       ){
@@ -975,6 +1059,7 @@ function switchHero(w      ,choice                                              
   if(leave==='dormant'){
     for(const r of w.regions){
       r.bolts=r.bolts.filter(b=>b.owner!==old.id)
+      r.fields=r.fields.filter(f=>f.owner!==old.id)
       r.patches=r.patches.filter(p=>p.owner!==old.id)
       for(const b of r.beasts){
         if(b.source===old.id){b.burned=0;b.source=0}
@@ -1100,11 +1185,48 @@ function line(r       ,a   ,b   ) {
 function candidates(r       ,h     ){
   return r.beasts.filter(b=>!b.spawn).sort((a,b)=>dist(a,h)-dist(b,h))
 }
+// Train through the same commands as a player. Reserve points for a chosen rank.
+function develop(w      ,h     ){
+  const guard=h.persona==='Warden',ward=h.path?h.path==='ward':guard
+  const primary=ward?'block':'lance',trait=ward?'hide':'edge',cap=ward?'veil':'storm'
+  // A reclaimed hero may already own unequipped skills, including pack nodes.
+  const plan=[primary,trait,'wave',cap,primary,cap,trait,primary,'wave','wave']
+  const target=new Map               ()
+  for(const key of plan){
+    const id='wob.base:'+key,n=lookup(w,id)
+    const rank=(target.get(id)??0)+1
+    target.set(id,rank)
+    if(h.build.ranks[id]>=rank||!eligible(h,n))continue
+    if(!command(w,h,'learn:'+id))return
+    if(!h.build.slots.includes(id)){
+      const i=n.kind==='passive'?3:h.build.slots.indexOf('')
+      if(i>=0&&i<=3&&!h.build.slots[i])command(w,h,'slot:'+i+':'+id)
+    }
+    return
+  }
+  for(const pack of w.addons)for(const n of pack.tree?.nodes??[]){
+    if(eligible(h,n)&&(h.build.ranks[n.id]??0)<n.costs.length){
+      if(command(w,h,'learn:'+n.id)&&!h.build.slots.includes(n.id)){
+        const slot=n.kind==='passive'?3:2
+        command(w,h,'slot:'+slot+':'+n.id)
+      }
+      return
+    }
+  }
+  command(w,h,h.power<4&&(h.persona==='Hunter'||h.power+(guard?1:0)<=h.guard)?'power':'guard')
+}
 function brain(w      ,r       ,h     )       {
   h.life.goal=aim(w,h)
-  const guardian=h.persona==='Warden',hunter=h.persona==='Hunter'
-  if(h.points)upgrade(h,h.power<4&&(hunter||h.power+(guardian?1:0)<=h.guard)?'power':'guard')
+  const guardian=h.persona==='Warden'
   if(!h.path&&h.mastery>=12)command(w,h,guardian?'ward':'fury')
+  if(h.points)develop(w,h)
+  if(r.clock%24===h.id&&h.build.slots.includes('')){
+    for(const id of Object.keys(h.build.ranks)){
+      if(h.build.slots.includes(id))continue
+      const i=lookup(w,id) .kind==='passive'?3:h.build.slots.indexOf('')
+      if(i>=0&&i<4&&!h.build.slots[i])command(w,h,'slot:'+i+':'+id)
+    }
+  }
   if(!h.contract)command(w,h,'contract')
   if(h.potions&&h.hp<maxHP(h)/2)command(w,h,'drink')
   if(atCamp(r,h)){
@@ -1119,9 +1241,32 @@ function brain(w      ,r       ,h     )       {
   const retreat=h.persona==='Warden'?.50:h.persona==='Hunter'?.23:.32
   if(h.hp<maxHP(h)*retreat||atCamp(r,h)&&h.hp<maxHP(h)*.85)return {goal:camp(r,h.homeCamp),attack:true}
   const enemies=candidates(r,h)
-  return {prey:enemies[0]?.id,attack:true,burst:enemies.filter(b=>dist(h,b)<=3).length>=2}
+  return {prey:enemies[0]?.id,attack:true,slot:enemies.length?tactic(w,h,dist(h,enemies[0])):undefined,burst:enemies.filter(b=>dist(h,b)<=3).length>=2}
 }
 function move(p   ,target   ){p.x=target.x;p.y=target.y}
+function technique(w      ,r       ,h     ,a       ,fx         ){
+  const n=available(w,h,a.slot )
+  if(!n)return
+  const area=n.effect!=='lance',radius=reach(n)
+  const targets=offensive(n)?candidates(r,h).filter(b=>dist(h,b)<=radius&&line(r,h,b).length):[]
+  if(offensive(n)&&!targets.length)return
+  const rank=cast(w,h,n),element=affinityOf(w,h)
+  fx.push({x:h.x,y:h.y,label:n.name,kind:'burst',tint:element.color})
+  if(!targets.length)return
+  if(area){
+    for(let y=h.y-radius;y<=h.y+radius;y++)for(let x=h.x-radius;x<=h.x+radius;x++){
+      const p={x,y}
+      if(open(r,p)&&dist(h,p)<=2&&line(r,h,p).length)inscribe(r,p,h,element.reaction)
+    }
+  }else{
+    const target=targets.find(b=>b.id===a.prey)??targets[0]
+    const path=line(r,h,target)
+    for(const p of path)inscribe(r,p,h,element.reaction)
+    for(const b of targets)if(path.some(p=>key(r,p)===key(r,b)))impact(w,r,b,h,fx,false,h,rank*4)
+    return
+  }
+  for(const b of targets)impact(w,r,b,h,fx,false,h,rank*3+(n.effect==='storm'?6:0))
+}
 function execute(w      ,r       ,h     ,a       ,fx         ){
   const npc=h.mode==='auto'
   if(atCamp(r,h)&&r.clock%5===0)h.hp=Math.min(maxHP(h),h.hp+10)
@@ -1152,6 +1297,7 @@ function execute(w      ,r       ,h     ,a       ,fx         ){
       h.move=w.tick+2
     }
   }
+  if(a.slot!==undefined)technique(w,r,h,a,fx)
   if(a.burst&&h.burst<=w.tick){
     h.burst=w.tick+60
     fx.push({x:h.x,y:h.y,label:'',kind:'burst',tint:affinityOf(w,h).color})
@@ -1194,11 +1340,11 @@ function damage(w      ,r       ,b      ,h     ,n       ,fx         ){
     if(r.id===h.regionId)fx.push({x:h.x,y:h.y,label:'Level '+h.level+'!',tint:'#fff1a5',kind:'level'})
   }
 }
-function impact(w      ,r       ,b      ,h     ,fx         ,burst=false,origin   =h){
+function impact(w      ,r       ,b      ,h     ,fx         ,burst=false,origin   =h,extra=0){
   h.mastery++
   const effect=affinityOf(w,h).reaction
   const technique=equipped(w,h)
-  let combo=technique?.kind===(burst?'burst':'strike')?technique.power:0
+  let combo=extra+bonus(w,h,'edge')*2+(technique?.kind===(burst?'burst':'strike')?technique.power:0)
   const heal=(effect==='drain'?3:0)+(technique?.kind==='mend'&&burst?technique.power:0)
   if(heal)h.hp=Math.min(maxHP(h),h.hp+heal)
   if(effect==='burn'){
@@ -1225,12 +1371,20 @@ function impact(w      ,r       ,b      ,h     ,fx         ,burst=false,origin  
         r.patches.push({x:b.x,y:b.y,end:r.clock+35,owner:b.source})
     }
   }
-  const bonus=h.race===0 && dist(origin,b)>=4 || h.race===1 && dist(origin,b)<=2
-  damage(w,r,b,h,(burst?20:12)+Math.min(12,h.power*3)+combo+(bonus?3:0)+h.blade*2+(h.path==='fury'?5:0),fx)
+  const racial=h.race===0 && dist(origin,b)>=4 || h.race===1 && dist(origin,b)<=2
+  damage(w,r,b,h,(burst?20:12)+Math.min(12,h.power*3)+combo+(racial?3:0)+h.blade*2+(h.path==='fury'?5:0),fx)
 }
 function monster(w      ,r       ,b      ,fx         ,actors       ) {
   if(b.spawn){if(r.clock>=b.spawn)spawn(w,r,b);return}
   if(r.clock%5===0) {
+    const f=r.fields.find(v=>key(r,v)===key(r,b))
+    if(f){
+      if(f.kind==='chill'||f.kind==='mud')b.chilled=Math.max(b.chilled,r.clock+12)
+      if(f.kind==='root'||f.kind==='mud')b.rooted=Math.max(b.rooted,r.clock+6)
+      if(f.kind==='push'||f.kind==='steam')b.strike=Math.max(b.strike,r.clock+3)
+      if(['burn','steam','flare'].includes(f.kind))damage(w,r,b,w.heroes[f.owner-1],f.kind==='flare'?5:2,fx)
+      if(b.spawn)return
+    }
     const patch=r.patches.find(p=>key(r,p)===key(r,b))
     const owner=patch?.owner || (b.burned>r.clock?b.source:0)
     if(owner)damage(w,r,b,w.heroes[owner-1],3,fx)
@@ -1248,7 +1402,7 @@ function monster(w      ,r       ,b      ,fx         ,actors       ) {
     if(r.clock<b.strike)return
     const enemy=creature(w,r,b)
     const rage=b.boss&&b.hp*2<=enemy.hp?bossOf(w,b).rage:0
-    const n=enemy.damage+rage+Math.min(8,Math.floor(victim.level/2))
+    const n=incoming(w,victim,enemy.damage+rage+Math.min(8,Math.floor(victim.level/2)))
     victim.hp-=n
     b.strike=r.clock+11
     fx.push({x:victim.x,y:victim.y,label:'−'+n,kind:'wound',tint:'#ff8372'})
@@ -1289,8 +1443,9 @@ function tick(w      ,input       ={},guests=new Map               ())         {
     if(!live&&w.tick%(actors.length?3:4))continue
     const fx         =r.id===view?visible:[]
     r.clock++
+    if(r.fields.length)r.fields=r.fields.filter(f=>f.end>r.clock)
     if(r.patches.length)r.patches=r.patches.filter(p=>p.end>r.clock)
-    if(!actors.length&&!r.bolts.length&&!r.patches.length){
+    if(!actors.length&&!r.bolts.length&&!r.patches.length&&!r.fields.length){
       for(const b of r.beasts){
         if(b.spawn&&b.spawn<=r.clock)spawn(w,r,b)
         else if(!b.spawn&&b.burned>r.clock&&r.clock%5===0&&b.source)damage(w,r,b,w.heroes[b.source-1],3,fx)
@@ -1328,6 +1483,7 @@ function tick(w      ,input       ={},guests=new Map               ())         {
 return {HZ,MAX,player,region,maxHP,needed,day,ready,atCamp,validName,announce,remember,initRegion,legacyFields,createWorld,install,switchHero,upgrade,trial,command,tick}
 })();
 modules.storage = (() => {
+const { checkFields } = modules.fields
 const { freshBuild, skillVersion, validateBuild } = modules.skills
 const { validateLife } = modules.history
 const { definitions, factionsIn, elementsIn, bossesIn, creature, equipped, pinned, registerAddon } = modules.extensions
@@ -1368,6 +1524,7 @@ function checkRegion(w      ,r       ,i       ){
   const d=spec(r)
   ensure(r.id===d.id&&r.width===d.width&&r.height===d.height&&uint(r.seed,4294967295)&&uint(r.rng,4294967295)&&uint(r.clock,w.tick))
   validateTerrain(r)
+  checkFields(w,r)
   if(!i)connected(r,camp(r,0))
   ensure(data.factions.every((_,j)=>open(r,camp(r,j))))
   const xy=(p   )=>uint(p.x,r.width-1)&&uint(p.y,r.height-1)
@@ -1400,6 +1557,7 @@ function decode(raw       )      {
   if(!Object.hasOwn(w,'addons'))w.addons=[]
   if(!Object.hasOwn(w,'skillVersion')){
     ensure(w.heroes.every(h=>!Object.hasOwn(h,'build')))
+    for(const r of w.regions){ensure(!Object.hasOwn(r,'fields'));r.fields=[]}
     w.skillVersion=skillVersion
     for(const h of w.heroes)h.build=freshBuild()
   }

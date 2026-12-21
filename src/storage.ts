@@ -1,3 +1,4 @@
+import { checkFields } from './fields.ts'
 import { freshBuild, skillVersion, validateBuild } from './skills.ts'
 import { validateLife } from './history.ts'
 import { definitions, factionsIn, elementsIn, bossesIn, creature, equipped, pinned, registerAddon } from './extensions.ts'
@@ -38,6 +39,7 @@ function checkRegion(w:World,r:Region,i:number){
   const d=spec(r)
   ensure(r.id===d.id&&r.width===d.width&&r.height===d.height&&uint(r.seed,4294967295)&&uint(r.rng,4294967295)&&uint(r.clock,w.tick))
   validateTerrain(r)
+  checkFields(w,r)
   if(!i)connected(r,camp(r,0))
   ensure(data.factions.every((_,j)=>open(r,camp(r,j))))
   const xy=(p:XY)=>uint(p.x,r.width-1)&&uint(p.y,r.height-1)
@@ -70,6 +72,7 @@ export function decode(raw:string):World{
   if(!Object.hasOwn(w,'addons'))w.addons=[]
   if(!Object.hasOwn(w,'skillVersion')){
     ensure(w.heroes.every(h=>!Object.hasOwn(h,'build')))
+    for(const r of w.regions){ensure(!Object.hasOwn(r,'fields'));r.fields=[]}
     w.skillVersion=skillVersion
     for(const h of w.heroes)h.build=freshBuild()
   }
