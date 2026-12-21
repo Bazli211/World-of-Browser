@@ -1,0 +1,24 @@
+// Bundle the closed set of local modules as a single, offline document.
+import { stripTypeScriptTypes } from 'node:module'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { Script } from 'node:vm'
+const read = path => readFileSync(path, 'utf8').replaceAll('\r\n','\n')
+const names = ['engine','storage','art','world','app']
+const modules = names.map(name => {
+  let js = stripTypeScriptTypes(read('src/' + name + '.ts'))
+  const exports = [...js.matchAll(/^export (?:function|const|class) (\w+)/gm)].map(m => m[1])
+  js = js.replace(/^import base from .*$/gm, 'const base = ' + JSON.stringify(JSON.parse(read('content/base.json'))))
+    .replace(/^import (\{[^}]*\}) from ['"]\.\/(\w+)\.ts['"].*$/gm, 'const $1 = modules.$2')
+    .replace(/^export /gm,'')
+    .replace(/[ \t]+$/gm, '')
+  return 'modules.' + name + ' = (() => {\n' + js + '\nreturn {' + exports + '}\n})()'
+})
+const js = '"use strict";\nconst modules = {};\n' + modules.join(';\n')
+new Script(js)
+const html = '<!-- Built with node build.mjs. Edit src/ and content/. -->\n' +
+  read('src/shell.html').replace('/*STYLE*/', () => read('src/game.css'))
+    .replace('/*GAME*/', () => js.replaceAll('</script', '<\\/script'))
+if (process.argv.includes('--check')) {
+  if (read('index.html') !== html) throw Error('Rebuild index.html with npm run build')
+} else writeFileSync('index.html',html)
+console.log('Offline build · ' + Buffer.byteLength(html) + ' bytes')

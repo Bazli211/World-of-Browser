@@ -1,0 +1,18 @@
+{
+  "id":"wob.base", "version":1,
+  "elements":[
+    {"name":"Fire", "skill":"Ember bolt", "effect":"Ignites grass and burns foes.", "color":"#ff9055", "reaction":"burn"},
+    {"name":"Water", "skill":"Tidal lance", "effect":"Slows foes and douses flames.", "color":"#75cdff", "reaction":"chill"},
+    {"name":"Earth", "skill":"Stone spike", "effect":"Roots foes in place.", "color":"#b2d879", "reaction":"root"},
+    {"name":"Air", "skill":"Gale arrow", "effect":"Pushes foes away on impact.", "color":"#9ff4e1", "reaction":"push"}
+  ],
+  "factions":[
+    {"name":"Human", "title":"Sovereign", "camp":[5,10], "discipline":"Discipline"},
+    {"name":"Demon", "title":"Abyssal Crown", "camp":[29,10], "discipline":"Evolution"}
+  ],
+  "beasts":[
+    {"name":"Mossling","hp":24,"damage":5,"speed":8,"xp":12,"glyph":"s"},
+    {"name":"Nightwing","hp":32,"damage":7,"speed":5,"xp":16,"glyph":"b"},
+    {"name":"Briar wolf","hp":46,"damage":9,"speed":6,"xp":20,"glyph":"w"}
+  ]
+}

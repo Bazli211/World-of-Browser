@@ -1,0 +1,95 @@
+// Run the shipped script with simulated time, an in-memory document and two save slots.
+// This checks the UI wiring without a browser, GPU or network. See browser.mjs for layout.
+import { readFileSync } from 'node:fs'
+import { runInNewContext } from 'node:vm'
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { decode,load } from '../src/storage.ts'
+import { player } from '../src/engine.ts'
+
+const page=readFileSync(new URL('../index.html',import.meta.url),'utf8')
+const script=page.split('<script>')[1].split('</script>')[0]
+function harness(memory=new Map(),width=1280) {
+  const events={},nodes={},draws=[]
+  const context={createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}}),
+    fillRect(){},clearRect(){},beginPath(){},stroke(){},strokeRect(){},arc(){},fillText(){},
+    drawImage(image){draws.push(image)}}
+  function node(id=''){
+    const n={id,style:{},dataset:{},classList:{toggle(){}},value:'',textContent:'',innerHTML:'',
+      clientWidth:id==='map'||id==='field'?840:width,clientHeight:720,
+      width:560,height:336,focus(){},setAttribute(){},querySelectorAll:()=>[],
+      querySelector:()=>node(),addEventListener(k,f){events[id+':'+k]=f},
+      getContext(){context.canvas=n;return context},showModal(){n.open=true},close(){n.open=false}}
+    return n
+  }
+  const el=id=>nodes[id]??=node(id)
+  const document={...node('document'),getElementById:el,body:node(),createElement:()=>node()}
+  const window={...node('window'),innerWidth:width,scrollTo(){}}
+  const localStorage={getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v)}
+  let raf,now=0
+  const math=Object.create(Math)
+  math.random=()=>2026/4294967296
+  runInNewContext(script,{document,window,localStorage,Math:math,performance:{now:()=>now},requestAnimationFrame:f=>raf=f})
+  const advance=n=>{for(let i=0;i<n;i++)raf(now+=100)}
+  const key=k=>events['window:keydown']({key:k,preventDefault(){}})
+  const release=k=>events['window:keyup']({key:k})
+  const click=id=>events['document:click']({target:{closest:()=>({dataset:{act:id}})}})
+  const create=name=>{
+    el('heroName').oninput({target:{value:name}})
+    el('creator').onsubmit({preventDefault(){}})
+  }
+  const snapshot=()=>{events['window:blur']();return load(localStorage).w}
+  return {el,advance,key,release,click,create,snapshot,memory,draws}
+}
+test('single-file build has no external scripts, styles or runtime requests',()=>{
+  assert.doesNotMatch(page,/<script[^>]+src=|<link[^>]+href=|\bfetch\(|XMLHttpRequest|WebSocket|https?:\/\//i)
+  assert.ok(script.length>30000)
+})
+test('offline package creates a demon, casts, pauses, switches view and resumes',()=>{
+  const ui=harness()
+  ui.click('race1');ui.click('elem2');ui.create('Rhea')
+  assert.equal(ui.el('title').hidden,true)
+  assert.match(ui.el('info').innerHTML,/Demon \/ Earth/)
+  ui.key(' ');ui.advance(45);ui.release(' ')
+  const before=ui.snapshot()
+  assert.ok(player(before).kills>0)
+  ui.key('escape');ui.advance(10)
+  assert.equal(ui.snapshot().tick,before.tick)
+  const old=ui.draws.at(-1)
+  ui.click('view');ui.advance(2)
+  assert.notEqual(ui.draws.at(-1),old)
+  ui.key('a');ui.advance(5);ui.release('a')
+  const saved=ui.snapshot()
+  assert.ok(player(saved).x<29)
+  const replay=harness(ui.memory)
+  assert.match(replay.el('panel').innerHTML,/Continue journey/)
+  replay.click('resume')
+  assert.deepEqual(replay.snapshot(),saved)
+})
+test('packaged legacy flow handles roaming, dormancy and reclaim',()=>{
+  const ui=harness(new Map(),390)
+  ui.create('Rowan')
+  ui.key('l');ui.click('auto');ui.click('newhero');ui.create('Mira')
+  ui.advance(1200)
+  const w=ui.snapshot()
+  assert.equal(player(w).name,'Mira')
+  assert.ok(w.heroes[0].level>=3)
+  ui.click('legacy');ui.click('dormant');ui.click('take1')
+  const resumed=ui.snapshot()
+  assert.equal(player(resumed).name,'Rowan')
+  assert.equal(resumed.heroes[3].mode,'dormant')
+  ui.click('crowns')
+  assert.match(ui.el('modal').innerHTML,/World chronicle/)
+  assert.doesNotThrow(()=>decode(JSON.stringify(resumed)))
+})
+test('bad names and cancelled switches cannot replace a world',()=>{
+  const ui=harness()
+  ui.create('<script>')
+  assert.equal(ui.memory.size,0)
+  ui.create('Rowan')
+  const original=ui.snapshot()
+  ui.click('legacy');ui.click('newhero');ui.create('rowan')
+  assert.match(ui.el('error').textContent,/in use/)
+  ui.click('cancel')
+  assert.deepEqual(ui.snapshot(),original)
+})
