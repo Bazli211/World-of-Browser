@@ -1,4 +1,5 @@
 // Structured history survives the short news feed. Store stable IDs, never copied character data.
+import { contact } from './civ.ts'
 import { ensure } from './regions.ts'
 import type { World, Hero, Region, Beast } from './engine.ts'
 
@@ -32,7 +33,7 @@ export function sharedHunt(w:World,r:Region,b:Beast,h:Hero){
   if(h.faction===other.faction){
     w.civ.members[h.id-1].shared=1
     w.civ.members[other.id-1].shared=1
-  }
+  }else contact(w,h.faction,other.faction).shared=1
   tie(h,other,w.tick).hunts++
   tie(other,h,w.tick).hunts++
 }

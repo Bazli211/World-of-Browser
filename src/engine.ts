@@ -2,7 +2,7 @@
 import { data, BASE, VALE, spec, species, camp, gates, dist, key, tile, open, nextStep, neighbours, flood, validatePack, ensure } from './regions.ts'
 import { factionsIn, elementsIn, affinityOf, bossOf, creature, equipped, pinned } from './extensions.ts'
 import { freshBuild, skillVersion, learn, put, trainingGoal, lookup, available, reach, offensive, bonus, incoming, cast, tactic } from './skills.ts'
-import { initialize, newSite, newMember, record, daily, DAY, service, treaty } from './civ.ts'
+import { initialize, newSite, newMember, record, daily, DAY, service, treaty, friction } from './civ.ts'
 import type { Civ } from './civ.ts'
 import { inscribe } from './fields.ts'
 import type { Field } from './fields.ts'
@@ -180,6 +180,7 @@ function pledge(w:World,h:Hero,f:number,why:string,actor:number){
   if(f<0||f>=w.crowns.length||f===h.faction||w.crowns.includes(h.id)||duelFor(w,h)||h.mode==='dormant')return false
   const old=h.faction,m=w.civ.members[h.id-1]
   if(m.changed>=0&&Math.floor(m.changed/DAY)===Math.floor(w.tick/DAY))return false
+  friction(w,old,f)
   h.faction=f
   Object.assign(m,{changed:w.tick,loyal:55,days:0,anger:0})
   remember(h,'Joined '+factionsIn(w)[f].name+' on day '+day(w))
@@ -296,6 +297,8 @@ export function command(w:World,h:Hero,cmd:string){
   }else if(cmd==='pact'){
     if(w.pactUntil>w.tick||w.crowns[h.faction]!==h.id||h.renown<2)return false
     h.renown-=2;w.pactUntil=w.tick+600
+    for(const p of w.civ.pairs)if(p.war)p.end+=600
+    record(w,'pact',h.faction,'protection',h.id)
     announce(w,h.name+' secured a day of peace. Territory is protected.')
   }else if(!atCamp(r,h))return false
   else if(cmd==='forge'&&h.ore>=3&&h.blade<3){h.ore-=3;h.blade++}

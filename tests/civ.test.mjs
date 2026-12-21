@@ -84,3 +84,49 @@ test('daily ledger reconciles production, caps and commitments before and after 
   })
   try{run(w,3600);w=reload(w);run(w,2400)}finally{delete audit.close}
 })
+function campaign(){
+  const w=fresh(),s=w.civ.sites[0]
+  w.regions[0].controller=1
+  Object.assign(s,{tier:2,homes:4})
+  const p={a:0,b:1,score:-40,last:0,state:'war',end:3000,shared:0,war:{att:0,site:0,start:0,progress:0}}
+  w.civ.pairs.push(p)
+  return w
+}
+test('mid-day peace extends a campaign once, including across restart, without charging for the pause',()=>{
+  const w=campaign(),h=player(w)
+  Object.assign(h,{level:3,points:2,renown:4})
+  trial(w,h);run(w,180)
+  assert.ok(command(w,h,'pact'));assert.ok(!command(w,h,'pact'))
+  const p=w.civ.pairs[0]
+  assert.equal(p.end,3600)
+  const influence=w.regions[0].influence.slice()
+  replay(w);run(w,599)
+  assert.deepEqual(w.regions[0].influence,influence)
+  assert.equal(p.war.progress,0)
+  assert.ok(w.civ.realms.every(a=>!a.fatigue))
+  assert.equal(service(w,w.heroes[1],0),false)
+  tick(w);assert.ok(service(w,w.heroes[1],0))
+})
+test('campaign supply follows households, only one transfer and bounded deadlines survive',()=>{
+  const w=campaign(),s=w.civ.sites[0],a=w.civ.realms[1]
+  s.service[1]=1
+  w.civ.realms[0].food=5
+  let bills
+  audit.close=b=>bills=b
+  try{w.tick=600;daily(w,new Map(),{})}finally{delete audit.close}
+  assert.equal(bills[1].unpaid,3)
+  assert.equal(a.food,0);assert.equal(s.unrest,15)
+  const p=w.civ.pairs[0]
+  p.war.progress=3
+  s.service[0]=s.pressure[0]=3
+  w.tick=1199
+  const b=reload(w)
+  tick(w);tick(b);assert.deepEqual(w,b)
+  assert.equal(s.tier,1);assert.equal(s.homes,2)
+  assert.equal(w.regions[0].controller,0);assert.equal(p.state,'truce')
+  assert.equal(s.protected,2400)
+  for(const edit of [p=>p.b=0,p=>p.war.site=2,p=>p.war.att=1,p=>p.war.progress=4,p=>p.end=6000]){
+    const bad=campaign();edit(bad.civ.pairs[0]);assert.throws(()=>reload(bad))
+  }
+  const bad=campaign();bad.civ.pairs.push(bad.civ.pairs[0]);assert.throws(()=>reload(bad))
+})
