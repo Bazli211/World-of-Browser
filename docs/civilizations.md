@@ -62,7 +62,7 @@ For each layout, 24 worlds ran 60,000 ticks apiece, for 2,880,000 ticks. V uses 
 | Successful revolts | 24 | 17 |
 | Revolts repelled | 48 | 26 |
 
-At the cutoff, 19 campaigns and three civil trials remained open. Four worlds saw a previously dispossessed faction capture a site. Downgrades and abandonment remain controlled-test outcomes. New commissions, refuge and changing allegiance have separate paths. No ordinary accepted invitation occurred in this fresh cohort. The sample does not establish the probability of rare events beyond these seeds.
+At the cutoff, 19 campaigns and three civil trials remained open. In a separate continuation from those saves, the last civil trial ended at tick 60,019 and the last of those campaigns at 63,000. The uninterrupted and reloaded timelines matched. Four worlds saw a previously dispossessed faction capture a site. Downgrades and abandonment remain controlled-test outcomes. New commissions, refuge and changing allegiance have separate paths. No ordinary accepted invitation occurred in this fresh cohort. The sample does not establish the probability of rare events beyond these seeds.
 
 ### Per-world results
 
@@ -136,7 +136,7 @@ Local Node 24.24.0, same machine, two regions. The [benchmark](../tests/civ-perf
 | 0.5.0 • five | 0.01743 | 0.04128 | 0.04571 | 0.61532 | 0.87478 | 2.21054 |
 | 0.5.1 • five | 0.01634 | 0.03533 | 0.04594 | 0.34043 | 0.82748 | 1.64368 |
 
-The 0.5.1 median was 6.3% lower than 0.5.0 and 12.1% above the matched five-hero 0.4.1 median, inside the 25% target in this sample. Compared with the original three-hero configuration it was 63.7% higher. Timings vary with runner load and exclude rendering. The automated timing checks require an ordinary p95 under 1 ms and a day boundary p95 under 5 ms.
+The 0.5.1 median was 6.3% lower than 0.5.0 and 12.1% above the matched five-hero 0.4.1 median, inside the 25% target in this sample. Compared with the original three-hero configuration it was 63.7% higher. The worst individual daily step measured 1.203 ms on 0.5.1 versus 0.963 ms on 0.5.0. Moving from three to five heroes on 0.4.1 alone increased the median by 46.0%. Timings vary with runner load and exclude rendering. The automated timing checks require an ordinary p95 under 1 ms and a day boundary p95 under 5 ms.
 
 * Standalone HTML fell from 198,635 to 186,085 bytes. The 204,800-byte cap leaves 18,715 bytes free. Compaction preserves the single offline file.
 * At tick 12,000 in seed 7 the [two-seat HTTP test](../tests/host.test.mjs) received 43,122 combined identity bytes and 9,570 gzip bytes, a 77.8% reduction with byte-identical decompression. The previous engine sent 49,908 combined bytes in the same scenario. Changed world state accounts for some of the difference between versions.

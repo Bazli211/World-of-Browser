@@ -50,16 +50,21 @@ s.prependListener('request',(req,res)=>{
 async function visit(seat){
   const dir=mkdtempSync(join(tmpdir(),'wob-host-'))
   try{
+    // Two fresh Windows profiles can take over 25 s to start on the LAN runner.
+    // Only the process watchdog changes. The virtual clock and game checks stay fixed.
+    const timeout=process.platform==='win32'?60000:25000
+    const start=Date.now(),name=seat.id===1?'Rowan':'Mira'
     const url=origin+'/#'+seat.token
     const child=spawn(process.env.CHROME_BIN||'google-chrome',[
       '--headless','--disable-gpu','--disable-background-networking','--no-first-run',
       handoff?'--window-size=390,844':'--window-size=1366,768','--user-data-dir='+dir,'--virtual-time-budget=1000','--dump-dom',url
-    ],{timeout:25000,stdio:['ignore','pipe','ignore']})
+    ],{timeout,stdio:['ignore','pipe','ignore']})
     let html=''
     child.stdout.on('data',data=>html+=data)
-    const [code]=await once(child,'close')
-    assert.equal(code,0)
-    const name=seat.id===1?'Rowan':'Mira'
+    const [code,signal]=await once(child,'close')
+    const elapsed=Date.now()-start
+    console.log('Hosted Chrome',name,elapsed+' ms, DOM bytes',Buffer.byteLength(html))
+    assert.equal(code,0,name+' Chrome exit '+code+' signal '+signal+' after '+elapsed+' ms (limit '+timeout+' ms)')
     assert.ok(html.includes('id="saved">Hosted · '+name+'</span>'),'Missing hosted seat '+name)
     assert.ok(html.includes('id="legacy" hidden'),'Hosted mode must disable switching')
     if(handoff){
