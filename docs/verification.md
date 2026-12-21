@@ -19,7 +19,7 @@ The long run recorded 21,309 former-hero kills. The new hero stayed idle at leve
 
 ## Release checks
 
-The standalone HTML measures 160,170 bytes (156.4 KiB), up from 135,595 bytes in the previous build. The additional 24,575 bytes cover registry data and validation, combat, the responsive tree and hotbar, and rendering. It remains below 204,800 bytes and has no runtime network dependency.
+The standalone HTML measures 160,316 bytes (156.6 KiB), up from 135,595 bytes in the previous build. The additional 24,721 bytes cover registry data and validation, combat, the responsive tree and hotbar, and rendering. It remains below 204,800 bytes and has no runtime network dependency.
 
 [The F02 fixture](../tests/fixtures/f03-legacy-v2.json) was captured from `b3b85a6` with Ember Reach, Moonrise, spent ranks in legacy training, a ruler and a sleeping hero. Tests compare the entire world with only the expected empty state added, then spend a point and restore twice. The original v1 fixture remains in the suite. [Combat checks](../tests/combat.test.mjs) exercise every affinity, field limits, defensive timing, autonomous use and reclamation. [Room tests](../tests/host.test.mjs) cover retries, forged actions, failed prerequisites, guest casting and persisted cooldowns.
 

@@ -141,7 +141,8 @@ async function smoke(){
     key('k');click('do-fury')
     check(q('.links path')&&q('.study'),'Skill tree missing')
     const tree=q('dialog')
-    check(tree.scrollWidth<=tree.clientWidth+1,'Skill tree overflow')
+    for(const box of [tree,q('.canopy'),q('.study'),q('#hotbar')])
+      check(box.scrollWidth<=box.clientWidth+1,'Skill tree overflow at '+innerWidth+' on '+(box.id||box.className)+' '+box.scrollWidth+'/'+box.clientWidth)
     click('node:wob.base:block')
     check(q('[data-act="do-slot:0:wob.base:block"]').disabled,'Unlearned skill available')
     click('do-learn:wob.base:block')
@@ -193,6 +194,6 @@ for(const size of ['1366,768','390,844']){
     })
     await once(child,'close')
     if(status!=='PASS')throw Error(status||'Chrome '+size+' exited without reporting. '+log.split('\n').filter(l=>l.includes('CONSOLE')).slice(-4).join('\n'))
-    console.log('PASS · Chrome '+size+' · creation, combat, menus, handoff, reclaim, resume, pixel/ASCII edges, rejected and valid imports, atlas round trip + reload, journal, pets, crown duel, NPC history, Moonrise pack and reload')
+    console.log('PASS · Chrome '+size+' · creation, combat, skill graph, hotbar, cooldown resume, menus, handoff, reclaim, resume, pixel/ASCII edges, rejected and valid imports, atlas round trip + reload, journal, pets, crown duel, NPC history, Moonrise pack and reload')
   }finally{rmSync(dir,{recursive:true,force:true,maxRetries:3})}
 }

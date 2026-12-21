@@ -69,6 +69,9 @@ kbd{font:11px var(--mono);padding:2px 5px;border:1px solid #806250;border-bottom
 #footer{justify-content:space-between;min-height:20px}
 #saved{color:#99c899}
 dialog.frame{position:fixed;inset:0;margin:auto;width:min(450px,93vw);max-height:90svh;overflow:auto;scrollbar-width:thin}
+/* Keep decorative corners inside the scrollable dialog. */
+dialog.frame:before{left:0;top:0;bottom:0}
+dialog.frame:after{right:0;top:0;bottom:0}
 dialog::backdrop{background:#0c0919be}
 dialog .x{position:absolute;top:12px;right:13px;padding:0;min-height:30px;width:30px;background:none;border:0;box-shadow:none;font-size:24px}
 .row{justify-content:space-between;padding:10px 0;border-bottom:1px solid #493344}
