@@ -1,4 +1,4 @@
-import { W, H, data, player, camp, key, maxHP } from './engine.ts'
+import { W, H, data, player, camp, key, maxHP, tile } from './engine.ts'
 import type { World, XY, Effect } from './engine.ts'
 import { rng, disk, box, glow, sprite } from './art.ts'
 
@@ -29,7 +29,7 @@ export function background(w:World,ascii:boolean) {
     box(c,x,y,16,16,water?'#225577':road?'#956453':grass[r(3)])
     if(water){
       for(let f=0;f<5;f++)box(c,x+r(11),y+r(15),2+r(4),1,r(3)?'#387f98':'#6badae')
-      for(const dx of [-1,1])if(w.terrain[j][i+dx]!=='~'){
+      for(const dx of [-1,1])if(tile(w,{x:i+dx,y:j})!=='~'){
         box(c,x+(dx<0?0:13),y,3,16,'#263645')
         box(c,x+(dx<0?3:12),y,1,16,'#42869b')
       }
@@ -40,7 +40,7 @@ export function background(w:World,ascii:boolean) {
       for(const a of [0,13]){box(c,x,y+a,16,3,'#3c2b3c');box(c,x,y+a,16,1,'#e7b16b')}
     }else if(road){
       for(let z=0;z<16;z++)box(c,x+r(14),y+r(15),2,1,r(2)?'#af7a56':'#80574d')
-      for(const dy of [-1,1])if(w.terrain[j+dy][i]!==':')for(let z=0;z<13;z++)box(c,x+r(15),y+(dy<0?0:14),2,1+r(2),grass[r(3)])
+      for(const dy of [-1,1])if(tile(w,{x:i,y:j+dy})!==':')for(let z=0;z<13;z++)box(c,x+r(15),y+(dy<0?0:14),2,1+r(2),grass[r(3)])
     }else{
       for(let z=0;z<15;z++)box(c,x+r(15),y+r(15),1+r(2),1,grass[2+r(3)])
       for(let z=0;z<(k===','?5:1);z++){

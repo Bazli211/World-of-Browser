@@ -484,6 +484,9 @@ function decode(raw       )       {
   const xy=(p                    )=>uint(p.x,W-1)&&uint(p.y,H-1)
   check(w.v===1 && w.pack===data.id+'@'+data.version && uint(w.tick,1e12)&&uint(w.seed,4294967295)&&uint(w.rng,4294967295))
   check(Array.isArray(w.terrain)&&w.terrain.length===H&&w.terrain.every(r=>typeof r==='string'&&r.length===W&&/^[#O~.,:=]+$/.test(r)))
+  // The Vale has no exits in v1. Use the same walkability rule as pathfinding.
+  for(let x=0;x<W;x++)check(!open(w,{x,y:0})&&!open(w,{x,y:H-1}))
+  for(let y=1;y<H-1;y++)check(!open(w,{x:0,y})&&!open(w,{x:W-1,y}))
   check(Array.isArray(w.heroes)&&w.heroes.length>=3&&w.heroes.length<=MAX+2)
   check(w.heroes.filter(h=>h.mode==='active').length===1)
   check(new Set(w.heroes.map(h=>h.name.toLowerCase())).size===w.heroes.length)
@@ -835,7 +838,7 @@ function champion(c  ,w       ,t       ,race       ,element       ,tint       ) 
 return {box,disk,glow,rng,sprite,icon,logo,vista,champion}
 })();
 modules.world = (() => {
-const { W, H, data, player, camp, key, maxHP } = modules.engine
+const { W, H, data, player, camp, key, maxHP, tile } = modules.engine
 
 const { rng, disk, box, glow, sprite } = modules.art
 
@@ -866,7 +869,7 @@ function background(w      ,ascii        ) {
     box(c,x,y,16,16,water?'#225577':road?'#956453':grass[r(3)])
     if(water){
       for(let f=0;f<5;f++)box(c,x+r(11),y+r(15),2+r(4),1,r(3)?'#387f98':'#6badae')
-      for(const dx of [-1,1])if(w.terrain[j][i+dx]!=='~'){
+      for(const dx of [-1,1])if(tile(w,{x:i+dx,y:j})!=='~'){
         box(c,x+(dx<0?0:13),y,3,16,'#263645')
         box(c,x+(dx<0?3:12),y,1,16,'#42869b')
       }
@@ -877,7 +880,7 @@ function background(w      ,ascii        ) {
       for(const a of [0,13]){box(c,x,y+a,16,3,'#3c2b3c');box(c,x,y+a,16,1,'#e7b16b')}
     }else if(road){
       for(let z=0;z<16;z++)box(c,x+r(14),y+r(15),2,1,r(2)?'#af7a56':'#80574d')
-      for(const dy of [-1,1])if(w.terrain[j+dy][i]!==':')for(let z=0;z<13;z++)box(c,x+r(15),y+(dy<0?0:14),2,1+r(2),grass[r(3)])
+      for(const dy of [-1,1])if(tile(w,{x:i,y:j+dy})!==':')for(let z=0;z<13;z++)box(c,x+r(15),y+(dy<0?0:14),2,1+r(2),grass[r(3)])
     }else{
       for(let z=0;z<15;z++)box(c,x+r(15),y+r(15),1+r(2),1,grass[2+r(3)])
       for(let z=0;z<(k===','?5:1);z++){
@@ -1103,12 +1106,12 @@ function persist(){
     el('saved').textContent='Unsaved · Export';el('saved').style.color='#ffa686'
   }
 }
-function start(w      ){
+function start(w      ,terrain=background(w,ascii)){
   world=cached=w;shifted=false
   if(modal.open)modal.close()
   screenTitle.hidden=true;el('play').hidden=false
   window.scrollTo(0,0)
-  clearInput();effects=[];base=background(w,ascii)
+  clearInput();effects=[];base=terrain
   const h=player(w)
   const face=canvas('face').getContext('2d')
   face.clearRect(0,0,16,16);icon(face,factions[h.race].name)
@@ -1181,8 +1184,9 @@ function frame(now       ){
   }
   requestAnimationFrame(frame)
 }
-function dialog(title       ,body       ){
-  clearInput();persist()
+function dialog(title       ,body       ,checkpoint=true){
+  clearInput()
+  if(checkpoint)persist()
   modal.innerHTML='<button class="x" data-act="close" aria-label="Close">×</button>'+heading(title)+body
   icons(modal)
   if(!modal.open)modal.showModal()
@@ -1245,9 +1249,14 @@ picker.onchange=async()=>{
   picker.value=''
   try{
     if(file.size>256000)throw Error()
-    imported=decode(await file.text())
-    dialog('Import world','<p>'+html(player(imported).name)+' · Day '+day(imported)+'</p><p>This replaces the current local world. Export any world you want to keep before importing.</p>'+btn('confirmImport','Use imported world','primary'))
-  }catch{imported=undefined;dialog('Cannot import','<p>This save is damaged or incompatible. Your world is unchanged.</p>'+btn('close','Close','primary'))}
+    const candidate=decode(await file.text())
+    // Prepare the map before offering to switch. Neither preview nor rejection rotates saves.
+    imported={world:candidate,terrain:background(candidate,ascii)}
+    dialog('Import world','<p>'+html(player(candidate).name)+' · Day '+day(candidate)+'</p><p>This replaces the current local world. Export any world you want to keep before importing.</p>'+btn('confirmImport','Use imported world','primary'),false)
+  }catch{
+    imported=undefined
+    dialog('Cannot import','<p>The save could not be loaded or drawn. Your world is unchanged.</p>'+btn('close','Close','primary'),false)
+  }
 }
 const moves                               ={w:[0,-1],s:[0,1],a:[-1,0],d:[1,0],arrowup:[0,-1],arrowdown:[0,1],arrowleft:[-1,0],arrowright:[1,0]}
 function action(id       ){
@@ -1269,7 +1278,7 @@ function action(id       ){
     case 'create':race=0;affinity=0;draft=randomName();showTitle(true);break
     case 'back':showTitle();break
     case 'import':picker.click();break
-    case 'confirmImport':if(imported){start(imported);imported=undefined}break
+    case 'confirmImport':if(imported){start(imported.world,imported.terrain);imported=undefined}break
     case 'export':exportWorld();break
     case 'menu':menu();break
     case 'view':ascii=!ascii;base=background(world ,ascii);draw(performance.now());modal.close();break
@@ -1293,7 +1302,10 @@ modal.addEventListener('click',e=>{
   const r=modal.getBoundingClientRect()
   if(e.target===modal&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))modal.close()
 })
-modal.addEventListener('close',()=>{if(screenTitle.hidden)map.focus({preventScroll:true})})
+modal.addEventListener('close',()=>{
+  if(!modal.open)imported=undefined
+  if(screenTitle.hidden)map.focus({preventScroll:true})
+})
 map.addEventListener('click',e=>{
   if(paused()||!world)return
   const r=map.getBoundingClientRect()

@@ -39,7 +39,7 @@ function harness(memory=new Map(),width=1280) {
     el('creator').onsubmit({preventDefault(){}})
   }
   const snapshot=()=>{events['window:blur']();return load(localStorage).w}
-  return {el,advance,key,release,click,create,snapshot,memory,draws}
+  return {el,advance,key,release,click,create,snapshot,memory,draws,document}
 }
 test('single-file build has no external scripts, styles or runtime requests',()=>{
   assert.doesNotMatch(page,/<script[^>]+src=|<link[^>]+href=|\bfetch\(|XMLHttpRequest|WebSocket|https?:\/\//i)
@@ -92,4 +92,57 @@ test('bad names and cancelled switches cannot replace a world',()=>{
   assert.match(ui.el('error').textContent,/in use/)
   ui.click('cancel')
   assert.deepEqual(ui.snapshot(),original)
+})
+async function chooseSave(ui,world){
+  const raw=JSON.stringify(world)
+  const input=ui.el('import')
+  input.files=[{size:Buffer.byteLength(raw),text:async()=>raw}]
+  await input.onchange()
+}
+test('a rejected import preserves the active world and both save slots in either view',async()=>{
+  for(const ascii of [false,true]){
+    const ui=harness()
+    ui.create('Rowan')
+    if(ascii)ui.click('view')
+    ui.advance(8)
+    ui.click('menu')
+    const current=ui.snapshot(),before=new Map(ui.memory)
+    const bad=structuredClone(current)
+    bad.heroes[0].name='Wrong'
+    bad.terrain[0]=':'+bad.terrain[0].slice(1)
+    await chooseSave(ui,bad)
+    assert.match(ui.el('modal').innerHTML,/Cannot import/)
+    assert.doesNotMatch(ui.el('modal').innerHTML,/confirmImport/)
+    assert.deepEqual(ui.memory,before)
+    ui.click('close')
+    assert.deepEqual(ui.snapshot(),current)
+    ui.advance(1)
+    assert.equal(ui.snapshot().tick,current.tick+1)
+    const restored=harness(ui.memory)
+    restored.click('resume')
+    assert.equal(player(restored.snapshot()).name,'Rowan')
+  }
+})
+test('import stages terrain before confirmation and recovers from a failed canvas allocation',async()=>{
+  const ui=harness()
+  ui.create('Rowan')
+  ui.click('menu')
+  const current=ui.snapshot(),before=new Map(ui.memory)
+  const candidate=structuredClone(current)
+  candidate.heroes[0].name='Mira'
+  const makeCanvas=ui.document.createElement
+  ui.document.createElement=()=>{throw Error('Test canvas unavailable')}
+  await chooseSave(ui,candidate)
+  ui.document.createElement=makeCanvas
+  assert.match(ui.el('modal').innerHTML,/Cannot import/)
+  assert.deepEqual(ui.memory,before)
+  assert.deepEqual(ui.snapshot(),current)
+  await chooseSave(ui,candidate)
+  assert.match(ui.el('modal').innerHTML,/confirmImport/)
+  assert.deepEqual(ui.snapshot(),current)
+  ui.click('confirmImport')
+  assert.deepEqual(ui.snapshot(),candidate)
+  ui.click('view')
+  ui.click('view')
+  assert.deepEqual(ui.snapshot(),candidate)
 })

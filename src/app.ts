@@ -117,12 +117,12 @@ function persist(){
     el('saved').textContent='Unsaved · Export';el('saved').style.color='#ffa686'
   }
 }
-function start(w:World){
+function start(w:World,terrain=background(w,ascii)){
   world=cached=w;shifted=false
   if(modal.open)modal.close()
   screenTitle.hidden=true;el('play').hidden=false
   window.scrollTo(0,0)
-  clearInput();effects=[];base=background(w,ascii)
+  clearInput();effects=[];base=terrain
   const h=player(w)
   const face=canvas('face').getContext('2d')!
   face.clearRect(0,0,16,16);icon(face,factions[h.race].name)
@@ -195,8 +195,9 @@ function frame(now:number){
   }
   requestAnimationFrame(frame)
 }
-function dialog(title:string,body:string){
-  clearInput();persist()
+function dialog(title:string,body:string,checkpoint=true){
+  clearInput()
+  if(checkpoint)persist()
   modal.innerHTML='<button class="x" data-act="close" aria-label="Close">×</button>'+heading(title)+body
   icons(modal)
   if(!modal.open)modal.showModal()
@@ -251,7 +252,7 @@ function exportWorld(){
   a.href=url;a.download='Vale-'+world.seed+'-day-'+day(world)+'.wob.json'
   a.click();setTimeout(()=>URL.revokeObjectURL(url),10000)
 }
-let imported:World|undefined
+let imported:{world:World,terrain:HTMLCanvasElement}|undefined
 const picker=el('import') as HTMLInputElement
 picker.onchange=async()=>{
   const file=picker.files?.[0]
@@ -259,9 +260,14 @@ picker.onchange=async()=>{
   picker.value=''
   try{
     if(file.size>256000)throw Error()
-    imported=decode(await file.text())
-    dialog('Import world','<p>'+html(player(imported).name)+' · Day '+day(imported)+'</p><p>This replaces the current local world. Export any world you want to keep before importing.</p>'+btn('confirmImport','Use imported world','primary'))
-  }catch{imported=undefined;dialog('Cannot import','<p>This save is damaged or incompatible. Your world is unchanged.</p>'+btn('close','Close','primary'))}
+    const candidate=decode(await file.text())
+    // Prepare the map before offering to switch. Neither preview nor rejection rotates saves.
+    imported={world:candidate,terrain:background(candidate,ascii)}
+    dialog('Import world','<p>'+html(player(candidate).name)+' · Day '+day(candidate)+'</p><p>This replaces the current local world. Export any world you want to keep before importing.</p>'+btn('confirmImport','Use imported world','primary'),false)
+  }catch{
+    imported=undefined
+    dialog('Cannot import','<p>The save could not be loaded or drawn. Your world is unchanged.</p>'+btn('close','Close','primary'),false)
+  }
 }
 const moves:Record<string,[number,number]>={w:[0,-1],s:[0,1],a:[-1,0],d:[1,0],arrowup:[0,-1],arrowdown:[0,1],arrowleft:[-1,0],arrowright:[1,0]}
 function action(id:string){
@@ -283,7 +289,7 @@ function action(id:string){
     case 'create':race=0;affinity=0;draft=randomName();showTitle(true);break
     case 'back':showTitle();break
     case 'import':picker.click();break
-    case 'confirmImport':if(imported){start(imported);imported=undefined}break
+    case 'confirmImport':if(imported){start(imported.world,imported.terrain);imported=undefined}break
     case 'export':exportWorld();break
     case 'menu':menu();break
     case 'view':ascii=!ascii;base=background(world!,ascii);draw(performance.now());modal.close();break
@@ -307,7 +313,10 @@ modal.addEventListener('click',e=>{
   const r=modal.getBoundingClientRect()
   if(e.target===modal&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))modal.close()
 })
-modal.addEventListener('close',()=>{if(screenTitle.hidden)map.focus({preventScroll:true})})
+modal.addEventListener('close',()=>{
+  if(!modal.open)imported=undefined
+  if(screenTitle.hidden)map.focus({preventScroll:true})
+})
 map.addEventListener('click',e=>{
   if(paused()||!world)return
   const r=map.getBoundingClientRect()

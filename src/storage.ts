@@ -10,6 +10,9 @@ export function decode(raw:string):World {
   const xy=(p:{x:number,y:number})=>uint(p.x,W-1)&&uint(p.y,H-1)
   check(w.v===1 && w.pack===data.id+'@'+data.version && uint(w.tick,1e12)&&uint(w.seed,4294967295)&&uint(w.rng,4294967295))
   check(Array.isArray(w.terrain)&&w.terrain.length===H&&w.terrain.every(r=>typeof r==='string'&&r.length===W&&/^[#O~.,:=]+$/.test(r)))
+  // The Vale has no exits in v1. Use the same walkability rule as pathfinding.
+  for(let x=0;x<W;x++)check(!open(w,{x,y:0})&&!open(w,{x,y:H-1}))
+  for(let y=1;y<H-1;y++)check(!open(w,{x:0,y})&&!open(w,{x:W-1,y}))
   check(Array.isArray(w.heroes)&&w.heroes.length>=3&&w.heroes.length<=MAX+2)
   check(w.heroes.filter(h=>h.mode==='active').length===1)
   check(new Set(w.heroes.map(h=>h.name.toLowerCase())).size===w.heroes.length)

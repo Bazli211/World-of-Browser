@@ -6,7 +6,7 @@ import {pathToFileURL} from 'node:url'
 import {spawnSync} from 'node:child_process'
 
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8')
-function smoke(){
+async function smoke(){
   const result=document.createElement('output')
   document.body.appendChild(result)
   const q=selector=>{
@@ -20,6 +20,12 @@ function smoke(){
   let t=performance.now()
   function run(n){for(let i=0;i<n;i++)window.gameFrame(t+=100)}
   function fits(){check(document.documentElement.scrollWidth<=innerWidth+1,'Horizontal overflow')}
+  async function chooseSave(w){
+    const picker=q('#import'),transfer=new DataTransfer()
+    transfer.items.add(new File([JSON.stringify(w)],'test.wob.json',{type:'application/json'}))
+    picker.files=transfer.files
+    await picker.onchange()
+  }
   try{
     fits()
     check(q('#logo').getContext('2d').getImageData(0,0,110,40).data.some(v=>v>0),'Logo missing')
@@ -45,6 +51,32 @@ function smoke(){
     check(q('#panel').innerText.includes('Continue journey'),'Save menu failed')
     click('resume')
     check(q('#name').textContent.startsWith('Rowan'),'Resume failed')
+    const {engine,storage,world}=modules
+    const snapshots=()=>JSON.stringify(storage.slots.map(key=>localStorage.getItem(key)))
+    const candidate=engine.createWorld(42,'Mira',0,0)
+    const bad=structuredClone(candidate)
+    bad.terrain[0]=':'+bad.terrain[0].slice(1)
+    bad.terrain[engine.H-1]=bad.terrain.at(-1).slice(0,-1)+':'
+    for(const ascii of [true,false]){
+      // Exercise the real canvas even when the decoder would reject this map.
+      const layer=world.background(bad,ascii)
+      check(layer.getContext('2d').getImageData(0,0,16,16).data.some(v=>v>0),'Empty boundary tile')
+      key('Escape')
+      const before=snapshots()
+      await chooseSave(bad)
+      check(q('dialog h2').textContent==='Cannot import','Open border accepted')
+      check(before===snapshots(),'Rejected import changed saved data')
+      click('close')
+      run(1)
+      check(q('#name').textContent.startsWith('Rowan'),'Active hero replaced')
+      key('Escape');click('view')
+    }
+    key('Escape')
+    await chooseSave(candidate)
+    click('confirmImport')
+    key('Escape');click('view');run(1)
+    check(q('#name').textContent.startsWith('Mira'),'Valid import failed')
+    check(engine.player(storage.load(localStorage).w).name==='Mira','Valid import not saved')
     fits()
     result.textContent='PASS'
   }catch(error){result.textContent=String(error)}
@@ -59,10 +91,10 @@ for(const size of ['1366,768','390,844']){
     writeFileSync(file,instrumented)
     const result=spawnSync(process.env.CHROME_BIN||'google-chrome',[
       '--headless','--disable-gpu','--disable-background-networking','--no-first-run',
-      '--window-size='+size,'--user-data-dir='+join(dir,'profile'),'--dump-dom',pathToFileURL(file).href
+      '--window-size='+size,'--user-data-dir='+join(dir,'profile'),'--virtual-time-budget=5000','--dump-dom',pathToFileURL(file).href
     ],{encoding:'utf8',timeout:30000})
     const status=result.stdout?.match(/<output>(.*?)<\/output>/s)?.[1]
     if(result.status!==0||status!=='PASS')throw Error(status||result.error||result.stderr||'Smoke test did not finish')
-    console.log('PASS · Chrome '+size+' · creation, combat, menus, ASCII, handoff, reclaim and resume')
+    console.log('PASS · Chrome '+size+' · creation, combat, menus, handoff, reclaim, resume, pixel/ASCII edges, rejected and valid imports')
   }finally{rmSync(dir,{recursive:true,force:true,maxRetries:3})}
 }
