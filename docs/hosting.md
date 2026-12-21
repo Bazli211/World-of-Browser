@@ -12,11 +12,35 @@ The server keeps a separate `hosted.wob.json` and saves every five simulated sec
 
 The client submits actions by HTTP POST, then receives a complete snapshot about ten times per second on a low-latency connection. Movement uses the latest input. The browser holds up to 32 discrete commands per seat, assigns a sequence number to the first, and retries until the host acknowledges processing it. An acknowledgement means the command was evaluated under the current game rules. A cooldown or insufficient resources can still prevent its effect. Reloading the same tab uses session storage to resume an outstanding command when available. Run one tab per seat. Restarting the host ends both sessions. Legacy clients get a queue without retry deduplication. The host checks the invitation, origin, protocol, content version and allowed actions. It uses the same game simulation as local play. It accepts no client-supplied world or rewards.
 
-## Trusted LAN testing
+## Quick LAN test (no certificate setup)
 
-To run on another interface, set WOB_HOST to the host's reachable address, WOB_PORT if needed, and WOB_CERT and WOB_KEY to paths for a TLS certificate and matching private key. Use a certificate trusted by both browsers for the address in the invitation. Keep keys and shared saves outside the repository. The server refuses plain HTTP beyond loopback. Only share the friend link with your intended second player.
+Use this optional mode only on a trusted private network where you are authorized to host. HTTP is **unencrypted**: anyone able to observe or modify the traffic can steal an invitation or interfere with the game. Do not use it on public or unapproved networks, expose the port to the internet, or use it for sensitive information. No firewall or network policy is changed by the game.
 
-This is an experimental private room. It has no public lobby, account recovery, moderation, advanced traffic controls or internet deployment setup. Tests exercise loopback. Certificate setup, wireless latency, real device handoff and operation on a public network have not been verified.
+From the repository root on the host computer, run:
+
+```sh
+npm run host -- --lan-test
+```
+
+On Node 22.13.1, this experimental command may also work (Node 24 remains the supported version):
+
+```sh
+node --experimental-strip-types host/server.mjs --lan-test
+```
+
+If several private IPv4 interfaces are available, choose your Wi-Fi or Ethernet address from the displayed list, for example:
+
+```sh
+node --experimental-strip-types host/server.mjs --lan-test 192.168.1.50
+```
+
+Keep the server running. Open the Host link on your own computer and send the Friend link to exactly one friend on the same authorized LAN. They need only their browser, not Node, the repository, a certificate or an account. The server binds only to the selected assigned private IPv4 address, checks the actual connecting device's subnet and HTTP Host, and still checks the private invitation and same-origin commands. Do not bind to a public address or forward the port. If the browser or network blocks the connection, consult the network administrator rather than weakening those controls. Press Ctrl+C to stop and revoke the invitations; regular localhost hosting and HTTPS hosting are unchanged.
+
+## HTTPS LAN hosting (recommended outside brief testing)
+
+To run on another interface with encrypted transport, set WOB_HOST to the host's reachable address, WOB_PORT if needed, and WOB_CERT and WOB_KEY to paths for a TLS certificate and matching private key. Use a certificate trusted by both browsers for the address in the invitation. Keep keys and shared saves outside the repository. The server refuses plain HTTP beyond loopback unless explicitly started with the restricted LAN test option above. Only share the friend link with your intended second player.
+
+This is an experimental private room. It has no public lobby, account recovery, moderation, advanced traffic controls or internet deployment setup. Tests exercise loopback, validate LAN interface/subnet restrictions and attempt a private-interface HTTP test when the runner exposes one. Certificate setup, wireless latency, real device handoff and operation on a public network have not been verified.
 
 ## Switching browsers
 

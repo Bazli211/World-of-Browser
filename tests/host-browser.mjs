@@ -1,14 +1,28 @@
 // Run the hosted build with a live ephemeral room and disposable invitations.
 import {room} from '../host/server.mjs'
+import {lanInterfaces} from '../host/lan.mjs'
 import {mkdtempSync,rmSync} from 'node:fs'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import assert from 'node:assert/strict'
-const game=room(),s=game.server
-s.listen(0,'127.0.0.1')
+let lanTest
+if(process.argv.includes('--lan-test')){
+  try{lanTest=lanInterfaces()[0]}catch(err){
+    if(err.code!=='ERR_SYSTEM_ERROR')throw err
+  }
+  if(!lanTest){
+    console.log('SKIP · LAN Chrome test: no accessible private IPv4 interface')
+    process.exit(0)
+  }
+}
+const game=room({lanTest}),s=game.server
+const address=lanTest?.address??'127.0.0.1'
+s.listen(0,address)
 await once(s,'listening')
+const origin='http://'+address+':'+s.address().port
+if(lanTest)console.log('Testing Chrome on an explicit private IPv4 LAN-test origin')
 const timer=setInterval(game.step,100)
 let handoff=false
 // For the fresh profile only, exercise the same journal button a player would
@@ -34,7 +48,7 @@ s.prependListener('request',(req,res)=>{
 async function visit(seat){
   const dir=mkdtempSync(join(tmpdir(),'wob-host-'))
   try{
-    const url='http://127.0.0.1:'+s.address().port+'/#'+seat.token
+    const url=origin+'/#'+seat.token
     const child=spawn(process.env.CHROME_BIN||'google-chrome',[
       '--headless','--disable-gpu','--disable-background-networking','--no-first-run',
       handoff?'--window-size=390,844':'--window-size=1366,768','--user-data-dir='+dir,'--virtual-time-budget=1000','--dump-dom',url
@@ -50,14 +64,14 @@ async function visit(seat){
       assert.match(html.match(/id="place"[^>]*>([^<]+)/)?.[1]||'',/^Ember Reach$/)
       assert.equal(seat.ack,2,'New profile should continue at sequence 2')
     }
-    console.log('PASS · Chrome hosted seat '+name+(handoff?' · fresh profile reconnect and next command':''))
+    console.log('PASS · '+(lanTest?'LAN-test ':'')+'Chrome hosted seat '+name+(handoff?' · fresh profile reconnect and next command':''))
   }finally{rmSync(dir,{recursive:true,force:true,maxRetries:3})}
 }
 try{
   const results=await Promise.allSettled(game.seats.map(visit))
   for(const item of results)if(item.status==='rejected')throw item.reason
   clearInterval(timer)
-  const seat=game.seats[1],origin='http://127.0.0.1:'+s.address().port
+  const seat=game.seats[1]
   async function send(action={},extra={}){
     const res=await fetch(origin+'/sync',{method:'POST',headers:{origin,authorization:'Bearer '+seat.token,'content-type':'application/json'},
       body:JSON.stringify({protocol:'wob-coop-2',content:'wob.base@1+wob.ember@1',action,...extra})})

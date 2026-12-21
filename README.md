@@ -41,7 +41,7 @@ Export your existing world from the old HTML before changing files. Open the new
 ### Optional ways to play
 
 - **Windows** · Open [Game tests](https://github.com/Bazli211/World-of-Browser/actions/workflows/test.yml) and select the Windows artifact on a successful run, or use Windows PowerShell to run `./desktop/build.ps1` with the .NET Framework compiler installed. The unsigned launcher embeds the offline HTML, extracts it under `%LOCALAPPDATA%\WorldOfBrowser` and opens an Edge app window or the default browser. Browser saves can differ by path. Import your exported world when moving to the launcher.
-- **Private two-player room** · Follow the [hosting guide](docs/hosting.md). The server is optional and uses a separate world.
+- **Private two-player room** · Follow the [hosting guide](docs/hosting.md). The server is optional and uses a separate world. For a brief test on an authorized trusted LAN, `npm run host -- --lan-test` provides an explicitly unencrypted browser-only invitation.
 - **Map creators** · Use the [pack guide](docs/packs.md) and run `npm run pack` to validate content.
 
 ## Develop

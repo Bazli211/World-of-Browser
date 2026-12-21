@@ -7,6 +7,7 @@ import {pathToFileURL} from 'node:url'
 import {createWorld,install,tick,switchHero,command,player} from '../src/engine.ts'
 import {bundled,BASE,ensure} from '../src/regions.ts'
 import {decode} from '../src/storage.ts'
+import {selectLan,allowedLanRequest} from './lan.mjs'
 const token=()=>randomBytes(32).toString('hex')
 const protocol='wob-coop-2'
 const content=BASE+'+'+bundled.id+'@'+bundled.version
@@ -65,8 +66,8 @@ function initial(){
   switchHero(w,{id:1},'auto')
   return w
 }
-export function room({file,cert,key}={}){
-  ensure(!!cert===!!key)
+export function room({file,cert,key,lanTest}={}){
+  ensure(!!cert===!!key&&!(lanTest&&cert),'LAN test mode and TLS are separate options.')
   const w=file&&existsSync(file)?decode(readFileSync(file,'utf8')):initial()
   ensure(w.heroes.length===4&&player(w).id===1&&w.heroes[3].mode==='auto'&&w.regions.length===2&&w.addons.length===0&&
     JSON.stringify(w.regions[1].pack)===JSON.stringify(bundled),'Incompatible hosted world')
@@ -108,7 +109,10 @@ export function room({file,cert,key}={}){
       res.end(text)
     }
     try{
-      if(!cert&&!/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host||''))return reply(403)
+      if(lanTest){
+        if(!allowedLanRequest(req,lanTest))return reply(403)
+      }else if(!cert&&(req.socket.localAddress!=='127.0.0.1'||
+               !/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host||'')))return reply(403)
       if(req.method==='GET'&&req.url==='/')return reply(200,page,'text/html')
       if(req.method!=='POST'||req.url!=='/sync')return reply(404)
       if(req.headers.origin!==(cert?'https://':'http://')+req.headers.host)return reply(403)
@@ -133,13 +137,28 @@ export function room({file,cert,key}={}){
   return {server,seats,step,persist}
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
-  const address=process.env.WOB_HOST||'127.0.0.1',port=Number(process.env.WOB_PORT||8787)
+  const args=process.argv.slice(2)
+  ensure(!args.length||args[0]==='--lan-test'&&args.length<=2,'Usage: node host/server.mjs [--lan-test [private IPv4]]')
+  let lanTest
+  if(args[0]==='--lan-test'){
+    try{lanTest=selectLan(args[1]||process.env.WOB_HOST)}catch(err){
+      console.error(err.message);process.exit(1)
+    }
+  }
+  const address=lanTest?.address||process.env.WOB_HOST||'127.0.0.1',port=Number(process.env.WOB_PORT||8787)
+  ensure(Number.isInteger(port)&&port>=0&&port<=65535,'Invalid WOB_PORT.')
+  ensure(!lanTest||!process.env.WOB_CERT&&!process.env.WOB_KEY,'Do not combine LAN test mode with TLS settings.')
   const cert=process.env.WOB_CERT&&readFileSync(process.env.WOB_CERT)
   const key=process.env.WOB_KEY&&readFileSync(process.env.WOB_KEY)
-  ensure(address==='127.0.0.1'||cert&&key,'A network host requires WOB_CERT and WOB_KEY.')
-  const game=room({file:process.env.WOB_SAVE||'hosted.wob.json',cert,key})
+  ensure(address==='127.0.0.1'||cert&&key||lanTest,'A network host requires WOB_CERT and WOB_KEY, or explicit --lan-test.')
+  const game=room({file:process.env.WOB_SAVE||'hosted.wob.json',cert,key,lanTest})
   game.server.listen(port,address,()=>{
-    for(const [i,s] of game.seats.entries())console.log(i?'Friend':'Host',(cert?'https':'http')+'://'+address+':'+port+'/#'+s.token)
+    if(lanTest){
+      console.log('LAN TEST MODE: unencrypted HTTP. Only use on trusted, authorized private LANs.')
+      console.log('Interface: '+lanTest.name+' ('+lanTest.address+')')
+    }
+    const actualPort=game.server.address().port
+    for(const [i,s] of game.seats.entries())console.log(i?'Friend':'Host',(cert?'https':'http')+'://'+address+':'+actualPort+'/#'+s.token)
     console.log('Private invitations. Stop with Ctrl+C to revoke both links.')
   })
   const timer=setInterval(game.step,100)
