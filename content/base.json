@@ -1,18 +1,108 @@
 {
-  "id":"wob.base", "version":1,
-  "elements":[
-    {"name":"Fire", "skill":"Ember bolt", "effect":"Ignites grass and burns foes.", "color":"#ff9055", "reaction":"burn"},
-    {"name":"Water", "skill":"Tidal lance", "effect":"Slows foes and douses flames.", "color":"#75cdff", "reaction":"chill"},
-    {"name":"Earth", "skill":"Stone spike", "effect":"Roots foes in place.", "color":"#b2d879", "reaction":"root"},
-    {"name":"Air", "skill":"Gale arrow", "effect":"Pushes foes away on impact.", "color":"#9ff4e1", "reaction":"push"}
+  "id": "wob.base",
+  "version": 1,
+  "elements": [
+    {
+      "name": "Fire",
+      "skill": "Ember bolt",
+      "effect": "Ignites grass and burns foes.",
+      "color": "#ff9055",
+      "reaction": "burn",
+      "id": "wob.base:fire"
+    },
+    {
+      "name": "Water",
+      "skill": "Tidal lance",
+      "effect": "Slows foes and douses flames.",
+      "color": "#75cdff",
+      "reaction": "chill",
+      "id": "wob.base:water"
+    },
+    {
+      "name": "Earth",
+      "skill": "Stone spike",
+      "effect": "Roots foes in place.",
+      "color": "#b2d879",
+      "reaction": "root",
+      "id": "wob.base:earth"
+    },
+    {
+      "name": "Air",
+      "skill": "Gale arrow",
+      "effect": "Pushes foes away on impact.",
+      "color": "#9ff4e1",
+      "reaction": "push",
+      "id": "wob.base:air"
+    }
   ],
-  "factions":[
-    {"name":"Human", "title":"Sovereign", "camp":[5,10], "discipline":"Discipline"},
-    {"name":"Demon", "title":"Abyssal Crown", "camp":[29,10], "discipline":"Evolution"}
+  "factions": [
+    {
+      "name": "Human",
+      "title": "Sovereign",
+      "discipline": "Discipline",
+      "id": "wob.base:human"
+    },
+    {
+      "name": "Demon",
+      "title": "Abyssal Crown",
+      "discipline": "Evolution",
+      "id": "wob.base:demon"
+    }
   ],
-  "beasts":[
-    {"name":"Mossling","hp":24,"damage":5,"speed":8,"xp":12,"glyph":"s"},
-    {"name":"Nightwing","hp":32,"damage":7,"speed":5,"xp":16,"glyph":"b"},
-    {"name":"Briar wolf","hp":46,"damage":9,"speed":6,"xp":20,"glyph":"w"}
-  ]
+  "beasts": [
+    {
+      "name": "Mossling",
+      "hp": 24,
+      "damage": 5,
+      "speed": 8,
+      "xp": 12,
+      "glyph": "s",
+      "id": "wob.base:mossling",
+      "sprite": 0
+    },
+    {
+      "name": "Nightwing",
+      "hp": 32,
+      "damage": 7,
+      "speed": 5,
+      "xp": 16,
+      "glyph": "b",
+      "id": "wob.base:nightwing",
+      "sprite": 1
+    },
+    {
+      "name": "Briar wolf",
+      "hp": 46,
+      "damage": 9,
+      "speed": 6,
+      "xp": 20,
+      "glyph": "w",
+      "id": "wob.base:briar-wolf",
+      "sprite": 2
+    }
+  ],
+  "region": {
+    "id": "wob.base:vale",
+    "name": "The Vale",
+    "width": 35,
+    "height": 21,
+    "biome": "forest",
+    "capacity": 16,
+    "camps": [
+      {
+        "x": 5,
+        "y": 10
+      },
+      {
+        "x": 29,
+        "y": 10
+      }
+    ],
+    "pool": [
+      "wob.base:mossling",
+      "wob.base:nightwing",
+      "wob.base:briar-wolf"
+    ],
+    "species": []
+  }
 }

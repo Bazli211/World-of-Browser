@@ -10,6 +10,7 @@
     "check": "node build.mjs --check && npm test",
     "matchups": "node tests/matchups.mjs",
     "browser": "node tests/browser.mjs",
+    "profile": "node tests/performance.mjs",
     "soak": "node tests/soak.mjs"
   }
 }

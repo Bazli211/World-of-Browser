@@ -66,12 +66,12 @@ small,#footer{font:12px/1.4 var(--mono);color:var(--soft)}
 .bars b{display:block;height:100%;background:linear-gradient(#db6256,#99364b)}
 .bars #xp{background:linear-gradient(#799eab,#3c6885)}
 .bars span{position:absolute;inset:0;text-align:center;color:#fff2db;font:bold 12px/18px var(--mono);text-shadow:1px 1px 2px black}
-.time{text-align:right;margin:auto 4px auto auto;flex:0.68}
+.time{min-width:0;text-align:right;margin:auto 4px auto auto;flex:0.68}
 #field{position:relative;border:2px solid #bf8456;box-shadow:0 0 0 3px #1a101b,0 0 0 4px #66404a}
 #map{width:100%;outline:none;cursor:crosshair;touch-action:manipulation}
 #notice{position:absolute;top:6%;left:50%;transform:translateX(-50%);background:#171122ec;box-shadow:0 2px 0 #0004;border:1px solid #c68e60;text-align:center;padding:7px 16px;pointer-events:none;font-size:16px;width:max-content;max-width:90%}
 #notice:empty{display:none}
-#belt{padding:16px 0 10px;gap:8px}
+#belt{flex-wrap:wrap;padding:16px 0 10px;gap:8px}
 #belt button{flex:auto;height:48px;font-size:17px;padding:8px 5px;white-space:nowrap}
 kbd{font:11px var(--mono);padding:2px 5px;border:1px solid #806250;border-bottom-width:2px;background:#181526;color:#edcca1;border-radius:3px}
 #footer{justify-content:space-between;min-height:20px}
@@ -140,7 +140,7 @@ dialog .x{position:absolute;top:12px;right:13px;padding:0;min-height:30px;width:
         <div><b id="hp"></b><span id="hpText"></span></div>
         <div><b id="xp"></b><span id="xpText"></span></div>
       </div>
-      <div class="time"><strong>The Vale</strong><small id="day"></small></div>
+      <div class="time"><strong id="place">The Vale</strong><small id="day"></small></div>
       <button data-act="menu" id="menuButton" aria-label="Pause and settings">Ⅱ <span>Menu</span></button>
     </header>
     <div id="field">
@@ -152,6 +152,7 @@ dialog .x{position:absolute;top:12px;right:13px;padding:0;min-height:30px;width:
       <button data-act="burst" id="burst"></button>
       <button data-act="skills" id="skills"></button>
       <button data-act="crowns" id="crowns"></button>
+      <button data-act="travel" id="travel">Travel <kbd>M</kbd></button>
       <button data-act="legacy" id="legacy">Legacy <kbd>L</kbd></button>
     </div>
     <div id="footer"><span id="tip"></span><span id="saved"></span></div>
@@ -159,18 +160,149 @@ dialog .x{position:absolute;top:12px;right:13px;padding:0;min-height:30px;width:
 </main>
 <dialog id="modal" class="frame"></dialog>
 <input type="file" id="import" hidden accept=".json,application/json">
+<input type="file" id="packInput" hidden accept=".json,application/json">
 <script>"use strict";
 const modules = {};
+modules.regions = (() => {
+const base = {"id":"wob.base","version":1,"elements":[{"name":"Fire","skill":"Ember bolt","effect":"Ignites grass and burns foes.","color":"#ff9055","reaction":"burn","id":"wob.base:fire"},{"name":"Water","skill":"Tidal lance","effect":"Slows foes and douses flames.","color":"#75cdff","reaction":"chill","id":"wob.base:water"},{"name":"Earth","skill":"Stone spike","effect":"Roots foes in place.","color":"#b2d879","reaction":"root","id":"wob.base:earth"},{"name":"Air","skill":"Gale arrow","effect":"Pushes foes away on impact.","color":"#9ff4e1","reaction":"push","id":"wob.base:air"}],"factions":[{"name":"Human","title":"Sovereign","discipline":"Discipline","id":"wob.base:human"},{"name":"Demon","title":"Abyssal Crown","discipline":"Evolution","id":"wob.base:demon"}],"beasts":[{"name":"Mossling","hp":24,"damage":5,"speed":8,"xp":12,"glyph":"s","id":"wob.base:mossling","sprite":0},{"name":"Nightwing","hp":32,"damage":7,"speed":5,"xp":16,"glyph":"b","id":"wob.base:nightwing","sprite":1},{"name":"Briar wolf","hp":46,"damage":9,"speed":6,"xp":20,"glyph":"w","id":"wob.base:briar-wolf","sprite":2}],"region":{"id":"wob.base:vale","name":"The Vale","width":35,"height":21,"biome":"forest","capacity":16,"camps":[{"x":5,"y":10},{"x":29,"y":10}],"pool":["wob.base:mossling","wob.base:nightwing","wob.base:briar-wolf"],"species":[]}}
+const ember = {"id":"wob.ember","version":1,"api":1,"requires":{"wob.base":1},"author":"World of Browser","license":"MIT","region":{"id":"wob.ember:reach","name":"Ember Reach","width":29,"height":17,"biome":"cinder","capacity":12,"camps":[{"x":4,"y":8},{"x":24,"y":8}],"pool":["wob.base:nightwing","wob.base:briar-wolf","wob.ember:imp"],"species":[{"id":"wob.ember:imp","name":"Cinder imp","hp":55,"damage":11,"speed":5,"xp":26,"glyph":"i","sprite":1}],"layout":["#############################","#..,:...~....,:#..,.~..,:...#","#.O.:,.#~.,O..:,.O..~...:,O.#","#:::::::=:::::::::::=:::::::#","#...:...~,....:....,~...:#..#","#,..:.,.~~~~~~=~~~~~~,..:.,.#","#..,:...~#...,:...,.~..,:.#.#","##..:,..~.,.O.:,..#.~...:,..#","#:::::::=:::::::::::=:::::::#","#.#.:...~,....:.O..#~...:...#","#,..:.,.~..#..:.,...~,..:.,.#","#..#:...~~~~~~=~~~~~~..,:...#","#...:,..~.,.#.:,....~...:,..#","#:::::::=:::::::::::=:::::::#","#.O.:...~,.O.#:..O.,~...:.O.#","#,..:#,.~..,..:.,...~,#.:.,.#","#############################"]},"link":{"from":"wob.base:vale","exit":{"x":17,"y":10},"entry":{"x":14,"y":8}}}
+
+const data=base
+const bundled=ember
+const VALE=base.region.id
+const BASE=base.id+'@'+base.version
+const MAX_REGIONS=8
+
+
+
+
+const spec=(r          )=>r.pack?.region??base.region
+const species=(r          ,i       )=>i<base.beasts.length?base.beasts[i]:spec(r).species[i-base.beasts.length]
+const camp=(r          ,i       )=>spec(r).camps[i]
+const dist=(a   ,b   )=>Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))
+const key=(r     ,p   )=>p.y*r.width+p.x
+const tile=(r     ,p   )=>r.terrain[p.y]?.[p.x]||'#'
+const open=(r     ,p   )=>Number.isInteger(p.x)&&Number.isInteger(p.y)&&!'#~O'.includes(tile(r,p))
+function neighbours(r     ,p   ){
+  return [{x:p.x+1,y:p.y},{x:p.x-1,y:p.y},{x:p.x,y:p.y+1},{x:p.x,y:p.y-1}].filter(a=>open(r,a))
+}
+// Each pass visits at most width × height cells. The same flood fill validates pack connectivity.
+function flood(r     ,start   ,end    ){
+  const seen=new Uint8Array(r.width*r.height)
+  const queue                   =[{p:start}]
+  seen[key(r,start)]=1
+  for(const {p,first} of queue)for(const a of neighbours(r,p)){
+    if(seen[key(r,a)])continue
+    seen[key(r,a)]=1
+    if(end&&key(r,a)===key(r,end))return {seen,step:first||a}
+    queue.push({p:a,first:first||a})
+  }
+  return {seen,step:undefined}
+}
+function nextStep(r     ,start   ,end   )              {
+  if(!open(r,end)||!open(r,start)||!dist(start,end))return
+  return flood(r,start,end).step
+}
+function gates(regions            ,id       ){
+  const out                              =[]
+  for(const r of regions)if(r.pack){
+    const l=r.pack.link
+    if(id===l.from)out.push({...l.exit,to:r.id,arrival:l.entry})
+    if(r.id===id)out.push({...l.entry,to:l.from,arrival:l.exit})
+  }
+  return out
+}
+function ensure(ok        ,message='Invalid or incompatible world. No save was changed.')           {
+  if(!ok)throw Error(message)
+}
+function validateTerrain(r     ){
+  ensure(Array.isArray(r.terrain)&&r.terrain.length===r.height&&r.terrain.every(row=>
+    typeof row==='string'&&row.length===r.width&&/^[#O~.,:=]+$/.test(row)))
+  for(let x=0;x<r.width;x++)ensure(!open(r,{x,y:0})&&!open(r,{x,y:r.height-1}))
+  for(let y=1;y<r.height-1;y++)ensure(!open(r,{x:0,y})&&!open(r,{x:r.width-1,y}))
+}
+function only(o       ,props       ){
+  ensure(o&&typeof o==='object'&&!Array.isArray(o))
+  const names=props.split(' ')
+  ensure(Object.keys(o).length===names.length&&names.every(n=>Object.hasOwn(o,n)),'Unexpected or missing pack field.')
+}
+const bounded=(v       ,min       ,max       )=>Number.isSafeInteger(v)&&v>=min&&v<=max
+const label=(s       )=>typeof s==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9 .'-]{0,23}$/.test(s)
+const namespace=(s       )=>typeof s==='string'&&s.length<48&&/^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$/.test(s)
+function catalogue(regions            ){
+  const versions=new Map([[base.id,base.version]])
+  const definitions=new Map               ()
+  const register=(item            )=>{
+    ensure(!definitions.has(item.id),'Duplicate content ID.')
+    definitions.set(item.id,item)
+  }
+  for(const item of [...base.elements,...base.beasts,...base.factions,base.region])register(item)
+  for(const r of regions)if(r.pack){
+    const p=r.pack
+    ensure(!versions.has(p.id),'Pack already installed.')
+    versions.set(p.id,p.version)
+    register(p.region)
+    for(const beast of p.region.species)register(beast)
+  }
+  return {versions,definitions}
+}
+function validatePack(regions            ,p     ){
+  ensure(regions.length<MAX_REGIONS,'Region limit reached.')
+  only(p,'id version api requires author license region link')
+  ensure(namespace(p.id)&&p.api===1&&bounded(p.version,1,9999)&&label(p.author)&&label(p.license),'Incompatible map pack.')
+  const {versions,definitions}=catalogue(regions)
+  ensure(!versions.has(p.id),'Pack already installed.')
+  ensure(p.requires&&typeof p.requires==='object'&&!Array.isArray(p.requires)&&p.requires[base.id]===base.version,'Missing base content.')
+  for(const [id,v] of Object.entries(p.requires))ensure(versions.has(id)&&versions.get(id)===v,'Missing or incompatible dependency.')
+  const d=p.region,l=p.link
+  only(d,'id name width height biome capacity camps pool species layout')
+  only(l,'from exit entry')
+  const parent=regions.find(r=>r.id===l.from)
+  ensure(parent&&Object.hasOwn(p.requires,parent.pack?.id??base.id),'Unknown parent region.')
+  const claim=(id       )=>{
+    ensure(typeof id==='string'&&id.startsWith(p.id+':')&&/^[a-z][a-z0-9-]{0,23}$/.test(id.slice(p.id.length+1))&&!definitions.has(id),'Invalid content ID.')
+    definitions.set(id,{id})
+  }
+  claim(d.id)
+  ensure(label(d.name)&&!regions.some(r=>spec(r).name===d.name)&&['forest','cinder','frost'].includes(d.biome))
+  ensure(bounded(d.width,11,80)&&bounded(d.height,9,48)&&d.width/d.height>=1.15&&d.width/d.height<=2.5&&bounded(d.capacity,1,40))
+  const grid={width:d.width,height:d.height,terrain:d.layout}
+  validateTerrain(grid)
+  ensure(Array.isArray(d.camps)&&d.camps.length===base.factions.length)
+  for(const point of [...d.camps,l.entry,l.exit])only(point,'x y')
+  ensure(open(parent,l.exit)&&open(grid,l.entry)&&d.camps.every(c=>open(grid,c)))
+  ensure(!gates(regions,parent.id).some(g=>dist(l.exit,g)===0),'Gate already occupied.')
+  ensure(spec(parent).camps.every(c=>dist(c,l.exit)>1)&&d.camps.every(c=>dist(c,l.entry)>1)&&dist(d.camps[0],d.camps[1])>2)
+  ensure(flood(parent,camp(parent,0)).seen[key(parent,l.exit)],'Unreachable exit.')
+  const seen=flood(grid,l.entry).seen
+  let room=0
+  for(let y=1;y<d.height-1;y++)for(let x=1;x<d.width-1;x++){
+    if(!open(grid,{x,y}))continue
+    ensure(seen[y*d.width+x],'Isolated walkable cell.')
+    if(d.camps.every(c=>dist(c,{x,y})>=3)&&dist(l.entry,{x,y})>=2)room++
+  }
+  ensure(room>=d.capacity,'Insufficient spawn space.')
+  ensure(Array.isArray(d.species)&&d.species.length<=8&&Array.isArray(d.pool)&&d.pool.length>0&&d.pool.length<=16)
+  for(const b of d.species){
+    only(b,'id name hp damage speed xp glyph sprite')
+    claim(b.id)
+    ensure(label(b.name)&&bounded(b.hp,1,500)&&bounded(b.damage,1,40)&&bounded(b.speed,2,30)&&bounded(b.xp,1,40))
+    ensure(typeof b.glyph==='string'&&/^[a-z]$/.test(b.glyph)&&bounded(b.sprite,0,2))
+  }
+  const allowed=new Set([...base.beasts,...d.species].map(b=>b.id))
+  ensure(d.pool.every(id=>allowed.has(id)),'Missing creature definition.')
+}
+
+return {data,bundled,VALE,BASE,MAX_REGIONS,spec,species,camp,dist,key,tile,open,neighbours,flood,nextStep,gates,ensure,validateTerrain,catalogue,validatePack}
+})();
 modules.engine = (() => {
-// A tick is 100 ms. All simulation state, including pending attacks, is serialisable.
-const base = {"id":"wob.base","version":1,"elements":[{"name":"Fire","skill":"Ember bolt","effect":"Ignites grass and burns foes.","color":"#ff9055","reaction":"burn"},{"name":"Water","skill":"Tidal lance","effect":"Slows foes and douses flames.","color":"#75cdff","reaction":"chill"},{"name":"Earth","skill":"Stone spike","effect":"Roots foes in place.","color":"#b2d879","reaction":"root"},{"name":"Air","skill":"Gale arrow","effect":"Pushes foes away on impact.","color":"#9ff4e1","reaction":"push"}],"factions":[{"name":"Human","title":"Sovereign","camp":[5,10],"discipline":"Discipline"},{"name":"Demon","title":"Abyssal Crown","camp":[29,10],"discipline":"Evolution"}],"beasts":[{"name":"Mossling","hp":24,"damage":5,"speed":8,"xp":12,"glyph":"s"},{"name":"Nightwing","hp":32,"damage":7,"speed":5,"xp":16,"glyph":"b"},{"name":"Briar wolf","hp":46,"damage":9,"speed":6,"xp":20,"glyph":"w"}]}
+// One deterministic 100 ms tick. Positions belong to exactly one local grid.
+const { data, BASE, VALE, spec, species, camp, gates, dist, key, tile, open, nextStep, neighbours, flood, validatePack, ensure } = modules.regions
 
-const W = 35
-const H = 21
-const HZ = 10
-const MAX = 8
-const data = base
-const { factions, elements, beasts } = data
+
+const HZ=10
+const MAX=8
+const {factions,elements}=data
 
 
 
@@ -187,101 +319,139 @@ const { factions, elements, beasts } = data
 
 
 
-const dist = (a   ,b   ) => Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))
-const key = (p   ) => p.y * W + p.x
-const tile = (w      ,p   ) => w.terrain[p.y]?.[p.x] || '#'
-const open = (w      ,p   ) => !'#~O'.includes(tile(w,p))
-const player = (w      ) => w.heroes.find(h=>h.mode==='active')
-const maxHP = (h     ) => 90 + 10*h.level + h.guard*20
-const needed = (h     ) => 32 + 12*h.level
-const day = (w      ) => 1 + Math.floor(w.tick/600)
-const ready = (w      ,h     ) => h.mode!=='dormant' && h.level>=3 && h.trial<=w.tick
-const atCamp = (h     ) => dist(h,camp(h.faction))<=1
-const camp = (i       ) => ({x:factions[i].camp[0], y:factions[i].camp[1]})
-const validName = (s       ) => typeof s==='string' && /^[\p{L}\p{N}][\p{L}\p{N} '\-]{0,15}$/u.test(s) && s===s.trim()
-const announce = (w      ,msg       ) => {
+
+
+
+
+
+const player=(w      )=>w.heroes.find(h=>h.mode==='active')
+const region=(w      ,h=player(w))=>w.regions.find(r=>r.id===h.regionId)
+const maxHP=(h     )=>90+10*h.level+h.guard*20+(h.path==='ward'?35:0)
+const needed=(h     )=>32+12*h.level
+const day=(w      )=>1+Math.floor(w.tick/600)
+const ready=(w      ,h     )=>h.mode!=='dormant'&&h.level>=3&&h.trial<=w.tick
+const atCamp=(r       ,h     )=>dist(h,camp(r,h.faction))<=1
+const validName=(s       )=>typeof s==='string'&&/^[\p{L}\p{N}][\p{L}\p{N} '\-]{0,15}$/u.test(s)&&s===s.trim()
+const announce=(w      ,msg       )=>{
   w.news.unshift({time:w.tick,msg})
-  if(w.news.length>80) w.news.pop()
+  if(w.news.length>80)w.news.pop()
 }
-function random(w      , n       ) {
-  w.rng = (Math.imul(1664525,w.rng)+1013904223)>>>0
-  return Math.floor(w.rng / 4294967296 * n)
+function remember(h     ,msg       ){
+  h.memories.unshift(msg)
+  if(h.memories.length>6)h.memories.pop()
 }
-function makeTerrain(w      ) {
-  for(let y=0;y<H;y++) {
-    const river=17 + Math.round(1.65*Math.sin(y*.49))
+function random(r       ,n       ){
+  r.rng=(Math.imul(1664525,r.rng)+1013904223)>>>0
+  return Math.floor(r.rng/4294967296*n)
+}
+function initRegion(seed       ,pack          )       {
+  const d=pack?.region??data.region
+  return {id:d.id,pack,width:d.width,height:d.height,seed,rng:seed,clock:0,
+    terrain:pack?[...pack.region.layout]:[],beasts:[],bolts:[],patches:[],influence:factions.map(()=>0),controller:-1}
+}
+// The original generator stays pinned to the base content. Installed regions carry their own layouts.
+function makeVale(r       ){
+  const {width,height}=r
+  const midX=Math.floor(width/2),midY=Math.floor(height/2),a=camp(r,0),b=camp(r,1)
+  for(let y=0;y<height;y++){
+    const river=midX+Math.round(1.65*Math.sin(y*.49))
     let row=''
-    for(let x=0;x<W;x++){
-      const r=random(w,100)
-      const crossing = [5,10,15].includes(y)
-      const lane = (crossing && x>=5 && x<=29) || ((x===5||x===29) && y>=5 && y<=15)
-      const near = dist({x,y},camp(0))<=3 || dist({x,y},camp(1))<=3
-      row += (!x||!y||x===W-1||y===H-1) ? '#' :
-        Math.abs(x-river)<=(y%6===2?1:0) || x===river+1 ? (crossing?'=':'~') :
-        lane ? ':' : near ? '.' : r<10 ? '#' : r<14 ? 'O' : r<44 ? ',' : '.'
+    for(let x=0;x<width;x++){
+      const n=random(r,100)
+      const crossing=[midY-5,midY,midY+5].includes(y)
+      const lane=(crossing&&x>=a.x&&x<=b.x)||((x===a.x||x===b.x)&&Math.abs(y-midY)<=5)
+      const near=dist({x,y},a)<=3||dist({x,y},b)<=3
+      row+=(!x||!y||x===width-1||y===height-1)?'#':
+        Math.abs(x-river)<=(y%6===2?1:0)||x===river+1?(crossing?'=':'~'):
+        lane?':':near?'.':n<10?'#':n<14?'O':n<44?',':'.'
     }
-    w.terrain.push(row)
+    r.terrain.push(row)
   }
-  // Fill isolated clearings so enemies can never spawn in an inaccessible pocket.
-  const visited = new Set([key(camp(0))]), q = [camp(0)]
-  for (const p of q) for (const a of neighbours(w,p)) {
-    if(!visited.has(key(a))) {visited.add(key(a));q.push(a)}
-  }
-  w.terrain=w.terrain.map((row,y)=>[...row].map((v,x)=>open(w,{x,y})&&!visited.has(y*W+x)?'#':v).join(''))
+  const {seen}=flood(r,a)
+  r.terrain=r.terrain.map((row,y)=>[...row].map((v,x)=>open(r,{x,y})&&!seen[y*width+x]?'#':v).join(''))
 }
-function hero(id       ,name       ,race       ,affinity       ,owned=true)      {
-  return {id,name,race,faction:race,affinity,owned,mode:owned?'active':'auto',...camp(race),
+function legacyFields(id       ){
+  return {regionId:VALE,persona:id===2?'Warden':id===3?'Hunter':'Explorer',journey:'',nextTrip:150+id*30,visits:0,
+    mastery:0,path:'',ore:0,gold:0,potions:0,blade:0,renown:0,contract:null,memories:[]            }
+}
+function hero(home       ,id       ,name       ,race       ,affinity       ,owned=true)      {
+  return {id,name,race,faction:race,affinity,owned,mode:owned?'active':'auto',...camp(home,race),
     level:1,xp:0,kills:0,points:0,power:0,guard:0,hp:100,move:0,cooldown:0,burst:0,
-    trial:0,wins:0,falls:0,face:race?-1:1}
+    trial:0,wins:0,falls:0,face:race?-1:1,...legacyFields(id)}
 }
-function spawn(w      ,b      ,first=false) {
+function spawn(w      ,r       ,b      ,first=false){
+  const d=spec(r),a=camp(r,0),z=camp(r,1)
   let p
-  if(first && b.id<4) p=[{x:9,y:10},{x:25,y:10},{x:5,y:6},{x:29,y:14}][b.id]
-  else {
-    let tries=0
-    do {
-      p={x:1+random(w,W-2),y:1+random(w,H-2)}
-      if(++tries>100){ b.spawn=w.tick+10;return }
-    } while(!open(w,p) || dist(p,camp(0))<3 || dist(p,camp(1))<3 ||
-      w.heroes.some(h=>h.mode!=='dormant' && dist(p,h)<3) || w.beasts.some(a=>a!==b && !a.spawn && dist(p,a)<2))
+  if(first&&!r.pack&&b.id<4)p=[{x:a.x+4,y:a.y},{x:z.x-4,y:z.y},{x:a.x,y:a.y-4},{x:z.x,y:z.y+4}][b.id]
+  const free=(v   ,gap       )=>open(r,v)&&d.camps.every(c=>dist(v,c)>=3)&&
+    (!r.pack||dist(v,r.pack.link.entry)>=2)&&
+    !w.heroes.some(h=>h.regionId===r.id&&h.mode!=='dormant'&&dist(v,h)<gap)&&
+    !r.beasts.some(a=>a!==b&&!a.spawn&&dist(v,a)<Math.min(2,gap))
+  for(let n=0;!p&&n<100;n++){
+    const v={x:1+random(r,r.width-2),y:1+random(r,r.height-2)}
+    if(free(v,3))p=v
   }
-  const kind=first && b.id<4?0:random(w,beasts.length)
-  Object.assign(b,p,{kind,hp:beasts[kind].hp,move:w.tick+10+random(w,20),strike:0,spawn:0,rooted:0,chilled:0,burned:0,source:0})
+  if(!p&&first)for(let i=0;!p&&i<r.width*r.height;i++){
+    const v={x:i%r.width,y:Math.floor(i/r.width)}
+    if(free(v,1))p=v
+  }
+  if(!p){ensure(!first,'No room for creatures.');b.spawn=r.clock+10;return}
+  const type=first&&!r.pack&&b.id<4?0:random(r,d.pool.length)
+  const kind=[...data.beasts,...d.species].findIndex(a=>a.id===d.pool[type])
+  Object.assign(b,p,{kind,hp:species(r,kind).hp,move:r.clock+10+random(r,20),strike:0,spawn:0,rooted:0,chilled:0,burned:0,source:0})
 }
-function createWorld(seed       ,name       ,race       ,affinity       )       {
-  if(!validName(name)||!factions[race]||!elements[affinity]) throw Error('Check the character details.')
-  const w       = {v:1,pack:base.id+'@'+base.version,seed:seed>>>0,rng:seed>>>0,tick:0,terrain:[],
-    heroes:[hero(1,name,race,affinity),hero(2,name.toLowerCase()==='liora'?'Aster':'Liora',0,1,false),hero(3,name.toLowerCase()==='vex'?'Nox':'Vex',1,2,false)],
-    beasts:[],crowns:[0,0],news:[],bolts:[],patches:[]}
-  makeTerrain(w)
+function populate(w      ,r       ){
+  for(let id=0;id<spec(r).capacity;id++){
+    const b={id}
+    spawn(w,r,b,true)
+    r.beasts.push(b)
+  }
+}
+function createWorld(seed       ,name       ,race       ,affinity       ,worldId='world-'+(seed>>>0))      {
+  ensure(validName(name)&&factions[race]&&elements[affinity],'Check the character details.')
+  const home=initRegion(seed>>>0,null)
+  makeVale(home)
+  const w      ={v:2,worldId,pack:BASE,seed:seed>>>0,tick:0,regions:[home],pactUntil:0,
+    heroes:[hero(home,1,name,race,affinity),hero(home,2,name.toLowerCase()==='liora'?'Aster':'Liora',0,1,false),hero(home,3,name.toLowerCase()==='vex'?'Nox':'Vex',1,2,false)],
+    crowns:factions.map(()=>0),news:[]}
   Object.assign(w.heroes[1],{x:11,y:5})
   Object.assign(w.heroes[2],{x:23,y:15})
-  for(let i=0;i<16;i++){const b={id:i}         ; spawn(w,b,true);w.beasts.push(b)}
+  populate(w,home)
   announce(w,name+' entered the Vale. Both crowns are unclaimed.')
   return w
 }
-function switchHero(w      , choice                                                      , leave                 ) {
+function install(w      ,pack     ){
+  validatePack(w.regions,pack)
+  let seed=w.seed
+  for(const ch of pack.region.id)seed=(Math.imul(seed,31)+ch.charCodeAt(0))>>>0
+  const r=initRegion(seed,structuredClone(pack))
+  populate(w,r)
+  w.regions.push(r)
+  announce(w,spec(r).name+' joined the world.')
+  return r
+}
+function switchHero(w      ,choice                                                      ,leave                 ){
   const old=player(w)
-  if(leave!=='auto'&&leave!=='dormant') return false
+  if(leave!=='auto'&&leave!=='dormant')return false
   let next
-  if('id' in choice) {
-    const found=w.heroes.find(h=>h.id===choice.id && h.owned && h!==old)
-    if(!found) return false
+  if('id' in choice){
+    const found=w.heroes.find(h=>h.id===choice.id&&h.owned&&h!==old)
+    if(!found)return false
     next=found
-  } else {
+  }else{
     const {name,race,affinity}=choice
-    if(!validName(name)||!factions[race]||!elements[affinity]||w.heroes.length>=MAX+2||
-      w.heroes.some(h=>h.name.toLowerCase()===name.toLowerCase())) return false
-    next=hero(w.heroes.length+1,name,race,affinity)
+    if(!validName(name)||!factions[race]||!elements[affinity]||w.heroes.length>=MAX+2||w.heroes.some(h=>h.name.toLowerCase()===name.toLowerCase()))return false
+    next=hero(w.regions[0],w.heroes.length+1,name,race,affinity)
     w.heroes.push(next)
   }
   old.mode=leave
-  if(leave==='dormant') {
-    // Revoke pending damage and rewards along with the controller.
-    w.bolts=w.bolts.filter(b=>b.owner!==old.id)
-    w.patches=w.patches.filter(p=>p.owner!==old.id)
-    for(const b of w.beasts) if(b.source===old.id){b.burned=0;b.source=0}
-    if(w.crowns[old.faction]===old.id) {
+  if(leave==='dormant'){
+    for(const r of w.regions){
+      r.bolts=r.bolts.filter(b=>b.owner!==old.id)
+      r.patches=r.patches.filter(p=>p.owner!==old.id)
+      for(const b of r.beasts)if(b.source===old.id){b.burned=0;b.source=0}
+    }
+    if(w.crowns[old.faction]===old.id){
       w.crowns[old.faction]=0
       announce(w,old.name+' relinquished the '+factions[old.faction].title+' title.')
     }
@@ -290,8 +460,8 @@ function switchHero(w      , choice                                             
   announce(w,old.name+(leave==='auto'?' now roams freely. ':' rests in safety. ')+next.name+' takes the lead.')
   return true
 }
-function upgrade(h     ,skill                ) {
-  if(h.mode==='dormant'||h.points<1||skill==='power'&&h.power>=4||!['power','guard'].includes(skill)) return false
+function upgrade(h     ,skill                ){
+  if(h.mode==='dormant'||h.points<1||skill==='power'&&h.power>=4||!['power','guard'].includes(skill))return false
   h.points--;h[skill]++
   if(skill==='guard')h.hp+=20
   return true
@@ -299,7 +469,7 @@ function upgrade(h     ,skill                ) {
 function trial(w      ,h     ) {
   if(!w.heroes.includes(h)||!ready(w,h)||w.crowns[h.faction]===h.id) return ''
   const rival=w.heroes.find(a=>a.id===w.crowns[h.faction])
-  const score=(a     )=> 3*Math.min(10,a.level)+2*Math.min(10,a.guard+a.power)+random(w,20)
+  const score=(a     )=> 3*Math.min(10,a.level)+2*Math.min(10,a.guard+a.power)+random(region(w,h),20)
   const won=!rival||score(h)>score(rival)
   const title=factions[h.faction].title
   h.trial=w.tick+300
@@ -313,55 +483,59 @@ function trial(w      ,h     ) {
   announce(w,msg)
   return msg
 }
-function neighbours(w      ,p   ){
-  return [{x:p.x+1,y:p.y},{x:p.x-1,y:p.y},{x:p.x,y:p.y+1},{x:p.x,y:p.y-1}].filter(a=>open(w,a))
-}
-function nextStep(w      ,start   ,end   )              {
-  if(!open(w,end)||!open(w,start)||dist(start,end)===0)return
-  const seen=new Uint8Array(W*H)
-  const q                   =[{p:start}]
-  seen[key(start)]=1
-  for(const {p,first} of q)for(const a of neighbours(w,p)){
-    if(seen[key(a)])continue
-    if(key(a)===key(end))return first||a
-    seen[key(a)]=1
-    q.push({p:a,first:first||a})
-  }
-}
 // Projectiles travel one tile per tick along an integer line. Trees and rocks block sight.
-function line(w      ,a   ,b   ) {
+function line(r       ,a   ,b   ) {
   const steps=dist(a,b),path     =[]
   for(let i=1;i<=steps;i++){
     const p={x:Math.round(a.x+(b.x-a.x)*i/steps),y:Math.round(a.y+(b.y-a.y)*i/steps)}
-    if('#O'.includes(tile(w,p)))return []
+    if('#O'.includes(tile(r,p)))return []
     path.push(p)
   }
   return steps?path:[{x:a.x,y:a.y}]
 }
-function candidates(w      ,h     ) {
-  return w.beasts.filter(b=>!b.spawn).sort((a,b)=>dist(a,h)-dist(b,h))
+function candidates(r       ,h     ){
+  return r.beasts.filter(b=>!b.spawn).sort((a,b)=>dist(a,h)-dist(b,h))
 }
-function brain(w      ,h     )        {
+function brain(w      ,r       ,h     )       {
   if(h.points)upgrade(h,h.power<4&&h.power<=h.guard?'power':'guard')
-  if(ready(w,h) && w.tick%50===h.id)trial(w,h)
-  if(w.tick%24!==h.id%24)return {}
-  if(h.hp<maxHP(h)*.32||atCamp(h)&&h.hp<maxHP(h)*.85)return {goal:camp(h.faction),attack:true}
-  const enemies=candidates(w,h)
+  if(ready(w,h)&&r.clock%50===h.id)trial(w,h)
+  if(w.tick>=h.nextTrip&&!h.journey&&w.regions.length>1){
+    const exits=gates(w.regions,r.id)
+    const destination=exits[(h.visits+h.id)%exits.length]
+    if(destination)h.journey=destination.to
+  }
+  if(h.journey)return {travel:h.journey,attack:true}
+  if(r.clock%24!==h.id%24)return {}
+  const retreat=h.persona==='Warden'?.50:h.persona==='Hunter'?.23:.32
+  if(h.hp<maxHP(h)*retreat||atCamp(r,h)&&h.hp<maxHP(h)*.85)return {goal:camp(r,h.faction),attack:true}
+  const enemies=candidates(r,h)
   return {prey:enemies[0]?.id,attack:true,burst:enemies.filter(b=>dist(h,b)<=3).length>=2}
 }
 function move(p   ,target   ){p.x=target.x;p.y=target.y}
-function execute(w      ,h     ,a       ,fx         ) {
+function execute(w      ,r       ,h     ,a       ,fx         ){
   const npc=h.mode==='auto'
-  if(atCamp(h)&&w.tick%5===0)h.hp=Math.min(maxHP(h),h.hp+10)
-  const prey=a.prey===undefined?undefined:w.beasts.find(b=>b.id===a.prey&&!b.spawn)
+  if(atCamp(r,h)&&r.clock%5===0)h.hp=Math.min(maxHP(h),h.hp+10)
+  const prey=a.prey===undefined?undefined:r.beasts.find(b=>b.id===a.prey&&!b.spawn)
+  const gate=a.travel?gates(w.regions,r.id).find(g=>g.to===a.travel):undefined
   if(h.move<=w.tick){
     let step
     if(a.dx||a.dy){
       const dx=a.dx||0,dy=a.dy||0
       const p={x:h.x+dx,y:h.y+dy}
-      if(Number.isInteger(dx)&&Number.isInteger(dy)&&Math.abs(dx)+Math.abs(dy)===1&&open(w,p))step=p
-    }else if(prey && (dist(h,prey)>5||!line(w,h,prey).length))step=nextStep(w,h,prey)
-    else if(a.goal)step=nextStep(w,h,a.goal)
+      if(Number.isInteger(dx)&&Number.isInteger(dy)&&Math.abs(dx)+Math.abs(dy)===1&&open(r,p))step=p
+    }else if(gate){
+      if(!dist(h,gate)){
+        const dest=w.regions.find(t=>t.id===gate.to)
+        if(!dest||!open(dest,gate.arrival))return
+        move(h,gate.arrival);h.regionId=dest.id;h.visits++;h.journey='';h.move=w.tick+2
+        h.nextTrip=w.tick+(h.persona==='Warden'?1100:h.persona==='Hunter'?800:500)
+        remember(h,'Visited '+spec(dest).name+' on day '+day(w))
+        announce(w,h.name+' crossed into '+spec(dest).name+'.')
+        return
+      }
+      step=nextStep(r,h,gate)
+    }else if(prey&&(dist(h,prey)>5||!line(r,h,prey).length))step=nextStep(r,h,prey)
+    else if(a.goal)step=nextStep(r,h,a.goal)
     if(step){
       h.face=Math.sign(step.x-h.x)||h.face
       move(h,step)
@@ -371,14 +545,14 @@ function execute(w      ,h     ,a       ,fx         ) {
   if(a.burst&&h.burst<=w.tick){
     h.burst=w.tick+60
     fx.push({x:h.x,y:h.y,label:'',kind:'burst',tint:elements[h.affinity].color})
-    for(const b of candidates(w,h))if(dist(h,b)<=3 && line(w,h,b).length)impact(w,b,h,fx,true)
+    for(const b of candidates(r,h))if(dist(h,b)<=3&&line(r,h,b).length)impact(w,r,b,h,fx,true)
   }
   if((a.attack||prey)&&h.cooldown<=w.tick){
-    const b=prey&&!prey.spawn?prey:candidates(w,h).find(b=>dist(h,b)<=6&&line(w,h,b).length)
-    if(b&&dist(h,b)<=6) {
-      const path=line(w,h,b)
+    const b=prey&&!prey.spawn?prey:candidates(r,h).find(b=>dist(h,b)<=6&&line(r,h,b).length)
+    if(b&&dist(h,b)<=6){
+      const path=line(r,h,b)
       if(path.length){
-        w.bolts.push({path,owner:h.id,target:b.id})
+        r.bolts.push({path,owner:h.id,target:b.id,origin:{x:h.x,y:h.y}})
         h.cooldown=w.tick+6
         h.face=Math.sign(b.x-h.x)||h.face
         if(!npc)fx.push({x:h.x,y:h.y,label:'',kind:'cast',tint:elements[h.affinity].color})
@@ -386,134 +560,184 @@ function execute(w      ,h     ,a       ,fx         ) {
     }
   }
 }
-function damage(w      ,b      ,h     ,n       ,fx         ){
+function damage(w      ,r       ,b      ,h     ,n       ,fx         ){
   if(b.spawn||h.mode==='dormant')return
   b.hp-=n
   fx.push({x:b.x,y:b.y,label:'−'+n,tint:elements[h.affinity].color,kind:'hit'})
   if(b.hp>0)return
-  b.hp=0;b.spawn=w.tick+34
-  const xp=beasts[b.kind].xp
+  b.hp=0;b.spawn=r.clock+34
+  const xp=species(r,b.kind).xp
   h.kills++;h.xp+=xp
-  fx.push({x:h.x,y:h.y,label:'+'+xp+' XP',tint:'#ffe093',kind:'xp'})
+  if(r.id===h.regionId)fx.push({x:h.x,y:h.y,label:'+'+xp+' XP',tint:'#ffe093',kind:'xp'})
   if(h.xp>=needed(h)) {
     h.xp-=needed(h)
     h.level++;h.points++;h.hp=maxHP(h)
     announce(w,h.name+' reached level '+h.level+(h.level===3?' and can claim a crown!':'.'))
-    fx.push({x:h.x,y:h.y,label:'Level '+h.level+'!',tint:'#fff1a5',kind:'level'})
+    if(r.id===h.regionId)fx.push({x:h.x,y:h.y,label:'Level '+h.level+'!',tint:'#fff1a5',kind:'level'})
   }
 }
-function impact(w      ,b      ,h     ,fx         ,burst=false){
+function impact(w      ,r       ,b      ,h     ,fx         ,burst=false,origin   =h){
   const effect=elements[h.affinity].reaction
   if(effect==='burn'){
-    b.burned=w.tick+20;b.source=h.id
-    if(tile(w,b)===',' && !w.patches.some(p=>key(p)===key(b)))
-      w.patches.push({x:b.x,y:b.y,end:w.tick+35,owner:h.id})
+    b.burned=r.clock+20;b.source=h.id
+    if(tile(r,b)===',' && !r.patches.some(p=>key(r,p)===key(r,b)))
+      r.patches.push({x:b.x,y:b.y,end:r.clock+35,owner:h.id})
   }else if(effect==='chill'){
-    if(b.burned>w.tick)fx.push({x:b.x,y:b.y,label:'Steam',kind:'mist',tint:'#e3f5ff'})
-    b.chilled=w.tick+30;b.burned=0
-    w.patches=w.patches.filter(p=>dist(p,b)>1)
-  }else if(effect==='root')b.rooted=w.tick+16
+    if(b.burned>r.clock)fx.push({x:b.x,y:b.y,label:'Steam',kind:'mist',tint:'#e3f5ff'})
+    b.chilled=r.clock+30;b.burned=0
+    r.patches=r.patches.filter(p=>dist(p,b)>1)
+  }else if(effect==='root')b.rooted=r.clock+16
   else if(effect==='push'){
-    const p={x:b.x+Math.sign(b.x-h.x),y:b.y+Math.sign(b.y-h.y)}
-    if(open(w,p))move(b,p)
+    const p={x:b.x+Math.sign(b.x-origin.x),y:b.y+Math.sign(b.y-origin.y)}
+    if(open(r,p))move(b,p)
   }
-  const bonus=h.race===0 && dist(h,b)>=4 || h.race===1 && dist(h,b)<=2
-  damage(w,b,h,(burst?20:12)+Math.min(12,h.power*3)+(bonus?3:0),fx)
+  const bonus=h.race===0 && dist(origin,b)>=4 || h.race===1 && dist(origin,b)<=2
+  damage(w,r,b,h,(burst?20:12)+Math.min(12,h.power*3)+(bonus?3:0),fx)
 }
-function monster(w      ,b      ,fx         ) {
-  if(b.spawn){if(w.tick>=b.spawn)spawn(w,b);return}
-  if(w.tick%5===0) {
-    const patch=w.patches.find(p=>key(p)===key(b))
-    const owner=patch?.owner || (b.burned>w.tick?b.source:0)
-    if(owner)damage(w,b,w.heroes[owner-1],3,fx)
+function monster(w      ,r       ,b      ,fx         ) {
+  if(b.spawn){if(r.clock>=b.spawn)spawn(w,r,b);return}
+  if(r.clock%5===0) {
+    const patch=r.patches.find(p=>key(r,p)===key(r,b))
+    const owner=patch?.owner || (b.burned>r.clock?b.source:0)
+    if(owner)damage(w,r,b,w.heroes[owner-1],3,fx)
     if(b.spawn)return
   }
-  if(b.move>w.tick&&b.strike>w.tick)return
-  const victim=w.heroes.filter(h=>h.mode!=='dormant'&&!atCamp(h)&&dist(h,b)<=6)
+  if(b.move>r.clock&&b.strike>r.clock)return
+  const victim=w.heroes.filter(h=>h.regionId===r.id&&h.mode!=='dormant'&&!atCamp(r,h)&&dist(h,b)<=6)
     .sort((a,c)=>dist(b,a)-dist(b,c))[0]
   if(victim && dist(victim,b)<=1) {
-    if(w.tick<b.strike)return
-    const n=beasts[b.kind].damage+Math.min(8,Math.floor(victim.level/2))
+    if(r.clock<b.strike)return
+    const n=species(r,b.kind).damage+Math.min(8,Math.floor(victim.level/2))
     victim.hp-=n
-    b.strike=w.tick+11
+    b.strike=r.clock+11
     fx.push({x:victim.x,y:victim.y,label:'−'+n,kind:'wound',tint:'#ff8372'})
     if(victim.hp<=0) {
       victim.falls++;victim.hp=maxHP(victim)
-      move(victim,camp(victim.faction))
+      move(victim,camp(r,victim.faction))
       announce(w,victim.name+' fell in battle and recovered at camp.')
     }
     return
   }
-  if(b.move>w.tick||b.rooted>w.tick)return
-  b.move=w.tick+beasts[b.kind].speed*(b.chilled>w.tick?2:1)
-  const options=neighbours(w,b)
-  const step=victim?nextStep(w,b,victim):options[random(w,options.length)]
-  if(step&&dist(step,camp(0))>1&&dist(step,camp(1))>1 &&
-     !w.beasts.some(a=>a!==b&&!a.spawn&&key(a)===key(step)))move(b,step)
+  if(b.move>r.clock||b.rooted>r.clock)return
+  b.move=r.clock+species(r,b.kind).speed*(b.chilled>r.clock?2:1)
+  const options=neighbours(r,b)
+  const step=victim?nextStep(r,b,victim):options[random(r,options.length)]
+  if(step&&dist(step,camp(r,0))>1&&dist(step,camp(r,1))>1 &&
+     !r.beasts.some(a=>a!==b&&!a.spawn&&key(r,a)===key(r,step)))move(b,step)
 }
-function tick(w      ,input       ={})          {
+// Region clocks slow down together with local creatures, travel and projectiles.
+// Freeze the set of actors before movement so a gate crossing never grants a second turn.
+function tick(w      ,input       ={},guests=new Map               ())         {
   w.tick++
-  const fx         =[]
-  w.patches=w.patches.filter(p=>p.end>w.tick)
-  for(const h of w.heroes)if(h.mode!=='dormant')execute(w,h,h.mode==='auto'?brain(w,h):input,fx)
-  w.bolts=w.bolts.filter(bolt=>{
-    const h=w.heroes[bolt.owner-1],p=bolt.path.shift()
-    const target=w.beasts[bolt.target]
-    const b=w.beasts.find(b=>!b.spawn&&key(p)===key(b)) ||
-      (!bolt.path.length && !target.spawn && dist(target,p)<=1?target:undefined)
-    fx.push({...p,kind:'bolt',tint:elements[h.affinity].color,label:''})
-    if(b)impact(w,b,h,fx)
-    return !b && bolt.path.length>0
-  })
-  for(const b of w.beasts)monster(w,b,fx)
-  return fx
+  const lead=player(w),view=lead.regionId
+  const groups=new Map               ()
+  for(const h of w.heroes)if(h.mode!=='dormant'){
+    if(!groups.has(h.regionId))groups.set(h.regionId,[])
+    groups.get(h.regionId) .push(h)
+  }
+  const visible         =[]
+  for(const r of w.regions){
+    const actors=groups.get(r.id)??[]
+    if(r.id!==view&&!actors.some(h=>guests.has(h.id))&&w.tick%4)continue
+    const fx         =r.id===view?visible:[]
+    r.clock++
+    r.patches=r.patches.filter(p=>p.end>r.clock)
+    for(const h of actors)execute(w,r,h,guests.get(h.id)??(h.mode==='auto'?brain(w,r,h):input),fx)
+    r.bolts=r.bolts.filter(bolt=>{
+      const h=w.heroes[bolt.owner-1],p=bolt.path.shift()
+      const target=r.beasts[bolt.target]
+      const b=r.beasts.find(b=>!b.spawn&&key(r,p)===key(r,b))||
+        (!bolt.path.length&&!target.spawn&&dist(target,p)<=1?target:undefined)
+      fx.push({...p,kind:'bolt',tint:elements[h.affinity].color,label:''})
+      if(b)impact(w,r,b,h,fx,false,bolt.origin)
+      return !b&&bolt.path.length>0
+    })
+    for(const b of r.beasts)monster(w,r,b,fx)
+  }
+  return lead.regionId===view?visible:[]
 }
 
-return {W,H,HZ,MAX,data,dist,key,tile,open,player,maxHP,needed,day,ready,atCamp,camp,validName,createWorld,switchHero,upgrade,trial,nextStep,tick}
+return {HZ,MAX,player,region,maxHP,needed,day,ready,atCamp,validName,announce,remember,initRegion,legacyFields,createWorld,install,switchHero,upgrade,trial,tick}
 })();
 modules.storage = (() => {
-const { W, H, MAX, data, maxHP, needed, validName, open } = modules.engine
+const { data, BASE, VALE, MAX_REGIONS, open, spec, camp, species, gates, validatePack, validateTerrain, ensure } = modules.regions
+const { MAX, maxHP, needed, validName, initRegion, legacyFields } = modules.engine
 
 
-const slots=['wob.vale.v1.a','wob.vale.v1.b']
+
+const slots=['wob.world.v2.a','wob.world.v2.b']
+const legacySlots=['wob.vale.v1.a','wob.vale.v1.b']
+const SAVE_LIMIT=512000
 const uint=(n       ,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=0&&n<=max
-function check(ok        ){if(!ok)throw Error('Invalid or incompatible world. No save was changed.')}
-function decode(raw       )       {
-  check(typeof raw==='string' && raw.length<=256000)
-  const w      =JSON.parse(raw)
-  const xy=(p                    )=>uint(p.x,W-1)&&uint(p.y,H-1)
-  check(w.v===1 && w.pack===data.id+'@'+data.version && uint(w.tick,1e12)&&uint(w.seed,4294967295)&&uint(w.rng,4294967295))
-  check(Array.isArray(w.terrain)&&w.terrain.length===H&&w.terrain.every(r=>typeof r==='string'&&r.length===W&&/^[#O~.,:=]+$/.test(r)))
-  // The Vale has no exits in v1. Use the same walkability rule as pathfinding.
-  for(let x=0;x<W;x++)check(!open(w,{x,y:0})&&!open(w,{x,y:H-1}))
-  for(let y=1;y<H-1;y++)check(!open(w,{x:0,y})&&!open(w,{x:W-1,y}))
-  check(Array.isArray(w.heroes)&&w.heroes.length>=3&&w.heroes.length<=MAX+2)
-  check(w.heroes.filter(h=>h.mode==='active').length===1)
-  check(new Set(w.heroes.map(h=>h.name.toLowerCase())).size===w.heroes.length)
+// Copy the original generated state. No generator, progression or event runs during migration.
+function migrate(old    )      {
+  ensure(old.pack===BASE&&Array.isArray(old.heroes)&&Array.isArray(old.bolts))
+  const r=initRegion(old.seed,null)
+  Object.assign(r,{rng:old.rng,terrain:old.terrain,beasts:old.beasts,patches:old.patches,clock:old.tick})
+  r.bolts=old.bolts.map((b    )=>{
+    const h=old.heroes[b.owner-1]
+    ensure(h)
+    return {...b,origin:{x:h.x,y:h.y}}
+  })
+  return {v:2,worldId:'legacy-'+old.seed,pack:BASE,seed:old.seed,tick:old.tick,regions:[r],pactUntil:0,
+    heroes:old.heroes.map((h    )=>({...h,...legacyFields(h.id),nextTrip:old.tick+150+h.id*30})),
+    news:old.news,crowns:old.crowns}
+}
+function checkRegion(w      ,r       ,i       ){
+  if(!i)ensure(r.id===VALE&&r.pack===null&&r.seed===w.seed)
+  else{
+    ensure(r.pack)
+    validatePack(w.regions.slice(0,i),r.pack)
+    ensure(r.terrain.every((row,y)=>r.pack .region.layout[y]===row))
+  }
+  const d=spec(r)
+  ensure(r.id===d.id&&r.width===d.width&&r.height===d.height&&uint(r.seed,4294967295)&&uint(r.rng,4294967295)&&uint(r.clock,w.tick))
+  validateTerrain(r)
+  ensure(data.factions.every((_,j)=>open(r,camp(r,j))))
+  const xy=(p   )=>uint(p.x,r.width-1)&&uint(p.y,r.height-1)
   const owner=(id       )=>uint(id,w.heroes.length)&&id>0&&w.heroes[id-1].mode!=='dormant'
+  ensure(Array.isArray(r.influence)&&r.influence.length===data.factions.length&&r.influence.every(n=>uint(n))&&(r.controller===-1||uint(r.controller,data.factions.length-1)))
+  ensure(Array.isArray(r.beasts)&&r.beasts.length===d.capacity)
+  r.beasts.forEach((b,index)=>{
+    ensure(xy(b)&&open(r,b)&&b.id===index&&uint(b.kind,data.beasts.length+d.species.length-1))
+    const type=species(r,b.kind)
+    ensure(d.pool.includes(type.id)&&uint(b.hp,type.hp))
+    ensure([b.move,b.strike,b.spawn,b.rooted,b.chilled,b.burned].every(n=>uint(n))&&(!!b.spawn===(b.hp===0)))
+    ensure(b.source===0||owner(b.source))
+  })
+  ensure(Array.isArray(r.bolts)&&r.bolts.length<64&&r.bolts.every(b=>owner(b.owner)&&xy(b.origin)&&uint(b.target,r.beasts.length-1)&&Array.isArray(b.path)&&b.path.length>0&&b.path.length<=6&&b.path.every(xy)))
+  ensure(Array.isArray(r.patches)&&r.patches.length<=r.width*r.height&&r.patches.every(p=>xy(p)&&uint(p.end)&&owner(p.owner)))
+}
+function decode(raw       )      {
+  ensure(typeof raw==='string'&&raw.length<=SAVE_LIMIT)
+  const parsed=JSON.parse(raw)
+  const w      =parsed.v===1?migrate(parsed):parsed
+  ensure(w.v===2&&w.pack===BASE&&uint(w.tick,1e12)&&uint(w.seed,4294967295)&&uint(w.pactUntil))
+  ensure(typeof w.worldId==='string'&&/^[a-zA-Z0-9-]{1,64}$/.test(w.worldId))
+  ensure(Array.isArray(w.regions)&&w.regions.length>=1&&w.regions.length<=MAX_REGIONS)
+  ensure(Array.isArray(w.heroes)&&w.heroes.length>=3&&w.heroes.length<=MAX+2)
+  ensure(w.heroes.filter(h=>h.mode==='active').length===1)
+  ensure(new Set(w.heroes.map(h=>h.name.toLowerCase())).size===w.heroes.length)
+  w.regions.forEach((r,i)=>checkRegion(w,r,i))
   w.heroes.forEach((h,i)=>{
-    check(xy(h)&&open(w,h)&&h.id===i+1&&validName(h.name)&&uint(h.faction,1)&&uint(h.race,1)&&uint(h.affinity,3))
-    check(['active','auto','dormant'].includes(h.mode)&&h.owned===(i!==1&&i!==2)&&(h.owned||h.mode==='auto'))
-    check([h.points,h.power,h.guard,h.level,h.hp,h.kills,h.falls,h.trial,h.xp,h.move,h.cooldown,h.burst,h.wins].every(n=>uint(n)))
-    check(h.hp>0&&h.hp<=maxHP(h)&&h.level>=1&&h.level<=1e7&&h.points+h.guard+h.power===h.level-1&&h.xp<needed(h)&&[1,-1].includes(h.face)&&h.power<=4)
+    const r=w.regions.find(a=>a.id===h.regionId)
+    ensure(r&&open(r,h)&&h.id===i+1&&validName(h.name)&&uint(h.faction,data.factions.length-1)&&uint(h.race,data.factions.length-1)&&uint(h.affinity,data.elements.length-1))
+    ensure(['active','auto','dormant'].includes(h.mode)&&h.owned===(i!==1&&i!==2)&&(h.owned||h.mode==='auto'))
+    ensure(['Explorer','Warden','Hunter'].includes(h.persona)&&['','ward','fury'].includes(h.path))
+    ensure(h.journey===''||gates(w.regions,h.regionId).some(g=>g.to===h.journey))
+    ensure([h.points,h.power,h.guard,h.level,h.hp,h.kills,h.falls,h.trial,h.xp,h.move,h.cooldown,h.burst,h.wins,h.visits,h.nextTrip,h.ore,h.gold,h.potions,h.renown,h.mastery].every(n=>uint(n)))
+    ensure(h.hp>0&&h.hp<=maxHP(h)&&h.level>=1&&h.level<=1e7&&h.points+h.guard+h.power===h.level-1&&h.xp<needed(h)&&[1,-1].includes(h.face)&&h.power<=4&&uint(h.blade,3))
+    ensure(Array.isArray(h.memories)&&h.memories.length<=6&&h.memories.every(s=>typeof s==='string'&&s.length<=200))
+    ensure(h.contract===null||w.regions.some(a=>a.id===h.contract .place)&&uint(h.contract.start,h.kills))
   })
-  check(Array.isArray(w.crowns)&&w.crowns.length===2&&w.crowns.every((n,i)=>n===0||owner(n)&&w.heroes[n-1].faction===i&&w.heroes[n-1].level>=3))
-  check(Array.isArray(w.beasts)&&w.beasts.length===16)
-  w.beasts.forEach((b,i)=>{
-    check(xy(b)&&open(w,b)&&b.id===i&&uint(b.kind,data.beasts.length-1)&&uint(b.hp,data.beasts[b.kind].hp))
-    check([b.move,b.strike,b.spawn,b.rooted,b.chilled,b.burned].every(n=>uint(n)) && (!!b.spawn===(b.hp===0)))
-    check(b.source===0||owner(b.source))
-  })
-  check(Array.isArray(w.bolts)&&w.bolts.length<64&&w.bolts.every(b=>owner(b.owner)&&uint(b.target,w.beasts.length-1)&&Array.isArray(b.path)&&b.path.length>0&&b.path.length<=6&&b.path.every(xy)))
-  check(Array.isArray(w.patches)&&w.patches.length<=W*H&&w.patches.every(p=>xy(p)&&uint(p.end)&&owner(p.owner)))
-  check(Array.isArray(w.news)&&w.news.length<=80&&w.news.every(n=>uint(n.time,w.tick)&&typeof n.msg==='string'&&n.msg.length<=200))
+  ensure(Array.isArray(w.crowns)&&w.crowns.length===data.factions.length&&w.crowns.every((n,i)=>n===0||uint(n,w.heroes.length)&&n>0&&w.heroes[n-1].mode!=='dormant'&&w.heroes[n-1].faction===i&&w.heroes[n-1].level>=3))
+  ensure(Array.isArray(w.news)&&w.news.length<=80&&w.news.every(n=>uint(n.time,w.tick)&&typeof n.msg==='string'&&n.msg.length<=200))
   return w
 }
-// Two complete snapshots. Write the older slot, never the only good copy.
 
-function load(store      ) {
-  const values=slots.map((key,i)=>{
-    try {
+function latest(store      ,keys         ){
+  const values=keys.map((key,i)=>{
+    try{
       const raw=store.getItem(key)
       if(!raw)return
       const {rev,world}=JSON.parse(raw)
@@ -522,17 +746,20 @@ function load(store      ) {
   })
   return values.sort((a,b)=>(b?.rev||0)-(a?.rev||0))[0]
 }
+function load(store      ){
+  return latest(store,slots)??latest(store,legacySlots)
+}
 function save(store      ,w      ){
   const world=JSON.stringify(w)
   decode(world)
-  const last=load(store)
+  const last=latest(store,slots)
   const raw=JSON.stringify({rev:(last?.rev||0)+1,world})
   const slot=slots[last?.i===0?1:0]
   store.setItem(slot,raw)
   if(store.getItem(slot)!==raw)throw Error('Write interrupted')
 }
 
-return {slots,decode,load,save}
+return {slots,legacySlots,SAVE_LIMIT,decode,load,save}
 })();
 modules.art = (() => {
 // Original pixel art. The landscape is cached and only the small foreground is animated.
@@ -838,7 +1065,9 @@ function champion(c  ,w       ,t       ,race       ,element       ,tint       ) 
 return {box,disk,glow,rng,sprite,icon,logo,vista,champion}
 })();
 modules.world = (() => {
-const { W, H, data, player, camp, key, maxHP, tile } = modules.engine
+const { player, region } = modules.engine
+const { data, camp, tile, species, spec, gates } = modules.regions
+
 
 const { rng, disk, box, glow, sprite } = modules.art
 
@@ -856,22 +1085,24 @@ function glyph(c  ,s       ,x       ,y       ,colour       ,size=14){
   c.textAlign='center';c.fillStyle=colour;c.fillText(s,x,y)
 }
 function background(w      ,ascii        ) {
+  const rmap=region(w),W=rmap.width,H=rmap.height
+  const biome=spec(rmap).biome,hot=biome==='cinder',ice=biome==='frost'
   const base=document.createElement('canvas')
   base.width=W*16;base.height=H*16
   const c=base.getContext('2d')
-  const rand=rng(w.seed), r=(n       )=>Math.floor(n*rand())
+  const rand=rng(rmap.seed), r=(n       )=>Math.floor(n*rand())
   const colours                      ={'#':'#61a562','O':'#b69da5','~':'#59bcde','=':'#dea869',',':'#5c9662','.':'#345245',':':'#b69368'}
   for(let j=0;j<H;j++)for(let i=0;i<W;i++){
-    const x=i*16,y=j*16,k=w.terrain[j][i]
+    const x=i*16,y=j*16,k=rmap.terrain[j][i]
     if(ascii){box(c,x,y,16,16,'#111724');glyph(c,k,x+8,y+13,colours[k]);continue}
-    const road=k===':'||k==='=', water=k==='~', purple=i>=18
-    const grass=purple?['#53435a','#554458','#5c4658','#775467','#41354f']:['#30534a','#34554b','#385b4c','#517353','#2b493f']
-    box(c,x,y,16,16,water?'#225577':road?'#956453':grass[r(3)])
+    const road=k===':'||k==='=', water=k==='~', purple=hot||!ice&&i>=Math.ceil(W/2)
+    const grass=hot?['#482e3a','#502e3b','#54343e','#9c4a3c','#342036']:ice?['#427184','#466f81','#517c8c','#9ec8cf','#2d5666']:purple?['#53435a','#554458','#5c4658','#775467','#41354f']:['#30534a','#34554b','#385b4c','#517353','#2b493f']
+    box(c,x,y,16,16,water?(hot?'#b44129':ice?'#4b94b4':'#225577'):road?'#956453':grass[r(3)])
     if(water){
-      for(let f=0;f<5;f++)box(c,x+r(11),y+r(15),2+r(4),1,r(3)?'#387f98':'#6badae')
-      for(const dx of [-1,1])if(tile(w,{x:i+dx,y:j})!=='~'){
+      for(let f=0;f<5;f++)box(c,x+r(11),y+r(15),2+r(4),1,hot?(r(3)?'#ff852e':'#ffe096'):r(3)?'#387f98':'#6badae')
+      for(const dx of [-1,1])if(tile(rmap,{x:i+dx,y:j})!=='~'){
         box(c,x+(dx<0?0:13),y,3,16,'#263645')
-        box(c,x+(dx<0?3:12),y,1,16,'#42869b')
+        box(c,x+(dx<0?3:12),y,1,16,hot?'#ff8330':'#42869b')
       }
     }else if(k==='='){
       for(let f=0;f<4;f++){
@@ -880,7 +1111,7 @@ function background(w      ,ascii        ) {
       for(const a of [0,13]){box(c,x,y+a,16,3,'#3c2b3c');box(c,x,y+a,16,1,'#e7b16b')}
     }else if(road){
       for(let z=0;z<16;z++)box(c,x+r(14),y+r(15),2,1,r(2)?'#af7a56':'#80574d')
-      for(const dy of [-1,1])if(tile(w,{x:i,y:j+dy})!==':')for(let z=0;z<13;z++)box(c,x+r(15),y+(dy<0?0:14),2,1+r(2),grass[r(3)])
+      for(const dy of [-1,1])if(tile(rmap,{x:i,y:j+dy})!==':')for(let z=0;z<13;z++)box(c,x+r(15),y+(dy<0?0:14),2,1+r(2),grass[r(3)])
     }else{
       for(let z=0;z<15;z++)box(c,x+r(15),y+r(15),1+r(2),1,grass[2+r(3)])
       for(let z=0;z<(k===','?5:1);z++){
@@ -891,18 +1122,26 @@ function background(w      ,ascii        ) {
     }
   }
   if(!ascii)for(let j=0;j<H;j++)for(let i=0;i<W;i++){
-    const x=i*16,y=j*16,k=w.terrain[j][i],purple=i>=18
+    const x=i*16,y=j*16,k=rmap.terrain[j][i],purple=hot||!ice&&i>=Math.ceil(W/2)
     if(k==='#'){
       disk(c,x+8,y+13,8,3,'#19162c77')
-      sprite(c,tree,x+r(2),y-3,purple?['#2e1f36','#291c37','#542e52','#924263','#d77475','#3d2936']:['#23212b','#132b32','#205042','#357250','#70a257','#492d30'])
+      if(hot){
+        disk(c,x+7,y+10,7,5,'#261c30')
+        for(let z=0;z<3;z++){
+          const height=4+r(8),a=x+2+z*4
+          box(c,a,y+12-height,4,height,'#682738')
+          box(c,a,y+11-height,2,height-1,'#d14627')
+          box(c,a+1,y+10-height,2,4,'#ffac5b')
+        }
+      }else sprite(c,tree,x+r(2),y-3,ice?['#142637','#1a3851','#467b98','#89bed3','#ebfcff','#364453']:purple?['#2e1f36','#291c37','#542e52','#924263','#d77475','#3d2936']:['#23212b','#132b32','#205042','#357250','#70a257','#492d30'])
     }else if(k==='O'){
       disk(c,x+7,y+11,7,4,'#222131')
       disk(c,x+7,y+9,6,5,'#474155')
       disk(c,x+6,y+7,5,4,'#7b7380');box(c,x+3,y+4,5,2,'#b39c99')
     }
   }
-  for(let i=0;i<2;i++){
-    const {x,y}=camp(i)
+  for(let i=0;i<data.factions.length;i++){
+    const {x,y}=camp(rmap,i)
     if(ascii)glyph(c,'+',x*16+8,y*16+13,'#ffe58c')
     else {
       const a=x*16,b=y*16
@@ -917,35 +1156,49 @@ function background(w      ,ascii        ) {
 }
 
 function paint(c  ,base                  ,w      ,ascii        ,now       ,effects         ,goal    ){
+  const rmap=region(w)
   c.drawImage(base,0,0)
   const step=Math.floor(now/180)
-  if(!ascii)for(let i=0;i<2;i++){
-    const p=camp(i),x=p.x*16+8,y=p.y*16+8
+  if(!ascii)for(let i=0;i<data.factions.length;i++){
+    const p=camp(rmap,i),x=p.x*16+8,y=p.y*16+8
     glow(c,x,y,24,'#ffae4d8a')
     disk(c,x,y,4,4,'#ff7434');disk(c,x,y,2,3,'#ffdc65')
     box(c,x+1,y-5,2,2+(step%3),'#ffcb45');box(c,x-1,y-7-step%3,1,1,'#ffdd70')
   }
+  for(const gate of gates(w.regions,rmap.id)){
+    const x=gate.x*16,y=gate.y*16
+    if(ascii)glyph(c,'>',x+8,y+14,'#92fff8',16)
+    else{
+      glow(c,x+8,y+8,20,'#43f5fa99')
+      disk(c,x+8,y+8,6,8,'#182942')
+      disk(c,x+8,y+8,4,6,'#67dce4')
+      disk(c,x+8,y+8,3,5,'#28537d')
+      box(c,x+7,y+3+step%9,3,2,'#effffe')
+      box(c,x+1,y+15,15,2,'#89f5ea')
+    }
+  }
   if(goal){
     c.strokeStyle='#ffd376';c.strokeRect(goal.x*16+.5,goal.y*16+.5,15,15)
   }
-  for(const p of w.patches)glyph(c,'*',p.x*16+8,p.y*16+13,'#ff8734')
-  for(const b of w.beasts){
+  for(const p of rmap.patches)glyph(c,'*',p.x*16+8,p.y*16+13,'#ff8734')
+  for(const b of rmap.beasts){
     if(b.spawn)continue
     const x=b.x*16,y=b.y*16
-    if(ascii)glyph(c,data.beasts[b.kind].glyph,x+8,y+13,'#ff8867')
+    if(ascii)glyph(c,species(rmap,b.kind).glyph,x+8,y+13,'#ff8867')
     else{
       disk(c,x+8,y+13,6,2,'#130e2355')
-      sprite(c,foe[b.kind],x+2,y+3+((step+b.id)%2),palettes[b.kind])
+      const skin=species(rmap,b.kind).sprite
+      sprite(c,foe[skin],x+2,y+3+((step+b.id)%2),b.kind>=data.beasts.length?palettes[2]:palettes[skin])
       box(c,x+6,y,5,1,'#ff7362')
     }
-    if(b.hp<data.beasts[b.kind].hp){
-      box(c,x+2,y-1,12,2,'#1b1125');box(c,x+2,y-1,b.hp/data.beasts[b.kind].hp*12,1,'#ff7860')
+    if(b.hp<species(rmap,b.kind).hp){
+      box(c,x+2,y-1,12,2,'#1b1125');box(c,x+2,y-1,b.hp/species(rmap,b.kind).hp*12,1,'#ff7860')
     }
-    if(b.burned>w.tick)box(c,x+2,y+5,2,3,'#ff933d')
-    if(b.chilled>w.tick||b.rooted>w.tick)box(c,x+2,y+13,12,2,b.chilled>w.tick?'#7bd9ee':'#ceb268')
+    if(b.burned>rmap.clock)box(c,x+2,y+5,2,3,'#ff933d')
+    if(b.chilled>rmap.clock||b.rooted>rmap.clock)box(c,x+2,y+13,12,2,b.chilled>rmap.clock?'#7bd9ee':'#ceb268')
   }
   for(const h of [...w.heroes].sort((a,b)=>Number(a.mode==='active')-Number(b.mode==='active'))){
-    if(h.mode==='dormant')continue
+    if(h.regionId!==rmap.id||h.mode==='dormant')continue
     const x=h.x*16,y=h.y*16,hero=h===player(w),tint=data.elements[h.affinity].color
     if(hero){
       glow(c,x+8,y+8,22,'#ffca4477')
@@ -987,9 +1240,12 @@ function paint(c  ,base                  ,w      ,ascii        ,now       ,effec
 return {background,paint}
 })();
 modules.app = (() => {
-const { W, H, HZ, MAX, data, tick, createWorld, switchHero, trial, ready, day, upgrade, player, maxHP, needed, validName, dist, open, camp } = modules.engine
+const { HZ, MAX, tick, createWorld, switchHero, trial, ready, day, upgrade, player, maxHP, needed, validName, region, install } = modules.engine
+const { data, gates, dist, open, spec, species, bundled } = modules.regions
 
-const { load, save, decode } = modules.storage
+
+
+const { load, save, decode, SAVE_LIMIT } = modules.storage
 const { logo, icon, champion, vista } = modules.art
 const { background, paint } = modules.world
 
@@ -1013,6 +1269,7 @@ let world                , cached                , shifted=false
 let race=0,affinity=0,draft='Rowan',leave                 ='auto'
 let ascii=false,music=false,audio
 let base                  ,effects         =[],goal             ,prey
+let route
 let next       ={},held=new Set        (),last=0,lag=0,artFrame=0,noticeUntil=0
 const names=['Rowan','Isla','Caspian','Arden','Zara','Kestrel','Emrys','Rhea','Elio','Nyra','Iris','Galen','Sorrel','Aster','Lyn','Vale']
 const randomName=()=>names.filter(n=>n!==draft&&!world?.heroes.some(h=>h.name===n)).sort(()=>Math.random()-.5)[0]||'Hero'
@@ -1055,7 +1312,7 @@ function showTitle(creating=false){
   if(!creating&&cached){
     const h=player(cached)
     race=h.race;affinity=h.affinity
-    panel.innerHTML=heading('Return to the Vale')+'<h3>'+html(h.name)+' · Lv. '+h.level+'</h3><p>'+factions[race].name+' · '+elements[affinity].name+' · Day '+day(cached)+'</p>'+
+    panel.innerHTML=heading('Continue in '+html(spec(region(cached)).name))+'<h3>'+html(h.name)+' · Lv. '+h.level+'</h3><p>'+factions[race].name+' · '+elements[affinity].name+' · Day '+day(cached)+'</p>'+
       btn('resume','Continue journey '+pic('arrow'),'primary')+'<div class="sub">'+btn('replace','New world','link')+' · '+btn('import','Import save','link')+'</div>'
   }else{
     const choice=(items                ,act       ,selected       )=>items.map((n,i)=>
@@ -1077,7 +1334,11 @@ function showTitle(creating=false){
           el('error').textContent='That name is in use. Choose another.';return
         }
         start(world)
-      }else start(createWorld(Math.floor(Math.random()*4294967296),name,race,affinity))
+      }else{
+        const fresh=createWorld(Math.floor(Math.random()*4294967296),name,race,affinity,globalThis.crypto?.randomUUID?.())
+        install(fresh,bundled)
+        start(fresh)
+      }
     }
     selectHero()
   }
@@ -1095,7 +1356,7 @@ function notify(msg       ,duration=3000){
   noticeUntil=performance.now()+duration
 }
 function clearInput(){
-  held.clear();next={};prey=undefined;goal=undefined;lag=0
+  held.clear();next={};route=undefined;prey=undefined;goal=undefined;lag=0
 }
 function persist(){
   if(!world||!screenTitle.hidden)return
@@ -1112,6 +1373,8 @@ function start(w      ,terrain=background(w,ascii)){
   screenTitle.hidden=true;el('play').hidden=false
   window.scrollTo(0,0)
   clearInput();effects=[];base=terrain
+  map.width=terrain.width;map.height=terrain.height
+  map.setAttribute('aria-label',spec(region(w)).name+'. Tap a gate to travel or a foe to hunt.')
   const h=player(w)
   const face=canvas('face').getContext('2d')
   face.clearRect(0,0,16,16);icon(face,factions[h.race].name)
@@ -1131,6 +1394,7 @@ function update(){
   const remaining=Math.max(0,Math.ceil((h.burst-w.tick)/10))
   change('name',html(h.name)+' · Lv. '+h.level)
   change('info',factions[h.race].name+' / '+elements[h.affinity].name)
+  change('place',html(spec(region(w)).name))
   change('day','Day '+day(w))
   change('hpText',h.hp+' / '+maxHP(h)+' HP')
   change('xpText',h.xp+' / '+needed(h)+' XP')
@@ -1146,22 +1410,24 @@ function update(){
 }
 function draw(t       ){
   if(!world)return
-  const h=player(world)
+  const h=player(world),r=region(world),W=r.width
   effects=effects.filter(f=>t-f.time<600)
-  paint(map.getContext('2d') ,base,world,ascii,t,effects,goal||(prey!==undefined?world.beasts[prey]:undefined))
+  paint(map.getContext('2d') ,base,world,ascii,t,effects,goal||(prey!==undefined?r.beasts[prey]:undefined))
   const max=map.clientWidth-el('field').clientWidth
   const offset=Math.max(0,Math.min(max,(h.x+.5)*map.clientWidth/W-el('field').clientWidth/2))
   map.style.transform='translateX(-'+Math.round(offset)+'px)'
 }
 function advance(t       ){
   const w=world ,h=player(w),prior=w.news[0],fall=h.falls,lvl=h.level
-  const input       ={...next,goal,prey}
+  const priorRegion=h.regionId
+  const input       ={...next,goal,prey,travel:route}
   next={}
   const dir=[...held].reverse().find(k=>moves[k])
   if(dir)[input.dx,input.dy]=moves[dir]
   if(held.has(' '))input.attack=true
   const fx=tick(w,input)
-  if(prey!==undefined&&w.beasts[prey].spawn)prey=undefined
+  if(h.regionId!==priorRegion){start(w);notify('Entered '+spec(region(w)).name);return}
+  if(prey!==undefined&&region(w).beasts[prey].spawn)prey=undefined
   if(goal&&dist(goal,h)===0)goal=undefined
   if(h.falls!==fall){clearInput();notify('Recovered at camp. Your progress is safe.')}
   else if(h.level!==lvl){tone(784,.45);notify('Level '+h.level+'! Open Skills to spend a point.')}
@@ -1193,7 +1459,7 @@ function dialog(title       ,body       ,checkpoint=true){
   modal.scrollTop=0
 }
 function guide(){
-  dialog('Field guide','<h3>Win a crown</h3><p>Hunt the creatures with red marks to earn XP. At level 3, open Crowns to claim a vacant title or challenge its holder. You can keep playing as ruler.</p>'+
+  dialog('Field guide','<h3>Travel</h3><p>Open Travel with M or tap a blue gate (&gt;). The hero walks to the crossing. Click another tile to cancel. Gates connect regions in both directions. Existing worlds can enable Ember Reach in Travel.</p><h3>Win a crown</h3><p>Hunt the creatures with red marks to earn XP. At level 3, open Crowns to claim a vacant title or challenge its holder. You can keep playing as ruler.</p>'+
     '<h3>Explore and fight</h3><p>Move with WASD, arrows or a tap. Cross water on bridges. Click a creature to chase it and cast until it falls. Hold Space for the nearest clear shot within 6 tiles. Q releases a burst within 3 tiles every 6 seconds.</p>'+
     '<p>Humans hit harder at 4–6 tiles. Demons hit harder at 1–2 tiles. Trees and rocks block magic. Heal at your starting camp. Defeat returns you there with all progress intact.</p>'+
     '<h3>Leave a legacy</h3><p>Press L to create or reclaim a hero. Let the previous hero roam and earn a title or keep them safely dormant. The world pauses in menus and while closed.</p>'+
@@ -1211,7 +1477,7 @@ function skills(){
   dialog(name,'<p>'+html(h.name)+' · Level '+h.level+' · '+h.kills+' kills · '+h.points+' free points</p><p>Each level gives one skill point.</p>'+
     ['power','guard'].map((k,i)=>'<div class="row"><div><b>'+(i?(h.race?'Iron hide':'Fortitude'):(h.race?'Fangs':'Precision'))+' · '+(i?h.guard:h.power)+'</b><small>'+(i?'+20 maximum HP':'+3 attack damage · max 4')+'</small></div>'+
       '<button data-act="'+k+'"'+(!h.points||!i&&h.power>=4?' disabled':'')+'>Train</button></div>').join('')+
-    '<h3>'+elements[h.affinity].skill+'</h3><p>'+elements[h.affinity].effect+' '+(h.race?'Bonus damage within two tiles.':'Bonus damage from four tiles away.')+'</p>'+btn('close','Return to the Vale','primary'))
+    '<h3>'+elements[h.affinity].skill+'</h3><p>'+elements[h.affinity].effect+' '+(h.race?'Bonus damage within two tiles.':'Bonus damage from four tiles away.')+'</p>'+btn('close','Return to the world','primary'))
 }
 function crowns(){
   const w=world ,h=player(w)
@@ -1227,7 +1493,7 @@ function crowns(){
 }
 function legacy(){
   const w=world ,h=player(w)
-  const list=w.heroes.map(a=>'<div class="row"><div><b>'+html(a.name)+(w.crowns.includes(a.id)?' ♛':'')+' · Lv. '+a.level+'</b><small>'+factions[a.race].name+' / '+elements[a.affinity].name+' · '+a.kills+' kills</small><small>'+a.wins+' reigns · '+a.falls+' defeats</small></div>'+
+  const list=w.heroes.map(a=>'<div class="row"><div><b>'+html(a.name)+(w.crowns.includes(a.id)?' ♛':'')+' · Lv. '+a.level+'</b><small>'+factions[a.race].name+' / '+elements[a.affinity].name+' · '+a.kills+' kills</small><small>'+html(spec(region(w,a)).name)+' · '+a.persona+'</small><small>'+a.wins+' reigns · '+a.falls+' defeats</small></div>'+
     (a===h?'You':a.owned?'<div><small>'+ (a.mode==='auto'?'Roaming':'Dormant')+'</small>'+btn('take'+a.id,'Reclaim')+'</div>':'NPC')+'</div>').join('')
   dialog('Your legacy',list+'<h3>When you switch</h3><p>Choose what happens to '+html(h.name)+'.</p><div class="pair">'+
     btn('auto','Roam freely',leave==='auto'?'selected':'')+btn('dormant','Go dormant',leave==='dormant'?'selected':'')+'</div><p>'+
@@ -1248,7 +1514,7 @@ picker.onchange=async()=>{
   if(!file)return
   picker.value=''
   try{
-    if(file.size>256000)throw Error()
+    if(file.size>SAVE_LIMIT)throw Error()
     const candidate=decode(await file.text())
     // Prepare the map before offering to switch. Neither preview nor rejection rotates saves.
     imported={world:candidate,terrain:background(candidate,ascii)}
@@ -1259,10 +1525,54 @@ picker.onchange=async()=>{
   }
 }
 const moves                               ={w:[0,-1],s:[0,1],a:[-1,0],d:[1,0],arrowup:[0,-1],arrowdown:[0,1],arrowleft:[-1,0],arrowright:[1,0]}
+const packInput=el('packInput')
+let staged
+function walkTo(id       ){
+  const w=world
+  if(!gates(w.regions,region(w).id).some(g=>g.to===id))return
+  clearInput()
+  if(modal.open)modal.close()
+  route=id
+  notify('Walking to the gate · Move to cancel')
+}
+function atlas(){
+  const w=world ,r=region(w)
+  const exits=gates(w.regions,r.id)
+  dialog('World atlas','<p>Walk to a gate to travel. Move manually to cancel.</p>'+
+    w.regions.map(area=>{
+      const d=spec(area),here=area===r
+      const count=w.heroes.filter(h=>h.regionId===area.id&&h.mode!=='dormant').length
+      const action=here?'Here':exits.some(g=>g.to===area.id)?btn('gate-'+area.id,'Travel'):'Indirect'
+      return '<div class="row"><div><b>'+html(d.name)+'</b><small>'+d.width+' × '+d.height+' · '+count+' present</small></div>'+action+'</div>'
+    }).join('')+'<h3>Region packs</h3><p>New regions attach to this world. Existing terrain stays intact.</p><div class="stack">'+
+    (w.regions.some(a=>a.pack?.id===bundled.id)?'':btn('bundled','Add Ember Reach'))+
+    btn('addpack','Import a map pack')+'</div>')
+}
+function previewPack(p     ){
+  try{
+    const copy=structuredClone(world )
+    const area=install(copy,p)
+    staged=decode(JSON.stringify(copy))
+    dialog('Add region','<h3>'+html(spec(area).name)+'</h3><p>'+html(p.id)+' · version '+p.version+'<br>'+area.width+' × '+area.height+' · '+area.beasts.length+' creatures</p><p>This adds a gate in '+html(spec(copy.regions.find(a=>a.id===p.link.from) ).name)+' and includes the pack in future saves.</p>'+btn('install','Add to this world','primary'),false)
+  }catch{
+    staged=undefined
+    dialog('Cannot add region','<p>The pack conflicts with this world, needs a different version, or contains invalid terrain or definitions. No changes were made.</p>',false)
+  }
+}
+packInput.onchange=async()=>{
+  const file=packInput.files?.[0]
+  if(!file)return
+  packInput.value=''
+  try{
+    if(file.size>32000)throw Error()
+    previewPack(JSON.parse(await file.text()))
+  }catch{dialog('Cannot add region','<p>Choose a map pack JSON file under 32 KB.</p>',false)}
+}
 function action(id       ){
   tone()
   if(id.startsWith('race')){race=Number(id.slice(4));selectHero();return}
   if(id.startsWith('elem')){affinity=Number(id.slice(4));selectHero();return}
+  if(id.startsWith('gate-')){walkTo(id.slice(5));return}
   if(id.startsWith('take')&&world){
     if(switchHero(world,{id:Number(id.slice(4))},leave))start(world)
     return
@@ -1286,6 +1596,10 @@ function action(id       ){
     case 'guard':case 'power':upgrade(owner() ,id);update();skills();break
     case 'crowns':crowns();break
     case 'trial':trial(world ,owner() );update();crowns();break
+    case 'travel':atlas();break
+    case 'bundled':previewPack(bundled);break
+    case 'addpack':packInput.click();break
+    case 'install':if(staged){start(staged);staged=undefined;atlas()}break
     case 'legacy':legacy();break
     case 'dormant':case 'auto':leave=id;legacy();break
     case 'newhero':shifted=true;draft=randomName();race=1-owner() .race;affinity=(owner() .affinity+1)%4;showTitle(true);break
@@ -1303,16 +1617,19 @@ modal.addEventListener('click',e=>{
   if(e.target===modal&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))modal.close()
 })
 modal.addEventListener('close',()=>{
-  if(!modal.open)imported=undefined
+  if(!modal.open){imported=undefined;staged=undefined}
   if(screenTitle.hidden)map.focus({preventScroll:true})
 })
 map.addEventListener('click',e=>{
   if(paused()||!world)return
-  const r=map.getBoundingClientRect()
+  const r=map.getBoundingClientRect(),place=region(world),W=place.width,H=place.height
   const p={x:Math.floor((e.clientX-r.left)*W/r.width),y:Math.floor((e.clientY-r.top)*H/r.height)}
-  const b=world.beasts.find(a=>!a.spawn&&dist(p,a)===0)
-  if(b){prey=b.id;goal=undefined;notify('Hunting '+data.beasts[b.kind].name,1000)}
-  else if(open(world,p)){goal=p;prey=undefined}
+  route=undefined
+  const door=gates(world.regions,place.id).find(g=>!dist(g,p))
+  if(door){walkTo(door.to);return}
+  const b=place.beasts.find(a=>!a.spawn&&dist(p,a)===0)
+  if(b){prey=b.id;goal=undefined;notify('Hunting '+species(place,b.kind).name,1000)}
+  else if(open(place,p)){goal=p;prey=undefined}
   else notify('Blocked. Use paths and bridges.',1200)
 })
 window.addEventListener('keydown',e=>{
@@ -1323,10 +1640,10 @@ window.addEventListener('keydown',e=>{
     if(!e.repeat){
       held.add(k)
       if(k===' ')next.attack=true
-      else{prey=undefined;goal=undefined;[next.dx,next.dy]=moves[k]}
+      else{route=undefined;prey=undefined;goal=undefined;[next.dx,next.dy]=moves[k]}
     }
   }else if(!e.repeat){
-    const key                      ={q:'burst',k:'skills',c:'crowns',l:'legacy',escape:'menu'}
+    const key                      ={q:'burst',k:'skills',c:'crowns',l:'legacy',m:'travel',escape:'menu'}
     if(key[k]){e.preventDefault();action(key[k])}
   }
 })

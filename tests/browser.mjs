@@ -55,8 +55,8 @@ async function smoke(){
     const snapshots=()=>JSON.stringify(storage.slots.map(key=>localStorage.getItem(key)))
     const candidate=engine.createWorld(42,'Mira',0,0)
     const bad=structuredClone(candidate)
-    bad.terrain[0]=':'+bad.terrain[0].slice(1)
-    bad.terrain[engine.H-1]=bad.terrain.at(-1).slice(0,-1)+':'
+    bad.regions[0].terrain[0]=':'+bad.regions[0].terrain[0].slice(1)
+    bad.regions[0].terrain[bad.regions[0].height-1]=bad.regions[0].terrain.at(-1).slice(0,-1)+':'
     for(const ascii of [true,false]){
       // Exercise the real canvas even when the decoder would reject this map.
       const layer=world.background(bad,ascii)
@@ -78,6 +78,22 @@ async function smoke(){
     check(q('#name').textContent.startsWith('Mira'),'Valid import failed')
     check(engine.player(storage.load(localStorage).w).name==='Mira','Valid import not saved')
     fits()
+    key('m')
+    const beforePack=snapshots(),file=q('#packInput'),transfer=new DataTransfer()
+    transfer.items.add(new File(['{"api":999}'],'invalid.json'))
+    file.files=transfer.files
+    await file.onchange()
+    check(q('dialog h2').textContent==='Cannot add region'&&beforePack===snapshots(),'Invalid pack changed save')
+    click('close');key('m');click('bundled');click('install')
+    const destination=modules.regions.bundled.region.id
+    click('gate-'+destination);run(30)
+    check(q('#place').textContent==='Ember Reach'&&q('#map').width===464,'Atlas crossing failed')
+    fits()
+    key('Escape');click('view');run(2)
+    key('Escape');click('home');click('resume')
+    check(q('#place').textContent==='Ember Reach','Did not resume in expansion')
+    key('m');click('gate-'+modules.regions.VALE);run(4)
+    check(q('#place').textContent==='The Vale'&&q('#map').width===560,'Return crossing failed')
     result.textContent='PASS'
   }catch(error){result.textContent=String(error)}
 }
@@ -95,6 +111,6 @@ for(const size of ['1366,768','390,844']){
     ],{encoding:'utf8',timeout:30000})
     const status=result.stdout?.match(/<output>(.*?)<\/output>/s)?.[1]
     if(result.status!==0||status!=='PASS')throw Error(status||result.error||result.stderr||'Smoke test did not finish')
-    console.log('PASS · Chrome '+size+' · creation, combat, menus, handoff, reclaim, resume, pixel/ASCII edges, rejected and valid imports')
+    console.log('PASS · Chrome '+size+' · creation, combat, menus, handoff, reclaim, resume, pixel/ASCII edges, rejected and valid imports, atlas round trip + reload')
   }finally{rmSync(dir,{recursive:true,force:true,maxRetries:3})}
 }

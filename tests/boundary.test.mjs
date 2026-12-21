@@ -1,13 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createWorld,W,H,tick} from '../src/engine.ts'
+import {createWorld,tick} from '../src/engine.ts'
 import {load,save,slots,decode} from '../src/storage.ts'
 import {background} from '../src/world.ts'
 
+import {data} from '../src/regions.ts'
+const {width:W,height:H}=data.region
 const fresh=()=>createWorld(2026,'Rowan',0,0)
 function replace(w,x,y,symbol){
-  const row=w.terrain[y]
-  w.terrain[y]=row.slice(0,x)+symbol+row.slice(x+1)
+  const row=w.regions[0].terrain[y]
+  w.regions[0].terrain[y]=row.slice(0,x)+symbol+row.slice(x+1)
   return w
 }
 test('Vale saves keep every edge closed, including corners, without changing interior roads',()=>{

@@ -25,7 +25,7 @@
         <div><b id="hp"></b><span id="hpText"></span></div>
         <div><b id="xp"></b><span id="xpText"></span></div>
       </div>
-      <div class="time"><strong>The Vale</strong><small id="day"></small></div>
+      <div class="time"><strong id="place">The Vale</strong><small id="day"></small></div>
       <button data-act="menu" id="menuButton" aria-label="Pause and settings">Ⅱ <span>Menu</span></button>
     </header>
     <div id="field">
@@ -37,6 +37,7 @@
       <button data-act="burst" id="burst"></button>
       <button data-act="skills" id="skills"></button>
       <button data-act="crowns" id="crowns"></button>
+      <button data-act="travel" id="travel">Travel <kbd>M</kbd></button>
       <button data-act="legacy" id="legacy">Legacy <kbd>L</kbd></button>
     </div>
     <div id="footer"><span id="tip"></span><span id="saved"></span></div>
@@ -44,6 +45,7 @@
 </main>
 <dialog id="modal" class="frame"></dialog>
 <input type="file" id="import" hidden accept=".json,application/json">
+<input type="file" id="packInput" hidden accept=".json,application/json">
 <script>/*GAME*/</script>
 </body>
 </html>

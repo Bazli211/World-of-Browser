@@ -1,45 +1,81 @@
-import { W, H, MAX, data, maxHP, needed, validName, open } from './engine.ts'
-import type { World } from './engine.ts'
+import { data, BASE, VALE, MAX_REGIONS, open, spec, camp, species, gates, validatePack, validateTerrain, ensure } from './regions.ts'
+import { MAX, maxHP, needed, validName, initRegion, legacyFields } from './engine.ts'
+import type { World, Region } from './engine.ts'
+import type { XY } from './regions.ts'
 
-export const slots=['wob.vale.v1.a','wob.vale.v1.b']
+export const slots=['wob.world.v2.a','wob.world.v2.b']
+export const legacySlots=['wob.vale.v1.a','wob.vale.v1.b']
+export const SAVE_LIMIT=512000
 const uint=(n:number,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=0&&n<=max
-function check(ok:unknown){if(!ok)throw Error('Invalid or incompatible world. No save was changed.')}
-export function decode(raw:string):World {
-  check(typeof raw==='string' && raw.length<=256000)
-  const w:World=JSON.parse(raw)
-  const xy=(p:{x:number,y:number})=>uint(p.x,W-1)&&uint(p.y,H-1)
-  check(w.v===1 && w.pack===data.id+'@'+data.version && uint(w.tick,1e12)&&uint(w.seed,4294967295)&&uint(w.rng,4294967295))
-  check(Array.isArray(w.terrain)&&w.terrain.length===H&&w.terrain.every(r=>typeof r==='string'&&r.length===W&&/^[#O~.,:=]+$/.test(r)))
-  // The Vale has no exits in v1. Use the same walkability rule as pathfinding.
-  for(let x=0;x<W;x++)check(!open(w,{x,y:0})&&!open(w,{x,y:H-1}))
-  for(let y=1;y<H-1;y++)check(!open(w,{x:0,y})&&!open(w,{x:W-1,y}))
-  check(Array.isArray(w.heroes)&&w.heroes.length>=3&&w.heroes.length<=MAX+2)
-  check(w.heroes.filter(h=>h.mode==='active').length===1)
-  check(new Set(w.heroes.map(h=>h.name.toLowerCase())).size===w.heroes.length)
+// Copy the original generated state. No generator, progression or event runs during migration.
+function migrate(old:any):World{
+  ensure(old.pack===BASE&&Array.isArray(old.heroes)&&Array.isArray(old.bolts))
+  const r=initRegion(old.seed,null)
+  Object.assign(r,{rng:old.rng,terrain:old.terrain,beasts:old.beasts,patches:old.patches,clock:old.tick})
+  r.bolts=old.bolts.map((b:any)=>{
+    const h=old.heroes[b.owner-1]
+    ensure(h)
+    return {...b,origin:{x:h.x,y:h.y}}
+  })
+  return {v:2,worldId:'legacy-'+old.seed,pack:BASE,seed:old.seed,tick:old.tick,regions:[r],pactUntil:0,
+    heroes:old.heroes.map((h:any)=>({...h,...legacyFields(h.id),nextTrip:old.tick+150+h.id*30})),
+    news:old.news,crowns:old.crowns}
+}
+function checkRegion(w:World,r:Region,i:number){
+  if(!i)ensure(r.id===VALE&&r.pack===null&&r.seed===w.seed)
+  else{
+    ensure(r.pack)
+    validatePack(w.regions.slice(0,i),r.pack)
+    ensure(r.terrain.every((row,y)=>r.pack!.region.layout[y]===row))
+  }
+  const d=spec(r)
+  ensure(r.id===d.id&&r.width===d.width&&r.height===d.height&&uint(r.seed,4294967295)&&uint(r.rng,4294967295)&&uint(r.clock,w.tick))
+  validateTerrain(r)
+  ensure(data.factions.every((_,j)=>open(r,camp(r,j))))
+  const xy=(p:XY)=>uint(p.x,r.width-1)&&uint(p.y,r.height-1)
   const owner=(id:number)=>uint(id,w.heroes.length)&&id>0&&w.heroes[id-1].mode!=='dormant'
+  ensure(Array.isArray(r.influence)&&r.influence.length===data.factions.length&&r.influence.every(n=>uint(n))&&(r.controller===-1||uint(r.controller,data.factions.length-1)))
+  ensure(Array.isArray(r.beasts)&&r.beasts.length===d.capacity)
+  r.beasts.forEach((b,index)=>{
+    ensure(xy(b)&&open(r,b)&&b.id===index&&uint(b.kind,data.beasts.length+d.species.length-1))
+    const type=species(r,b.kind)
+    ensure(d.pool.includes(type.id)&&uint(b.hp,type.hp))
+    ensure([b.move,b.strike,b.spawn,b.rooted,b.chilled,b.burned].every(n=>uint(n))&&(!!b.spawn===(b.hp===0)))
+    ensure(b.source===0||owner(b.source))
+  })
+  ensure(Array.isArray(r.bolts)&&r.bolts.length<64&&r.bolts.every(b=>owner(b.owner)&&xy(b.origin)&&uint(b.target,r.beasts.length-1)&&Array.isArray(b.path)&&b.path.length>0&&b.path.length<=6&&b.path.every(xy)))
+  ensure(Array.isArray(r.patches)&&r.patches.length<=r.width*r.height&&r.patches.every(p=>xy(p)&&uint(p.end)&&owner(p.owner)))
+}
+export function decode(raw:string):World{
+  ensure(typeof raw==='string'&&raw.length<=SAVE_LIMIT)
+  const parsed=JSON.parse(raw)
+  const w:World=parsed.v===1?migrate(parsed):parsed
+  ensure(w.v===2&&w.pack===BASE&&uint(w.tick,1e12)&&uint(w.seed,4294967295)&&uint(w.pactUntil))
+  ensure(typeof w.worldId==='string'&&/^[a-zA-Z0-9-]{1,64}$/.test(w.worldId))
+  ensure(Array.isArray(w.regions)&&w.regions.length>=1&&w.regions.length<=MAX_REGIONS)
+  ensure(Array.isArray(w.heroes)&&w.heroes.length>=3&&w.heroes.length<=MAX+2)
+  ensure(w.heroes.filter(h=>h.mode==='active').length===1)
+  ensure(new Set(w.heroes.map(h=>h.name.toLowerCase())).size===w.heroes.length)
+  w.regions.forEach((r,i)=>checkRegion(w,r,i))
   w.heroes.forEach((h,i)=>{
-    check(xy(h)&&open(w,h)&&h.id===i+1&&validName(h.name)&&uint(h.faction,1)&&uint(h.race,1)&&uint(h.affinity,3))
-    check(['active','auto','dormant'].includes(h.mode)&&h.owned===(i!==1&&i!==2)&&(h.owned||h.mode==='auto'))
-    check([h.points,h.power,h.guard,h.level,h.hp,h.kills,h.falls,h.trial,h.xp,h.move,h.cooldown,h.burst,h.wins].every(n=>uint(n)))
-    check(h.hp>0&&h.hp<=maxHP(h)&&h.level>=1&&h.level<=1e7&&h.points+h.guard+h.power===h.level-1&&h.xp<needed(h)&&[1,-1].includes(h.face)&&h.power<=4)
+    const r=w.regions.find(a=>a.id===h.regionId)
+    ensure(r&&open(r,h)&&h.id===i+1&&validName(h.name)&&uint(h.faction,data.factions.length-1)&&uint(h.race,data.factions.length-1)&&uint(h.affinity,data.elements.length-1))
+    ensure(['active','auto','dormant'].includes(h.mode)&&h.owned===(i!==1&&i!==2)&&(h.owned||h.mode==='auto'))
+    ensure(['Explorer','Warden','Hunter'].includes(h.persona)&&['','ward','fury'].includes(h.path))
+    ensure(h.journey===''||gates(w.regions,h.regionId).some(g=>g.to===h.journey))
+    ensure([h.points,h.power,h.guard,h.level,h.hp,h.kills,h.falls,h.trial,h.xp,h.move,h.cooldown,h.burst,h.wins,h.visits,h.nextTrip,h.ore,h.gold,h.potions,h.renown,h.mastery].every(n=>uint(n)))
+    ensure(h.hp>0&&h.hp<=maxHP(h)&&h.level>=1&&h.level<=1e7&&h.points+h.guard+h.power===h.level-1&&h.xp<needed(h)&&[1,-1].includes(h.face)&&h.power<=4&&uint(h.blade,3))
+    ensure(Array.isArray(h.memories)&&h.memories.length<=6&&h.memories.every(s=>typeof s==='string'&&s.length<=200))
+    ensure(h.contract===null||w.regions.some(a=>a.id===h.contract!.place)&&uint(h.contract.start,h.kills))
   })
-  check(Array.isArray(w.crowns)&&w.crowns.length===2&&w.crowns.every((n,i)=>n===0||owner(n)&&w.heroes[n-1].faction===i&&w.heroes[n-1].level>=3))
-  check(Array.isArray(w.beasts)&&w.beasts.length===16)
-  w.beasts.forEach((b,i)=>{
-    check(xy(b)&&open(w,b)&&b.id===i&&uint(b.kind,data.beasts.length-1)&&uint(b.hp,data.beasts[b.kind].hp))
-    check([b.move,b.strike,b.spawn,b.rooted,b.chilled,b.burned].every(n=>uint(n)) && (!!b.spawn===(b.hp===0)))
-    check(b.source===0||owner(b.source))
-  })
-  check(Array.isArray(w.bolts)&&w.bolts.length<64&&w.bolts.every(b=>owner(b.owner)&&uint(b.target,w.beasts.length-1)&&Array.isArray(b.path)&&b.path.length>0&&b.path.length<=6&&b.path.every(xy)))
-  check(Array.isArray(w.patches)&&w.patches.length<=W*H&&w.patches.every(p=>xy(p)&&uint(p.end)&&owner(p.owner)))
-  check(Array.isArray(w.news)&&w.news.length<=80&&w.news.every(n=>uint(n.time,w.tick)&&typeof n.msg==='string'&&n.msg.length<=200))
+  ensure(Array.isArray(w.crowns)&&w.crowns.length===data.factions.length&&w.crowns.every((n,i)=>n===0||uint(n,w.heroes.length)&&n>0&&w.heroes[n-1].mode!=='dormant'&&w.heroes[n-1].faction===i&&w.heroes[n-1].level>=3))
+  ensure(Array.isArray(w.news)&&w.news.length<=80&&w.news.every(n=>uint(n.time,w.tick)&&typeof n.msg==='string'&&n.msg.length<=200))
   return w
 }
-// Two complete snapshots. Write the older slot, never the only good copy.
-type Store = Pick<Storage,'getItem'|'setItem'>
-export function load(store:Store) {
-  const values=slots.map((key,i)=>{
-    try {
+type Store=Pick<Storage,'getItem'|'setItem'>
+function latest(store:Store,keys:string[]){
+  const values=keys.map((key,i)=>{
+    try{
       const raw=store.getItem(key)
       if(!raw)return
       const {rev,world}=JSON.parse(raw)
@@ -48,10 +84,13 @@ export function load(store:Store) {
   })
   return values.sort((a,b)=>(b?.rev||0)-(a?.rev||0))[0]
 }
+export function load(store:Store){
+  return latest(store,slots)??latest(store,legacySlots)
+}
 export function save(store:Store,w:World){
   const world=JSON.stringify(w)
   decode(world)
-  const last=load(store)
+  const last=latest(store,slots)
   const raw=JSON.stringify({rev:(last?.rev||0)+1,world})
   const slot=slots[last?.i===0?1:0]
   store.setItem(slot,raw)

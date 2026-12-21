@@ -1,5 +1,6 @@
+import {data,dist} from '../src/regions.ts'
 // Identical hunt policy for the eight starting builds. Stop at the first title.
-import {createWorld,tick,player,trial,data,dist,upgrade} from '../src/engine.ts'
+import {createWorld,tick,player,trial,upgrade} from '../src/engine.ts'
 import assert from 'node:assert/strict'
 const report=[]
 for(const [race,faction] of data.factions.entries())for(const [affinity,element] of data.elements.entries()){
@@ -8,7 +9,7 @@ for(const [race,faction] of data.factions.entries())for(const [affinity,element]
     const w=createWorld(seed,'Rowan',race,affinity),h=player(w)
     let prey
     while(w.tick<1800 && !h.wins){
-      if(!prey||prey.spawn)prey=w.beasts.filter(b=>!b.spawn).sort((a,b)=>dist(a,h)-dist(b,h))[0]
+      if(!prey||prey.spawn)prey=w.regions[0].beasts.filter(b=>!b.spawn).sort((a,b)=>dist(a,h)-dist(b,h))[0]
       tick(w,{prey:prey?.id,attack:true,burst:!!prey&&dist(prey,h)<=3})
       if(h.points)upgrade(h,h.power<4?'power':'guard')
       if(h.level>=3){

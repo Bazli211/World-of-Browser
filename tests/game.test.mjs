@@ -29,7 +29,7 @@ function harness(memory=new Map(),width=1280) {
   let raf,now=0
   const math=Object.create(Math)
   math.random=()=>2026/4294967296
-  runInNewContext(script,{document,window,localStorage,Math:math,performance:{now:()=>now},requestAnimationFrame:f=>raf=f})
+  runInNewContext(script,{document,window,localStorage,structuredClone,Math:math,performance:{now:()=>now},requestAnimationFrame:f=>raf=f})
   const advance=n=>{for(let i=0;i<n;i++)raf(now+=100)}
   const key=k=>events['window:keydown']({key:k,preventDefault(){}})
   const release=k=>events['window:keyup']({key:k})
@@ -109,7 +109,7 @@ test('a rejected import preserves the active world and both save slots in either
     const current=ui.snapshot(),before=new Map(ui.memory)
     const bad=structuredClone(current)
     bad.heroes[0].name='Wrong'
-    bad.terrain[0]=':'+bad.terrain[0].slice(1)
+    bad.regions[0].terrain[0]=':'+bad.regions[0].terrain[0].slice(1)
     await chooseSave(ui,bad)
     assert.match(ui.el('modal').innerHTML,/Cannot import/)
     assert.doesNotMatch(ui.el('modal').innerHTML,/confirmImport/)

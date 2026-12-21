@@ -1,123 +1,159 @@
-// A tick is 100 ms. All simulation state, including pending attacks, is serialisable.
-import base from '../content/base.json' with { type: 'json' }
+// One deterministic 100 ms tick. Positions belong to exactly one local grid.
+import { data, BASE, VALE, spec, species, camp, gates, dist, key, tile, open, nextStep, neighbours, flood, validatePack, ensure } from './regions.ts'
+import type { XY, RegionMap, Pack } from './regions.ts'
 
-export const W = 35
-export const H = 21
-export const HZ = 10
-export const MAX = 8
-export const data = base
-const { factions, elements, beasts } = data
-export type XY = {x:number, y:number}
-export type Mode = 'active' | 'auto' | 'dormant'
-export type Hero = XY & {
+export const HZ=10
+export const MAX=8
+const {factions,elements}=data
+export type Mode='active'|'auto'|'dormant'
+export type Hero=XY & {
   id:number, name:string, race:number, faction:number, affinity:number, mode:Mode, owned:boolean,
   level:number, xp:number, kills:number, points:number, power:number, guard:number, hp:number,
-  move:number, cooldown:number, burst:number, trial:number, wins:number, falls:number, face:number
+  move:number, cooldown:number, burst:number, trial:number, wins:number, falls:number, face:number,
+  regionId:string, persona:string, journey:string, nextTrip:number, visits:number,
+  mastery:number, path:string, ore:number, gold:number, potions:number, blade:number, renown:number,
+  contract:null|{place:string,start:number}, memories:string[]
 }
-export type Beast = XY & {id:number, kind:number, hp:number, move:number, strike:number,
-  spawn:number, rooted:number, chilled:number, burned:number, source:number }
-export type World = {
-  v:number, pack:string, seed:number, rng:number, tick:number, terrain:string[], heroes:Hero[],
-  beasts:Beast[], crowns:number[], news:{time:number, msg:string}[],
-  bolts:{path:XY[],owner:number, target:number}[], patches:(XY & {end:number,owner:number})[]
+export type Beast=XY & {id:number,kind:number,hp:number,move:number,strike:number,spawn:number,rooted:number,chilled:number,burned:number,source:number}
+export type Region=RegionMap & {
+  seed:number,rng:number,clock:number,beasts:Beast[],
+  bolts:{path:XY[],owner:number,target:number,origin:XY}[],patches:(XY & {end:number,owner:number})[],
+  influence:number[],controller:number
 }
-export type Action = {dx?:number,dy?:number,attack?:boolean,burst?:boolean,goal?:XY, prey?:number}
-export type Effect = XY & {label:string,tint:string,kind:string}
-export const dist = (a:XY,b:XY) => Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))
-export const key = (p:XY) => p.y * W + p.x
-export const tile = (w:World,p:XY) => w.terrain[p.y]?.[p.x] || '#'
-export const open = (w:World,p:XY) => !'#~O'.includes(tile(w,p))
-export const player = (w:World) => w.heroes.find(h=>h.mode==='active')!
-export const maxHP = (h:Hero) => 90 + 10*h.level + h.guard*20
-export const needed = (h:Hero) => 32 + 12*h.level
-export const day = (w:World) => 1 + Math.floor(w.tick/600)
-export const ready = (w:World,h:Hero) => h.mode!=='dormant' && h.level>=3 && h.trial<=w.tick
-export const atCamp = (h:Hero) => dist(h,camp(h.faction))<=1
-export const camp = (i:number) => ({x:factions[i].camp[0], y:factions[i].camp[1]})
-export const validName = (s:string) => typeof s==='string' && /^[\p{L}\p{N}][\p{L}\p{N} '\-]{0,15}$/u.test(s) && s===s.trim()
-const announce = (w:World,msg:string) => {
+export type World={
+  v:2,worldId:string,pack:string,seed:number,tick:number,regions:Region[],heroes:Hero[],
+  crowns:number[],news:{time:number,msg:string}[],pactUntil:number
+}
+export type Action={dx?:number,dy?:number,attack?:boolean,burst?:boolean,goal?:XY,prey?:number,travel?:string}
+export type Effect=XY & {label:string,tint:string,kind:string}
+export const player=(w:World)=>w.heroes.find(h=>h.mode==='active')!
+export const region=(w:World,h=player(w))=>w.regions.find(r=>r.id===h.regionId)!
+export const maxHP=(h:Hero)=>90+10*h.level+h.guard*20+(h.path==='ward'?35:0)
+export const needed=(h:Hero)=>32+12*h.level
+export const day=(w:World)=>1+Math.floor(w.tick/600)
+export const ready=(w:World,h:Hero)=>h.mode!=='dormant'&&h.level>=3&&h.trial<=w.tick
+export const atCamp=(r:Region,h:Hero)=>dist(h,camp(r,h.faction))<=1
+export const validName=(s:string)=>typeof s==='string'&&/^[\p{L}\p{N}][\p{L}\p{N} '\-]{0,15}$/u.test(s)&&s===s.trim()
+export const announce=(w:World,msg:string)=>{
   w.news.unshift({time:w.tick,msg})
-  if(w.news.length>80) w.news.pop()
+  if(w.news.length>80)w.news.pop()
 }
-function random(w:World, n:number) {
-  w.rng = (Math.imul(1664525,w.rng)+1013904223)>>>0
-  return Math.floor(w.rng / 4294967296 * n)
+export function remember(h:Hero,msg:string){
+  h.memories.unshift(msg)
+  if(h.memories.length>6)h.memories.pop()
 }
-function makeTerrain(w:World) {
-  for(let y=0;y<H;y++) {
-    const river=17 + Math.round(1.65*Math.sin(y*.49))
+function random(r:Region,n:number){
+  r.rng=(Math.imul(1664525,r.rng)+1013904223)>>>0
+  return Math.floor(r.rng/4294967296*n)
+}
+export function initRegion(seed:number,pack:Pack|null):Region{
+  const d=pack?.region??data.region
+  return {id:d.id,pack,width:d.width,height:d.height,seed,rng:seed,clock:0,
+    terrain:pack?[...pack.region.layout]:[],beasts:[],bolts:[],patches:[],influence:factions.map(()=>0),controller:-1}
+}
+// The original generator stays pinned to the base content. Installed regions carry their own layouts.
+function makeVale(r:Region){
+  const {width,height}=r
+  const midX=Math.floor(width/2),midY=Math.floor(height/2),a=camp(r,0),b=camp(r,1)
+  for(let y=0;y<height;y++){
+    const river=midX+Math.round(1.65*Math.sin(y*.49))
     let row=''
-    for(let x=0;x<W;x++){
-      const r=random(w,100)
-      const crossing = [5,10,15].includes(y)
-      const lane = (crossing && x>=5 && x<=29) || ((x===5||x===29) && y>=5 && y<=15)
-      const near = dist({x,y},camp(0))<=3 || dist({x,y},camp(1))<=3
-      row += (!x||!y||x===W-1||y===H-1) ? '#' :
-        Math.abs(x-river)<=(y%6===2?1:0) || x===river+1 ? (crossing?'=':'~') :
-        lane ? ':' : near ? '.' : r<10 ? '#' : r<14 ? 'O' : r<44 ? ',' : '.'
+    for(let x=0;x<width;x++){
+      const n=random(r,100)
+      const crossing=[midY-5,midY,midY+5].includes(y)
+      const lane=(crossing&&x>=a.x&&x<=b.x)||((x===a.x||x===b.x)&&Math.abs(y-midY)<=5)
+      const near=dist({x,y},a)<=3||dist({x,y},b)<=3
+      row+=(!x||!y||x===width-1||y===height-1)?'#':
+        Math.abs(x-river)<=(y%6===2?1:0)||x===river+1?(crossing?'=':'~'):
+        lane?':':near?'.':n<10?'#':n<14?'O':n<44?',':'.'
     }
-    w.terrain.push(row)
+    r.terrain.push(row)
   }
-  // Fill isolated clearings so enemies can never spawn in an inaccessible pocket.
-  const visited = new Set([key(camp(0))]), q = [camp(0)]
-  for (const p of q) for (const a of neighbours(w,p)) {
-    if(!visited.has(key(a))) {visited.add(key(a));q.push(a)}
-  }
-  w.terrain=w.terrain.map((row,y)=>[...row].map((v,x)=>open(w,{x,y})&&!visited.has(y*W+x)?'#':v).join(''))
+  const {seen}=flood(r,a)
+  r.terrain=r.terrain.map((row,y)=>[...row].map((v,x)=>open(r,{x,y})&&!seen[y*width+x]?'#':v).join(''))
 }
-function hero(id:number,name:string,race:number,affinity:number,owned=true):Hero {
-  return {id,name,race,faction:race,affinity,owned,mode:owned?'active':'auto',...camp(race),
+export function legacyFields(id:number){
+  return {regionId:VALE,persona:id===2?'Warden':id===3?'Hunter':'Explorer',journey:'',nextTrip:150+id*30,visits:0,
+    mastery:0,path:'',ore:0,gold:0,potions:0,blade:0,renown:0,contract:null,memories:[] as string[]}
+}
+function hero(home:Region,id:number,name:string,race:number,affinity:number,owned=true):Hero {
+  return {id,name,race,faction:race,affinity,owned,mode:owned?'active':'auto',...camp(home,race),
     level:1,xp:0,kills:0,points:0,power:0,guard:0,hp:100,move:0,cooldown:0,burst:0,
-    trial:0,wins:0,falls:0,face:race?-1:1}
+    trial:0,wins:0,falls:0,face:race?-1:1,...legacyFields(id)}
 }
-function spawn(w:World,b:Beast,first=false) {
-  let p:XY
-  if(first && b.id<4) p=[{x:9,y:10},{x:25,y:10},{x:5,y:6},{x:29,y:14}][b.id]
-  else {
-    let tries=0
-    do {
-      p={x:1+random(w,W-2),y:1+random(w,H-2)}
-      if(++tries>100){ b.spawn=w.tick+10;return }
-    } while(!open(w,p) || dist(p,camp(0))<3 || dist(p,camp(1))<3 ||
-      w.heroes.some(h=>h.mode!=='dormant' && dist(p,h)<3) || w.beasts.some(a=>a!==b && !a.spawn && dist(p,a)<2))
+function spawn(w:World,r:Region,b:Beast,first=false){
+  const d=spec(r),a=camp(r,0),z=camp(r,1)
+  let p:XY|undefined
+  if(first&&!r.pack&&b.id<4)p=[{x:a.x+4,y:a.y},{x:z.x-4,y:z.y},{x:a.x,y:a.y-4},{x:z.x,y:z.y+4}][b.id]
+  const free=(v:XY,gap:number)=>open(r,v)&&d.camps.every(c=>dist(v,c)>=3)&&
+    (!r.pack||dist(v,r.pack.link.entry)>=2)&&
+    !w.heroes.some(h=>h.regionId===r.id&&h.mode!=='dormant'&&dist(v,h)<gap)&&
+    !r.beasts.some(a=>a!==b&&!a.spawn&&dist(v,a)<Math.min(2,gap))
+  for(let n=0;!p&&n<100;n++){
+    const v={x:1+random(r,r.width-2),y:1+random(r,r.height-2)}
+    if(free(v,3))p=v
   }
-  const kind=first && b.id<4?0:random(w,beasts.length)
-  Object.assign(b,p,{kind,hp:beasts[kind].hp,move:w.tick+10+random(w,20),strike:0,spawn:0,rooted:0,chilled:0,burned:0,source:0})
+  if(!p&&first)for(let i=0;!p&&i<r.width*r.height;i++){
+    const v={x:i%r.width,y:Math.floor(i/r.width)}
+    if(free(v,1))p=v
+  }
+  if(!p){ensure(!first,'No room for creatures.');b.spawn=r.clock+10;return}
+  const type=first&&!r.pack&&b.id<4?0:random(r,d.pool.length)
+  const kind=[...data.beasts,...d.species].findIndex(a=>a.id===d.pool[type])
+  Object.assign(b,p,{kind,hp:species(r,kind).hp,move:r.clock+10+random(r,20),strike:0,spawn:0,rooted:0,chilled:0,burned:0,source:0})
 }
-export function createWorld(seed:number,name:string,race:number,affinity:number):World {
-  if(!validName(name)||!factions[race]||!elements[affinity]) throw Error('Check the character details.')
-  const w:World = {v:1,pack:base.id+'@'+base.version,seed:seed>>>0,rng:seed>>>0,tick:0,terrain:[],
-    heroes:[hero(1,name,race,affinity),hero(2,name.toLowerCase()==='liora'?'Aster':'Liora',0,1,false),hero(3,name.toLowerCase()==='vex'?'Nox':'Vex',1,2,false)],
-    beasts:[],crowns:[0,0],news:[],bolts:[],patches:[]}
-  makeTerrain(w)
+function populate(w:World,r:Region){
+  for(let id=0;id<spec(r).capacity;id++){
+    const b={id} as Beast
+    spawn(w,r,b,true)
+    r.beasts.push(b)
+  }
+}
+export function createWorld(seed:number,name:string,race:number,affinity:number,worldId='world-'+(seed>>>0)):World{
+  ensure(validName(name)&&factions[race]&&elements[affinity],'Check the character details.')
+  const home=initRegion(seed>>>0,null)
+  makeVale(home)
+  const w:World={v:2,worldId,pack:BASE,seed:seed>>>0,tick:0,regions:[home],pactUntil:0,
+    heroes:[hero(home,1,name,race,affinity),hero(home,2,name.toLowerCase()==='liora'?'Aster':'Liora',0,1,false),hero(home,3,name.toLowerCase()==='vex'?'Nox':'Vex',1,2,false)],
+    crowns:factions.map(()=>0),news:[]}
   Object.assign(w.heroes[1],{x:11,y:5})
   Object.assign(w.heroes[2],{x:23,y:15})
-  for(let i=0;i<16;i++){const b={id:i} as Beast; spawn(w,b,true);w.beasts.push(b)}
+  populate(w,home)
   announce(w,name+' entered the Vale. Both crowns are unclaimed.')
   return w
 }
-export function switchHero(w:World, choice:{id:number}|{name:string,race:number,affinity:number}, leave:'auto'|'dormant') {
+export function install(w:World,pack:Pack){
+  validatePack(w.regions,pack)
+  let seed=w.seed
+  for(const ch of pack.region.id)seed=(Math.imul(seed,31)+ch.charCodeAt(0))>>>0
+  const r=initRegion(seed,structuredClone(pack))
+  populate(w,r)
+  w.regions.push(r)
+  announce(w,spec(r).name+' joined the world.')
+  return r
+}
+export function switchHero(w:World,choice:{id:number}|{name:string,race:number,affinity:number},leave:'auto'|'dormant'){
   const old=player(w)
-  if(leave!=='auto'&&leave!=='dormant') return false
+  if(leave!=='auto'&&leave!=='dormant')return false
   let next:Hero
-  if('id' in choice) {
-    const found=w.heroes.find(h=>h.id===choice.id && h.owned && h!==old)
-    if(!found) return false
+  if('id' in choice){
+    const found=w.heroes.find(h=>h.id===choice.id&&h.owned&&h!==old)
+    if(!found)return false
     next=found
-  } else {
+  }else{
     const {name,race,affinity}=choice
-    if(!validName(name)||!factions[race]||!elements[affinity]||w.heroes.length>=MAX+2||
-      w.heroes.some(h=>h.name.toLowerCase()===name.toLowerCase())) return false
-    next=hero(w.heroes.length+1,name,race,affinity)
+    if(!validName(name)||!factions[race]||!elements[affinity]||w.heroes.length>=MAX+2||w.heroes.some(h=>h.name.toLowerCase()===name.toLowerCase()))return false
+    next=hero(w.regions[0],w.heroes.length+1,name,race,affinity)
     w.heroes.push(next)
   }
   old.mode=leave
-  if(leave==='dormant') {
-    // Revoke pending damage and rewards along with the controller.
-    w.bolts=w.bolts.filter(b=>b.owner!==old.id)
-    w.patches=w.patches.filter(p=>p.owner!==old.id)
-    for(const b of w.beasts) if(b.source===old.id){b.burned=0;b.source=0}
-    if(w.crowns[old.faction]===old.id) {
+  if(leave==='dormant'){
+    for(const r of w.regions){
+      r.bolts=r.bolts.filter(b=>b.owner!==old.id)
+      r.patches=r.patches.filter(p=>p.owner!==old.id)
+      for(const b of r.beasts)if(b.source===old.id){b.burned=0;b.source=0}
+    }
+    if(w.crowns[old.faction]===old.id){
       w.crowns[old.faction]=0
       announce(w,old.name+' relinquished the '+factions[old.faction].title+' title.')
     }
@@ -126,8 +162,8 @@ export function switchHero(w:World, choice:{id:number}|{name:string,race:number,
   announce(w,old.name+(leave==='auto'?' now roams freely. ':' rests in safety. ')+next.name+' takes the lead.')
   return true
 }
-export function upgrade(h:Hero,skill:'power'|'guard') {
-  if(h.mode==='dormant'||h.points<1||skill==='power'&&h.power>=4||!['power','guard'].includes(skill)) return false
+export function upgrade(h:Hero,skill:'power'|'guard'){
+  if(h.mode==='dormant'||h.points<1||skill==='power'&&h.power>=4||!['power','guard'].includes(skill))return false
   h.points--;h[skill]++
   if(skill==='guard')h.hp+=20
   return true
@@ -135,7 +171,7 @@ export function upgrade(h:Hero,skill:'power'|'guard') {
 export function trial(w:World,h:Hero) {
   if(!w.heroes.includes(h)||!ready(w,h)||w.crowns[h.faction]===h.id) return ''
   const rival=w.heroes.find(a=>a.id===w.crowns[h.faction])
-  const score=(a:Hero)=> 3*Math.min(10,a.level)+2*Math.min(10,a.guard+a.power)+random(w,20)
+  const score=(a:Hero)=> 3*Math.min(10,a.level)+2*Math.min(10,a.guard+a.power)+random(region(w,h),20)
   const won=!rival||score(h)>score(rival)
   const title=factions[h.faction].title
   h.trial=w.tick+300
@@ -149,55 +185,59 @@ export function trial(w:World,h:Hero) {
   announce(w,msg)
   return msg
 }
-function neighbours(w:World,p:XY){
-  return [{x:p.x+1,y:p.y},{x:p.x-1,y:p.y},{x:p.x,y:p.y+1},{x:p.x,y:p.y-1}].filter(a=>open(w,a))
-}
-export function nextStep(w:World,start:XY,end:XY):XY|undefined {
-  if(!open(w,end)||!open(w,start)||dist(start,end)===0)return
-  const seen=new Uint8Array(W*H)
-  const q:{p:XY,first?:XY}[]=[{p:start}]
-  seen[key(start)]=1
-  for(const {p,first} of q)for(const a of neighbours(w,p)){
-    if(seen[key(a)])continue
-    if(key(a)===key(end))return first||a
-    seen[key(a)]=1
-    q.push({p:a,first:first||a})
-  }
-}
 // Projectiles travel one tile per tick along an integer line. Trees and rocks block sight.
-function line(w:World,a:XY,b:XY) {
+function line(r:Region,a:XY,b:XY) {
   const steps=dist(a,b),path:XY[]=[]
   for(let i=1;i<=steps;i++){
     const p={x:Math.round(a.x+(b.x-a.x)*i/steps),y:Math.round(a.y+(b.y-a.y)*i/steps)}
-    if('#O'.includes(tile(w,p)))return []
+    if('#O'.includes(tile(r,p)))return []
     path.push(p)
   }
   return steps?path:[{x:a.x,y:a.y}]
 }
-function candidates(w:World,h:Hero) {
-  return w.beasts.filter(b=>!b.spawn).sort((a,b)=>dist(a,h)-dist(b,h))
+function candidates(r:Region,h:Hero){
+  return r.beasts.filter(b=>!b.spawn).sort((a,b)=>dist(a,h)-dist(b,h))
 }
-function brain(w:World,h:Hero):Action {
+function brain(w:World,r:Region,h:Hero):Action{
   if(h.points)upgrade(h,h.power<4&&h.power<=h.guard?'power':'guard')
-  if(ready(w,h) && w.tick%50===h.id)trial(w,h)
-  if(w.tick%24!==h.id%24)return {}
-  if(h.hp<maxHP(h)*.32||atCamp(h)&&h.hp<maxHP(h)*.85)return {goal:camp(h.faction),attack:true}
-  const enemies=candidates(w,h)
+  if(ready(w,h)&&r.clock%50===h.id)trial(w,h)
+  if(w.tick>=h.nextTrip&&!h.journey&&w.regions.length>1){
+    const exits=gates(w.regions,r.id)
+    const destination=exits[(h.visits+h.id)%exits.length]
+    if(destination)h.journey=destination.to
+  }
+  if(h.journey)return {travel:h.journey,attack:true}
+  if(r.clock%24!==h.id%24)return {}
+  const retreat=h.persona==='Warden'?.50:h.persona==='Hunter'?.23:.32
+  if(h.hp<maxHP(h)*retreat||atCamp(r,h)&&h.hp<maxHP(h)*.85)return {goal:camp(r,h.faction),attack:true}
+  const enemies=candidates(r,h)
   return {prey:enemies[0]?.id,attack:true,burst:enemies.filter(b=>dist(h,b)<=3).length>=2}
 }
 function move(p:XY,target:XY){p.x=target.x;p.y=target.y}
-function execute(w:World,h:Hero,a:Action,fx:Effect[]) {
+function execute(w:World,r:Region,h:Hero,a:Action,fx:Effect[]){
   const npc=h.mode==='auto'
-  if(atCamp(h)&&w.tick%5===0)h.hp=Math.min(maxHP(h),h.hp+10)
-  const prey=a.prey===undefined?undefined:w.beasts.find(b=>b.id===a.prey&&!b.spawn)
+  if(atCamp(r,h)&&r.clock%5===0)h.hp=Math.min(maxHP(h),h.hp+10)
+  const prey=a.prey===undefined?undefined:r.beasts.find(b=>b.id===a.prey&&!b.spawn)
+  const gate=a.travel?gates(w.regions,r.id).find(g=>g.to===a.travel):undefined
   if(h.move<=w.tick){
     let step:XY|undefined
     if(a.dx||a.dy){
       const dx=a.dx||0,dy=a.dy||0
       const p={x:h.x+dx,y:h.y+dy}
-      if(Number.isInteger(dx)&&Number.isInteger(dy)&&Math.abs(dx)+Math.abs(dy)===1&&open(w,p))step=p
-    }else if(prey && (dist(h,prey)>5||!line(w,h,prey).length))step=nextStep(w,h,prey)
-    else if(a.goal)step=nextStep(w,h,a.goal)
+      if(Number.isInteger(dx)&&Number.isInteger(dy)&&Math.abs(dx)+Math.abs(dy)===1&&open(r,p))step=p
+    }else if(gate){
+      if(!dist(h,gate)){
+        const dest=w.regions.find(t=>t.id===gate.to)
+        if(!dest||!open(dest,gate.arrival))return
+        move(h,gate.arrival);h.regionId=dest.id;h.visits++;h.journey='';h.move=w.tick+2
+        h.nextTrip=w.tick+(h.persona==='Warden'?1100:h.persona==='Hunter'?800:500)
+        remember(h,'Visited '+spec(dest).name+' on day '+day(w))
+        announce(w,h.name+' crossed into '+spec(dest).name+'.')
+        return
+      }
+      step=nextStep(r,h,gate)
+    }else if(prey&&(dist(h,prey)>5||!line(r,h,prey).length))step=nextStep(r,h,prey)
+    else if(a.goal)step=nextStep(r,h,a.goal)
     if(step){
       h.face=Math.sign(step.x-h.x)||h.face
       move(h,step)
@@ -207,14 +247,14 @@ function execute(w:World,h:Hero,a:Action,fx:Effect[]) {
   if(a.burst&&h.burst<=w.tick){
     h.burst=w.tick+60
     fx.push({x:h.x,y:h.y,label:'',kind:'burst',tint:elements[h.affinity].color})
-    for(const b of candidates(w,h))if(dist(h,b)<=3 && line(w,h,b).length)impact(w,b,h,fx,true)
+    for(const b of candidates(r,h))if(dist(h,b)<=3&&line(r,h,b).length)impact(w,r,b,h,fx,true)
   }
   if((a.attack||prey)&&h.cooldown<=w.tick){
-    const b=prey&&!prey.spawn?prey:candidates(w,h).find(b=>dist(h,b)<=6&&line(w,h,b).length)
-    if(b&&dist(h,b)<=6) {
-      const path=line(w,h,b)
+    const b=prey&&!prey.spawn?prey:candidates(r,h).find(b=>dist(h,b)<=6&&line(r,h,b).length)
+    if(b&&dist(h,b)<=6){
+      const path=line(r,h,b)
       if(path.length){
-        w.bolts.push({path,owner:h.id,target:b.id})
+        r.bolts.push({path,owner:h.id,target:b.id,origin:{x:h.x,y:h.y}})
         h.cooldown=w.tick+6
         h.face=Math.sign(b.x-h.x)||h.face
         if(!npc)fx.push({x:h.x,y:h.y,label:'',kind:'cast',tint:elements[h.affinity].color})
@@ -222,85 +262,99 @@ function execute(w:World,h:Hero,a:Action,fx:Effect[]) {
     }
   }
 }
-function damage(w:World,b:Beast,h:Hero,n:number,fx:Effect[]){
+function damage(w:World,r:Region,b:Beast,h:Hero,n:number,fx:Effect[]){
   if(b.spawn||h.mode==='dormant')return
   b.hp-=n
   fx.push({x:b.x,y:b.y,label:'−'+n,tint:elements[h.affinity].color,kind:'hit'})
   if(b.hp>0)return
-  b.hp=0;b.spawn=w.tick+34
-  const xp=beasts[b.kind].xp
+  b.hp=0;b.spawn=r.clock+34
+  const xp=species(r,b.kind).xp
   h.kills++;h.xp+=xp
-  fx.push({x:h.x,y:h.y,label:'+'+xp+' XP',tint:'#ffe093',kind:'xp'})
+  if(r.id===h.regionId)fx.push({x:h.x,y:h.y,label:'+'+xp+' XP',tint:'#ffe093',kind:'xp'})
   if(h.xp>=needed(h)) {
     h.xp-=needed(h)
     h.level++;h.points++;h.hp=maxHP(h)
     announce(w,h.name+' reached level '+h.level+(h.level===3?' and can claim a crown!':'.'))
-    fx.push({x:h.x,y:h.y,label:'Level '+h.level+'!',tint:'#fff1a5',kind:'level'})
+    if(r.id===h.regionId)fx.push({x:h.x,y:h.y,label:'Level '+h.level+'!',tint:'#fff1a5',kind:'level'})
   }
 }
-function impact(w:World,b:Beast,h:Hero,fx:Effect[],burst=false){
+function impact(w:World,r:Region,b:Beast,h:Hero,fx:Effect[],burst=false,origin:XY=h){
   const effect=elements[h.affinity].reaction
   if(effect==='burn'){
-    b.burned=w.tick+20;b.source=h.id
-    if(tile(w,b)===',' && !w.patches.some(p=>key(p)===key(b)))
-      w.patches.push({x:b.x,y:b.y,end:w.tick+35,owner:h.id})
+    b.burned=r.clock+20;b.source=h.id
+    if(tile(r,b)===',' && !r.patches.some(p=>key(r,p)===key(r,b)))
+      r.patches.push({x:b.x,y:b.y,end:r.clock+35,owner:h.id})
   }else if(effect==='chill'){
-    if(b.burned>w.tick)fx.push({x:b.x,y:b.y,label:'Steam',kind:'mist',tint:'#e3f5ff'})
-    b.chilled=w.tick+30;b.burned=0
-    w.patches=w.patches.filter(p=>dist(p,b)>1)
-  }else if(effect==='root')b.rooted=w.tick+16
+    if(b.burned>r.clock)fx.push({x:b.x,y:b.y,label:'Steam',kind:'mist',tint:'#e3f5ff'})
+    b.chilled=r.clock+30;b.burned=0
+    r.patches=r.patches.filter(p=>dist(p,b)>1)
+  }else if(effect==='root')b.rooted=r.clock+16
   else if(effect==='push'){
-    const p={x:b.x+Math.sign(b.x-h.x),y:b.y+Math.sign(b.y-h.y)}
-    if(open(w,p))move(b,p)
+    const p={x:b.x+Math.sign(b.x-origin.x),y:b.y+Math.sign(b.y-origin.y)}
+    if(open(r,p))move(b,p)
   }
-  const bonus=h.race===0 && dist(h,b)>=4 || h.race===1 && dist(h,b)<=2
-  damage(w,b,h,(burst?20:12)+Math.min(12,h.power*3)+(bonus?3:0),fx)
+  const bonus=h.race===0 && dist(origin,b)>=4 || h.race===1 && dist(origin,b)<=2
+  damage(w,r,b,h,(burst?20:12)+Math.min(12,h.power*3)+(bonus?3:0),fx)
 }
-function monster(w:World,b:Beast,fx:Effect[]) {
-  if(b.spawn){if(w.tick>=b.spawn)spawn(w,b);return}
-  if(w.tick%5===0) {
-    const patch=w.patches.find(p=>key(p)===key(b))
-    const owner=patch?.owner || (b.burned>w.tick?b.source:0)
-    if(owner)damage(w,b,w.heroes[owner-1],3,fx)
+function monster(w:World,r:Region,b:Beast,fx:Effect[]) {
+  if(b.spawn){if(r.clock>=b.spawn)spawn(w,r,b);return}
+  if(r.clock%5===0) {
+    const patch=r.patches.find(p=>key(r,p)===key(r,b))
+    const owner=patch?.owner || (b.burned>r.clock?b.source:0)
+    if(owner)damage(w,r,b,w.heroes[owner-1],3,fx)
     if(b.spawn)return
   }
-  if(b.move>w.tick&&b.strike>w.tick)return
-  const victim=w.heroes.filter(h=>h.mode!=='dormant'&&!atCamp(h)&&dist(h,b)<=6)
+  if(b.move>r.clock&&b.strike>r.clock)return
+  const victim=w.heroes.filter(h=>h.regionId===r.id&&h.mode!=='dormant'&&!atCamp(r,h)&&dist(h,b)<=6)
     .sort((a,c)=>dist(b,a)-dist(b,c))[0]
   if(victim && dist(victim,b)<=1) {
-    if(w.tick<b.strike)return
-    const n=beasts[b.kind].damage+Math.min(8,Math.floor(victim.level/2))
+    if(r.clock<b.strike)return
+    const n=species(r,b.kind).damage+Math.min(8,Math.floor(victim.level/2))
     victim.hp-=n
-    b.strike=w.tick+11
+    b.strike=r.clock+11
     fx.push({x:victim.x,y:victim.y,label:'−'+n,kind:'wound',tint:'#ff8372'})
     if(victim.hp<=0) {
       victim.falls++;victim.hp=maxHP(victim)
-      move(victim,camp(victim.faction))
+      move(victim,camp(r,victim.faction))
       announce(w,victim.name+' fell in battle and recovered at camp.')
     }
     return
   }
-  if(b.move>w.tick||b.rooted>w.tick)return
-  b.move=w.tick+beasts[b.kind].speed*(b.chilled>w.tick?2:1)
-  const options=neighbours(w,b)
-  const step=victim?nextStep(w,b,victim):options[random(w,options.length)]
-  if(step&&dist(step,camp(0))>1&&dist(step,camp(1))>1 &&
-     !w.beasts.some(a=>a!==b&&!a.spawn&&key(a)===key(step)))move(b,step)
+  if(b.move>r.clock||b.rooted>r.clock)return
+  b.move=r.clock+species(r,b.kind).speed*(b.chilled>r.clock?2:1)
+  const options=neighbours(r,b)
+  const step=victim?nextStep(r,b,victim):options[random(r,options.length)]
+  if(step&&dist(step,camp(r,0))>1&&dist(step,camp(r,1))>1 &&
+     !r.beasts.some(a=>a!==b&&!a.spawn&&key(r,a)===key(r,step)))move(b,step)
 }
-export function tick(w:World,input:Action={}):Effect[] {
+// Region clocks slow down together with local creatures, travel and projectiles.
+// Freeze the set of actors before movement so a gate crossing never grants a second turn.
+export function tick(w:World,input:Action={},guests=new Map<number,Action>()):Effect[]{
   w.tick++
-  const fx:Effect[]=[]
-  w.patches=w.patches.filter(p=>p.end>w.tick)
-  for(const h of w.heroes)if(h.mode!=='dormant')execute(w,h,h.mode==='auto'?brain(w,h):input,fx)
-  w.bolts=w.bolts.filter(bolt=>{
-    const h=w.heroes[bolt.owner-1],p=bolt.path.shift()!
-    const target=w.beasts[bolt.target]
-    const b=w.beasts.find(b=>!b.spawn&&key(p)===key(b)) ||
-      (!bolt.path.length && !target.spawn && dist(target,p)<=1?target:undefined)
-    fx.push({...p,kind:'bolt',tint:elements[h.affinity].color,label:''})
-    if(b)impact(w,b,h,fx)
-    return !b && bolt.path.length>0
-  })
-  for(const b of w.beasts)monster(w,b,fx)
-  return fx
+  const lead=player(w),view=lead.regionId
+  const groups=new Map<string,Hero[]>()
+  for(const h of w.heroes)if(h.mode!=='dormant'){
+    if(!groups.has(h.regionId))groups.set(h.regionId,[])
+    groups.get(h.regionId)!.push(h)
+  }
+  const visible:Effect[]=[]
+  for(const r of w.regions){
+    const actors=groups.get(r.id)??[]
+    if(r.id!==view&&!actors.some(h=>guests.has(h.id))&&w.tick%4)continue
+    const fx:Effect[]=r.id===view?visible:[]
+    r.clock++
+    r.patches=r.patches.filter(p=>p.end>r.clock)
+    for(const h of actors)execute(w,r,h,guests.get(h.id)??(h.mode==='auto'?brain(w,r,h):input),fx)
+    r.bolts=r.bolts.filter(bolt=>{
+      const h=w.heroes[bolt.owner-1],p=bolt.path.shift()!
+      const target=r.beasts[bolt.target]
+      const b=r.beasts.find(b=>!b.spawn&&key(r,p)===key(r,b))||
+        (!bolt.path.length&&!target.spawn&&dist(target,p)<=1?target:undefined)
+      fx.push({...p,kind:'bolt',tint:elements[h.affinity].color,label:''})
+      if(b)impact(w,r,b,h,fx,false,bolt.origin)
+      return !b&&bolt.path.length>0
+    })
+    for(const b of r.beasts)monster(w,r,b,fx)
+  }
+  return lead.regionId===view?visible:[]
 }
