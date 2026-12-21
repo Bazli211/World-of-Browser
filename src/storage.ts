@@ -1,3 +1,6 @@
+import { validateLife } from './history.ts'
+import { definitions, factionsIn, elementsIn, bossesIn, creature, equipped, pinned, registerAddon } from './extensions.ts'
+import type { Addon } from './extensions.ts'
 import { routes } from './exploration.ts'
 import { connected, data, BASE, VALE, MAX_REGIONS, open, spec, camp, species, gates, validatePack, validateTerrain, ensure } from './regions.ts'
 import type { Pack } from './regions.ts'
@@ -20,7 +23,7 @@ function migrate(old:any):World{
     ensure(h)
     return {...b,origin:{x:h.x,y:h.y}}
   })
-  return {v:2,worldId:'legacy-'+old.seed,pack:BASE,seed:old.seed,tick:old.tick,regions:[r],content:[BASE],pactUntil:0,duels:[],
+  return {v:2,worldId:'legacy-'+old.seed,pack:BASE,seed:old.seed,tick:old.tick,regions:[r],addons:[],content:[BASE],pactUntil:0,duels:[],
     heroes:old.heroes.map((h:any)=>({...h,...legacyFields(h.id),nextTrip:old.tick+150+h.id*30})),
     news:old.news,crowns:old.crowns}
 }
@@ -38,14 +41,17 @@ function checkRegion(w:World,r:Region,i:number){
   ensure(data.factions.every((_,j)=>open(r,camp(r,j))))
   const xy=(p:XY)=>uint(p.x,r.width-1)&&uint(p.y,r.height-1)
   const owner=(id:number)=>uint(id,w.heroes.length)&&id>0&&w.heroes[id-1].mode!=='dormant'
-  ensure(Array.isArray(r.influence)&&r.influence.length===data.factions.length&&r.influence.every(n=>uint(n))&&(r.controller===-1||uint(r.controller,data.factions.length-1)))
-  ensure(Array.isArray(r.beasts)&&r.beasts.length===d.capacity)
+  const count=factionsIn(w).length,bosses=bossesIn(w,r)
+  ensure(Array.isArray(r.influence)&&r.influence.length===count&&r.influence.every(n=>uint(n,10))&&(r.controller===-1||uint(r.controller,count-1)))
+  ensure(Array.isArray(r.beasts)&&r.beasts.length===d.capacity+bosses.length)
   r.beasts.forEach((b,index)=>{
     ensure(xy(b)&&open(r,b)&&b.id===index&&uint(b.kind,data.beasts.length+d.species.length-1))
-    const type=species(r,b.kind)
-    ensure(d.pool.includes(type.id)&&uint(b.hp,type.hp))
+    if(index<d.capacity)ensure(!Object.hasOwn(b,'boss')&&d.pool.includes(species(r,b.kind).id))
+    else ensure(b.boss===bosses[index-d.capacity].id&&b.kind===0)
+    ensure(uint(b.hp,creature(w,r,b).hp))
     ensure([b.move,b.strike,b.spawn,b.rooted,b.chilled,b.burned].every(n=>uint(n))&&(!!b.spawn===(b.hp===0)))
     ensure(b.source===0||owner(b.source))
+    if(b.assist!==undefined)ensure(owner(b.assist.id)&&uint(b.assist.until,r.clock+50)&&!b.spawn)
   })
   ensure(Array.isArray(r.bolts)&&r.bolts.length<64&&r.bolts.every(b=>owner(b.owner)&&xy(b.origin)&&uint(b.target,r.beasts.length-1)&&Array.isArray(b.path)&&b.path.length>0&&b.path.length<=6&&b.path.every(xy)))
   ensure(Array.isArray(r.patches)&&r.patches.length<=r.width*r.height&&r.patches.every(p=>xy(p)&&uint(p.end)&&owner(p.owner)))
@@ -60,13 +66,19 @@ export function decode(raw:string):World{
   ensure(Array.isArray(w.heroes)&&w.heroes.length>=3&&w.heroes.length<=MAX+2)
   ensure(w.heroes.filter(h=>h.mode==='active').length===1)
   ensure(new Set(w.heroes.map(h=>h.name.toLowerCase())).size===w.heroes.length)
+  if(!Object.hasOwn(w,'addons'))w.addons=[]
+  definitions(w)
   w.regions.forEach((r,i)=>checkRegion(w,r,i))
-  const content=w.regions.map(r=>r.pack?r.pack.id+'@'+r.pack.version:BASE)
+  const content=pinned(w),factions=factionsIn(w),elements=elementsIn(w)
   if(!Object.hasOwn(w,'duels')&&!Object.hasOwn(w,'content'))w.content=content // first F01 build
   ensure(Array.isArray(w.content)&&w.content.length===content.length&&w.content.every((id,i)=>id===content[i]),'Missing or incompatible region content.')
   w.heroes.forEach((h,i)=>{
     const r=w.regions.find(a=>a.id===h.regionId)
-    ensure(r&&open(r,h)&&h.id===i+1&&validName(h.name)&&uint(h.faction,data.factions.length-1)&&uint(h.race,data.factions.length-1)&&uint(h.affinity,data.elements.length-1))
+    ensure(r&&open(r,h)&&h.id===i+1&&validName(h.name)&&uint(h.faction,factions.length-1)&&uint(h.race,data.factions.length-1)&&uint(h.affinity,elements.length-1))
+    if(!Object.hasOwn(h,'homeCamp'))h.homeCamp=h.race
+    ensure(uint(h.homeCamp,data.factions.length-1))
+    if(!Object.hasOwn(h,'skill'))h.skill=''
+    ensure(h.skill===''||typeof h.skill==='string'&&(equipped(w,h)?.level??Infinity)<=h.level)
     ensure(['active','auto','dormant'].includes(h.mode)&&h.owned===(i!==1&&i!==2)&&(h.owned||h.mode==='auto'))
     ensure(['Explorer','Warden','Hunter'].includes(h.persona)&&['','ward','fury'].includes(h.path))
     ensure(h.journey===''||gates(w.regions,h.regionId).some(g=>g.to===h.journey))
@@ -83,26 +95,31 @@ export function decode(raw:string):World{
     ensure(Array.isArray(h.memories)&&h.memories.length<=6&&h.memories.every(s=>typeof s==='string'&&s.length<=200))
     ensure(h.contract===null||w.regions.some(a=>a.id===h.contract!.place)&&uint(h.contract.progress,2))
   })
-  ensure(Array.isArray(w.crowns)&&w.crowns.length===data.factions.length&&w.crowns.every((n,i)=>n===0||uint(n,w.heroes.length)&&n>0&&w.heroes[n-1].mode!=='dormant'&&w.heroes[n-1].faction===i&&w.heroes[n-1].level>=3))
+  ensure(Array.isArray(w.crowns)&&w.crowns.length===factions.length&&w.crowns.every((n,i)=>n===0||uint(n,w.heroes.length)&&n>0&&w.heroes[n-1].mode!=='dormant'&&w.heroes[n-1].faction===i&&w.heroes[n-1].level>=3))
+  for(const h of w.heroes)validateLife(w,h)
   if(!Object.hasOwn(w,'duels'))w.duels=[] // initial F01 worlds
   validateDuels(w)
   ensure(Array.isArray(w.news)&&w.news.length<=80&&w.news.every(n=>uint(n.time,w.tick)&&typeof n.msg==='string'&&n.msg.length<=200))
   return w
 }
 type Store=Pick<Storage,'getItem'|'setItem'>
-function latest(store:Store,keys:string[]){
+function latest(store:Store,keys:string[],onError=()=>{}){
   const values=keys.map((key,i)=>{
     try{
       const raw=store.getItem(key)
       if(!raw)return
       const {rev,world}=JSON.parse(raw)
-      if(uint(rev))return {rev,w:decode(world),i}
-    }catch{ /* try the other slot */ }
+      ensure(uint(rev))
+      return {rev,w:decode(world),i}
+    }catch{onError()}
   })
   return values.sort((a,b)=>(b?.rev||0)-(a?.rev||0))[0]
 }
 export function load(store:Store){
-  return latest(store,slots)??latest(store,legacySlots)
+  let recovered=false
+  const warn=()=>{recovered=true}
+  const found=latest(store,slots,warn)??latest(store,legacySlots,warn)
+  return found&&{...found,recovered}
 }
 export function save(store:Store,w:World){
   const world=JSON.stringify(w)
@@ -116,8 +133,14 @@ export function save(store:Store,w:World){
 
 // Stage an additive install or compatible revision. A dependent pack pins its parent version.
 // Existing terrain, creature identities, gates and both camps must stay in place.
-export function stagePack(current:World,p:Pack){
+export function stagePack(current:World,p:Pack|Addon){
   const w=structuredClone(current)
+  if(p.api===2){
+    registerAddon(w,p as Addon)
+    announce(w,(p as Addon).name+' installed at version '+p.version+'.')
+    return decode(JSON.stringify(w))
+  }
+  ensure('region' in p)
   const index=w.regions.findIndex(r=>r.pack?.id===p.id)
   if(index===-1)install(w,p)
   else{

@@ -16,3 +16,25 @@ npm run pack -- content/packs/ember.json example-frost.json
 Export a backup, then press **M → Import or update a map pack**. Review its identity and dimensions. Confirm to embed it in that world. The cap is eight regions including The Vale. No content is downloaded at runtime.
 
 To revise an installed pack, retain its namespace and increase the version. The existing region ID, camps, terrain, link, creature IDs and order must survive. A dependent pack that pins the old version blocks the update. The engine checks the existing creatures against the revised definitions. A rejected revision leaves the current world and both snapshots untouched.
+
+## API 2 · Gameplay and companion packs
+
+Try **Travel → Add Moonrise** on an offline world. This optional pack leaves the map count unchanged. **Skills → Change loadout** switches elements and techniques or lets you join the Night Watch. Find Pip under **Menu → Companions**. Open Travel while in The Vale to track the Eclipse Howler. It gets stronger below half health and returns to its lair 600 regional ticks after defeat.
+
+For your own pack, copy [moonrise.json](../content/packs/moonrise.json). Give your pack a new namespace. Include all five arrays, using an empty array for any unused category. Supply one to four entries in at least one category. Every definition needs a unique name and an ID under the pack namespace. The author, license, pack name and short labels can have up to 24 characters. Keep files under 32,000 bytes. The limit is six gameplay packs per world.
+
+| Array | Data and effect |
+| --- | --- |
+| skills | Set level 1–20 and power 1–6. Strike adds damage on normal attacks, burst adds burst damage, and mend recovers HP on burst hits. Use lowercase kind values. Equip one technique at a time. |
+| elements | Choose a six-digit hex color, skill name, effect description and one reaction from burn, chill, root, push or drain. Drain restores 3 HP per hit. |
+| factions | Supply a unique ID, display name and title. Each faction gets independent regional influence and a crown. Race and starting camp stay with the hero. A ruler must leave office before changing allegiance. |
+| bosses | Give each boss a required region, reachable x and y coordinates, uppercase glyph, sprite 0–2, 50–1,000 HP, damage 1–40, speed 2–30, XP 1–40 and rage 1–20. Rage adds damage at half health or lower. Keep lairs away from camps and gates. Each boss adds one creature. |
+| companions | Supply one to eight hex palette colors and one to four frames. Each frame is nine strings of nine cells. A dot is transparent and a digit is a zero-based palette index. Companions never enter combat. |
+
+The API supports predefined actions and reactions. Unknown fields, executable scripts and remote asset references are rejected. Declare exact integer versions in `requires`. Include the base and any map containing a boss. Import dependencies first. To update a pack, increase its version and retain each category's IDs and order. Existing boss locations must stay fixed. Save validation checks equipped skills, active creatures and dependent versions before confirmation.
+
+```sh
+npm run pack -- content/packs/ember.json content/packs/moonrise.json
+```
+
+Gameplay packs are currently offline-only. Hosted rooms pin the base and Ember Reach for both clients.

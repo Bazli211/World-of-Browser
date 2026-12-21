@@ -9,6 +9,7 @@ for(const policy of ['range','close'])for(const camp of [0,1])for(const race of 
   for(let element=0;element<4;element++)for(let seed=1;seed<=16;seed++){
     const w=createWorld(seed,'Rowan',camp,element),h=player(w),r=w.regions[0]
     h.race=race
+    assert.equal(h.homeCamp,camp)
     let prey
     while(w.tick<1800&&h.level<3){
       if(!prey||prey.spawn)prey=r.beasts.filter(b=>!b.spawn).sort((a,b)=>dist(a,h)-dist(b,h))[0]

@@ -4,6 +4,12 @@
 
 A lightweight, offline-first sandbox RPG. Start a second hero in the same world and your first can keep fighting, gain levels and become the ruler you have to beat.
 
+## Living World · 0.3.0
+
+Use **Legacy → View history** to see where a hero has travelled, who hunted alongside them, and who beat them for a title. NPCs now plan beyond the nearest gate and revisit places where they have unfinished business.
+
+For an optional expansion, press **M → Add Moonrise**, then **K → Change loadout**. Try Lunar magic, join the Night Watch, or track the Eclipse Howler in The Vale. Find Pip in **Menu → Companions**. Moonrise can be installed in an existing offline world. Export a copy before upgrading.
+
 ## Play
 
 1. Download [index.html](https://github.com/Bazli211/World-of-Browser/raw/refs/heads/main/index.html) and open the saved file in a modern browser. All code, artwork and sounds are included. If GitHub shows the source, select **Download raw file**.
@@ -40,7 +46,7 @@ Export your existing world from the old HTML before changing files. Open the new
 
 ## Develop
 
-Use Node.js 24. No package installation is needed for the build or simulation tests. Edit the TypeScript in [src](src) and the [base content](content/base.json), then regenerate the standalone file.
+Use Node.js 24. No package installation is needed for the build or simulation tests. Edit the TypeScript in [src](src) and the [content definitions](content), then regenerate the standalone file.
 
 ```sh
 npm run build
@@ -48,6 +54,8 @@ npm run check
 npm run matchups
 npm run balance
 npm run succession
+npm run exploration
+npm run background
 npm run profile
 node tests/soak.mjs 60000
 ```

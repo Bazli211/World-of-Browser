@@ -1,8 +1,9 @@
+import { affinityOf, creature } from './extensions.ts'
 import { follower } from './pets.ts'
 import { ring } from './arena.ts'
 import type { Duel } from './arena.ts'
 import { player, region } from './engine.ts'
-import { data, camp, tile, species, spec, gates } from './regions.ts'
+import { data, camp, tile, spec, gates } from './regions.ts'
 import type { XY } from './regions.ts'
 import type { World, Effect } from './engine.ts'
 import { rng, disk, box, glow, sprite } from './art.ts'
@@ -119,25 +120,27 @@ export function paint(c:C,base:HTMLCanvasElement,w:World,ascii:boolean,now:numbe
   for(const p of rmap.patches)glyph(c,'*',p.x*16+8,p.y*16+13,'#ff8734')
   for(const b of rmap.beasts){
     if(b.spawn)continue
-    const x=b.x*16,y=b.y*16
-    if(ascii)glyph(c,species(rmap,b.kind).glyph,x+8,y+13,'#ff8867')
+    const x=b.x*16,y=b.y*16,type=creature(w,rmap,b)
+    if(b.boss&&!ascii)glow(c,x+8,y+8,22,'#ff4b6188')
+    if(ascii)glyph(c,type.glyph,x+8,y+13,'#ff8867')
     else{
       disk(c,x+8,y+13,6,2,'#130e2355')
-      const skin=species(rmap,b.kind).sprite
+      const skin=type.sprite
       sprite(c,foe[skin],x+2,y+3+((step+b.id)%2),b.kind>=data.beasts.length?palettes[2]:palettes[skin])
       box(c,x+6,y,5,1,'#ff7362')
     }
-    if(b.hp<species(rmap,b.kind).hp){
-      box(c,x+2,y-1,12,2,'#1b1125');box(c,x+2,y-1,b.hp/species(rmap,b.kind).hp*12,1,'#ff7860')
+    if(b.boss)glyph(c,b.hp*2<=type.hp?'!':'♛',x+8,y-3,b.hp*2<=type.hp?'#ff7158':'#ffe182',13)
+    if(b.hp<type.hp){
+      box(c,x+2,y-1,12,2,'#1b1125');box(c,x+2,y-1,b.hp/type.hp*12,1,'#ff7860')
     }
     if(b.burned>rmap.clock)box(c,x+2,y+5,2,3,'#ff933d')
     if(b.chilled>rmap.clock||b.rooted>rmap.clock)box(c,x+2,y+13,12,2,b.chilled>rmap.clock?'#7bd9ee':'#ceb268')
   }
   for(const h of [...w.heroes].sort((a,b)=>Number(a.mode==='active')-Number(b.mode==='active'))){
     if(h.regionId!==rmap.id||h.mode==='dormant')continue
-    const x=h.x*16,y=h.y*16,hero=h===player(w),tint=data.elements[h.affinity].color
+    const x=h.x*16,y=h.y*16,hero=h===player(w),tint=affinityOf(w,h).color
     if(hero){
-      follower(c,h,ascii,now,w.tick)
+      follower(c,h,ascii,now,w.tick,w)
       glow(c,x+8,y+8,22,'#ffca4477')
       for(const a of [0,1])for(const b of [0,1]){
         box(c,x-1+a*14,y-1+b*17,4,1,'#ffdd76');box(c,x-1+a*17,y-1+b*14,1,4,'#ffdd76')
@@ -193,7 +196,7 @@ export function paintArena(c:C,w:World,d:Duel,ascii:boolean,now:number){
     glyph(c,'♛',centre,120,'#95745355',40)
   }
   for(const f of d.fighters){
-    const h=w.heroes[f.id-1],mine=h===lead,tint=data.elements[h.affinity].color
+    const h=w.heroes[f.id-1],mine=h===lead,tint=affinityOf(w,h).color
     const cx=x(f),cy=y(f)
     if(ascii)glyph(c,mine?'@':'R',cx,cy+6,mine?'#ffdc7b':tint,18)
     else{
@@ -210,7 +213,7 @@ export function paintArena(c:C,w:World,d:Duel,ascii:boolean,now:number){
     box(c,lx-21,ly+1,42*f.hp/f.cap,2,mine?'#80d6a4':'#ff7869')
   }
   for(const shot of d.shots){
-    const p=shot.path[0],colour=data.elements[w.heroes[d.fighters[shot.side].id-1].affinity].color
+    const p=shot.path[0],colour=affinityOf(w,w.heroes[d.fighters[shot.side].id-1]).color
     if(ascii)glyph(c,'*',x(p),y(p)+6,colour)
     else{glow(c,x(p),y(p),12,colour+'bb');disk(c,x(p),y(p),4,4,colour);box(c,x(p)-1,y(p)-1,3,3,'#ffffee')}
   }

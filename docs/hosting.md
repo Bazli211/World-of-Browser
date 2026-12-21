@@ -17,3 +17,9 @@ The client submits actions by HTTP POST, then receives a complete snapshot about
 To run on another interface, set WOB_HOST to the host's reachable address, WOB_PORT if needed, and WOB_CERT and WOB_KEY to paths for a TLS certificate and matching private key. Use a certificate trusted by both browsers for the address in the invitation. Keep keys and shared saves outside the repository. The server refuses plain HTTP beyond loopback. Only share the friend link with your intended second player.
 
 This is an experimental private room. It has no public lobby, account recovery, moderation, advanced traffic controls or internet deployment setup. Tests exercise loopback. Certificate setup, wireless latency, real device handoff and operation on a public network have not been verified.
+
+## Switching browsers
+
+Close the previous tab before opening its private invitation on another device. The new client reads the host's last processed sequence before issuing its first command. The host keeps the hero, position, region and progress. Commands still queued only in the old tab and cosmetic preferences do not transfer. Avoid two active tabs for one seat. Invitations expire when the server stops.
+
+The hosted browser test starts two separate Chrome profiles and then reconnects the guest with an empty, phone-sized profile after travelling. It checks the resumed region and the next numbered command. CI runs these loopback tests on Linux and Windows. For a physical handoff, repeat with two devices on a trusted LAN and a trusted TLS certificate, and verify that a hunt accepted after reconnect is visible to the host.

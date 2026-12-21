@@ -2,12 +2,12 @@ import base from '../content/base.json' with { type: 'json' }
 import ember from '../content/packs/ember.json' with { type: 'json' }
 
 export const data=base
-export const bundled=ember
+export const bundled=ember as Pack
 export const VALE=base.region.id
 export const BASE=base.id+'@'+base.version
 export const MAX_REGIONS=8
 export type XY={x:number,y:number}
-export type Pack=typeof ember
+export type Pack=Omit<typeof ember,'api'> & {api:1}
 export type Grid={width:number,height:number,terrain:string[]}
 export type RegionMap=Grid & {id:string,pack:Pack|null}
 export const spec=(r:RegionMap)=>r.pack?.region??base.region
@@ -22,20 +22,35 @@ export function neighbours(r:Grid,p:XY){
 }
 // Each pass visits at most width × height cells. The same flood fill validates pack connectivity.
 export function flood(r:Grid,start:XY,end?:XY){
-  const seen=new Uint8Array(r.width*r.height)
-  const queue:{p:XY,first?:XY}[]=[{p:start}]
-  seen[key(r,start)]=1
-  for(const {p,first} of queue)for(const a of neighbours(r,p)){
-    if(seen[key(r,a)])continue
-    seen[key(r,a)]=1
-    if(end&&key(r,a)===key(r,end))return {seen,step:first||a}
-    queue.push({p:a,first:first||a})
+  // Grid dimensions are bounded at import. Queue cell numbers instead of
+  // constructing four coordinate objects for every visited tile.
+  const width=r.width,count=width*r.height,origin=key(r,start),target=end?key(r,end):-1
+  const seen=new Uint8Array(count),queue=new Uint16Array(count),first=new Uint16Array(count)
+  const offsets=[1,-1,width,-width]
+  let head=0,tail=1
+  queue[0]=origin;seen[origin]=1
+  while(head<tail){
+    const p=queue[head++]
+    for(const delta of offsets){
+      const n=p+delta
+      if(n<0||n>=count||seen[n]||delta===1&&n%width===0||delta===-1&&p%width===0)continue
+      if('#~O'.includes(r.terrain[Math.floor(n/width)][n%width]))continue
+      seen[n]=1
+      first[n]=p===origin?n:first[p]
+      if(n===target)return {seen,step:{x:first[n]%width,y:Math.floor(first[n]/width)}}
+      queue[tail++]=n
+    }
   }
   return {seen,step:undefined}
 }
 export function nextStep(r:Grid,start:XY,end:XY):XY|undefined {
   if(!open(r,end)||!open(r,start)||!dist(start,end))return
-  return flood(r,start,end).step
+  // A clear horizontal-then-vertical walk is the first shortest path in
+  // neighbours() order. Most short pursuits need no queue at all.
+  const dx=Math.sign(end.x-start.x),dy=Math.sign(end.y-start.y)
+  for(let x=start.x;x!==end.x;x+=dx)if('#~O'.includes(r.terrain[start.y][x+dx]))return flood(r,start,end).step
+  for(let y=start.y;y!==end.y;y+=dy)if('#~O'.includes(r.terrain[y+dy][end.x]))return flood(r,start,end).step
+  return dx?{x:start.x+dx,y:start.y}:{x:start.x,y:start.y+dy}
 }
 export function gates(regions:RegionMap[],id:string){
   const out:(XY&{to:string,arrival:XY})[]=[]
@@ -62,14 +77,14 @@ export function connected(r:Grid,start:XY){
     ensure(!open(r,{x,y})||seen[y*r.width+x],'Isolated walkable cell.')
   }
 }
-function only(o:object,props:string){
+export function only(o:object,props:string){
   ensure(o&&typeof o==='object'&&!Array.isArray(o))
   const names=props.split(' ')
   ensure(Object.keys(o).length===names.length&&names.every(n=>Object.hasOwn(o,n)),'Unexpected or missing pack field.')
 }
-const bounded=(v:number,min:number,max:number)=>Number.isSafeInteger(v)&&v>=min&&v<=max
-const label=(s:string)=>typeof s==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9 .'-]{0,23}$/.test(s)
-const namespace=(s:string)=>typeof s==='string'&&s.length<48&&/^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$/.test(s)
+export const bounded=(v:number,min:number,max:number)=>Number.isSafeInteger(v)&&v>=min&&v<=max
+export const label=(s:string)=>typeof s==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9 .'-]{0,23}$/.test(s)
+export const namespace=(s:string)=>typeof s==='string'&&s.length<48&&/^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$/.test(s)
 export function catalogue(regions:RegionMap[]){
   const versions=new Map([[base.id,base.version]])
   const definitions=new Map<string,object>()

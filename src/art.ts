@@ -283,7 +283,7 @@ export function champion(c:C,w:number,t:number,race:number,element:number,tint:s
   sprite(c,race?[...horns,...armour.slice(13)]:armour,x-21,y,palette,2)
   const orbX=x+16,orbY=y+32+wave(0)
   glow(c,orbX,orbY,19,tint+'ac')
-  const el=icons[['Fire','Water','Earth','Air'][element]]
+  const el=icons[['Fire','Water','Earth','Air'][element]]??icons.crown
   sprite(c,el[0],orbX-7,orbY-7,el[1])
   const random=rng(122)
   for(let i=0;i<55;i++){

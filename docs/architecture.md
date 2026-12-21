@@ -1,4 +1,4 @@
-# World of Browser 0.2 · Engine and roadmap
+# World of Browser 0.3 · Engine and roadmap
 
 The world is one persistent history with one active local hero. A new hero can meet an earlier one as a roaming rival or a reigning boss. The offline page runs without network requests and includes its default maps, art, sound and rules.
 
@@ -11,10 +11,25 @@ The world is one persistent history with one active local hero. A new hero can m
 | F01-C | [Region definitions](../src/regions.ts) register namespaced content, resolve dependencies and check dimensions, connectivity and spawn space. | Duplicate IDs, bad links, missing dependencies and invalid layouts |
 | F01-D | [Storage](../src/storage.ts) migrates the v1 world in memory and preserves its generated terrain, creatures, titles, history, controllers and in-flight attacks. | [Saved v1 example](../tests/fixtures/vale-v1.json) and field comparisons |
 | F01-E | Cached terrain, pixel and ASCII rendering, click navigation and gate routes use the current region. | Chrome crosses, reloads and returns in a second view |
-| F01-F | Autonomous travellers plan across the world and walk through the same gates as the player. Unoccupied and distant regions advance every fourth world tick. | Autonomous travel and persistent distant kills |
+| F01-F | Autonomous travellers plan across the world and walk through the same gates as the player. Distant regions with NPCs advance every third tick. Empty regions maintain timers every fourth tick. | Autonomous travel and persistent distant kills |
 | F01-G | [Ember Reach](../content/packs/ember.json) adds a volcanic landscape and a Cinder imp. | Independent third pack and one versus two region profile |
 
 A migrated world uses a seed-derived ID because the old format had no UUID. Two exports from the same original seed can share that identifier. Browser snapshots still use a single pair of rotating slots. Legacy storage remains available for recovery. The format records the pack versions and embeds their definitions. Pack imports and revisions run on a copy and require confirmation. See [pack authoring](packs.md).
+
+## Living World · WOB-F02
+
+| Task | Implementation | Evidence |
+| --- | --- | --- |
+| A · Exploration | Plan a world destination, follow one gate at a time and record actual stays separately from crossings. | Chained and branching eight-region runs |
+| B · Integrity | Validate the entire walkable grid, stage imports and disclose fallback to another snapshot. | Isolated camps, walkable islands and damaged snapshots |
+| C · Character history | Keep recent battles and reigns, goals, allies and rivals. View a hero in Legacy. | Co-hunts, dethronement, dormancy and migration |
+| D · Background work | Full rate for either connected player, reduced rates for distant NPCs and inactive regions. | Clock, hazard, path equivalence and performance tests |
+| E · Extensions | API 2 accepts techniques, elements, factions, special bosses and cosmetic frames separately from map packs. | [Moonrise](../content/packs/moonrise.json), loadout, update and rollback tests |
+| F · Hosting | Numbered commands, acknowledgements, retries and separate browser profiles. | Lost-response replay and fresh-profile handoff. Physical LAN coverage remains open. |
+
+[Character records](../src/history.ts) store up to eight recent duels and eight reigns per hero. Relations use stable hero IDs. Sharing damage on the same kill within 50 regional ticks builds a hunting partnership. Crown matches record wins and losses. Repeated hunting can turn a rival into an ally and influences return travel. NPC goals change with discoveries, territory, eligibility and the throne. Old records keep the known title and mark unknown dates without inventing previous opponents.
+
+Heroes keep a starting camp when they change faction. New factions have independent crowns and influence. Current content definitions are embedded with the save. Add-ons require explicit confirmation and live in one world. The host only accepts its pinned base maps. See [pack authoring](packs.md) for limits.
 
 ## Runtime rules
 
@@ -33,11 +48,11 @@ These are playable slices. The following areas remain open for later milestones.
 | Milestones | Working in this build | Remaining scope |
 | --- | --- | --- |
 | G00–G02 | Seeded ticks, player commands, controller handoff, import/export, pixel and ASCII views | Formal event and replay contracts, more device testing |
-| G03–G04 | Four elements, burning grass, steam, mud, wind, two trainable stats, mastery and one permanent branch | General material physics and larger skill trees |
-| G05–G06 | Three NPC profiles, autonomous succession, direct ruler duels, faction influence, a temporary truce | Long-term relationships, alliances, full political simulation |
+| G03–G04 | Four base elements and optional pack elements, burning grass, steam, mud, wind, two trainable stats, mastery and one permanent branch | General material physics and larger skill trees |
+| G05–G06 | Personal goals, allies, rivals, three NPC profiles, autonomous succession, direct ruler duels, faction influence, a temporary truce | Faction alliances and wider political simulation |
 | G07 | Procedural base map, map packs, bounded navigation, independent regional clocks | Streaming chunks and large-world load tests |
 | G08 | Regional hunts, ore, gold, crafting, tonics, renown, personal and world records | Broader quest generation, inventory and markets |
-| G09 | Data-only map and creature packs, version checks, staging and compatible updates | Additional extension categories, removal and custom migration rules |
+| G09 | Data-only map, creature, element, technique, faction, boss and companion packs, version checks, staging and compatible updates | Removal and custom migration rules |
 | G10 | Built-in moth, custom PNG/WebP sheets, movement and idle animation, ASCII fallback | Automated parsing of external pet packages and shared cosmetics |
 | G11 | Standalone HTML and Windows launcher build | Signing, installation and real Windows gameplay checks |
 | G12 | Two invited seats, authoritative actions, separate saves, reconnect and TLS configuration | Internet hosting, administration, latency and multi-device testing |

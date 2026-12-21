@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { decode,load } from '../src/storage.ts'
+import { decode,load,slots } from '../src/storage.ts'
 import { player } from '../src/engine.ts'
 
 const page=readFileSync(new URL('../index.html',import.meta.url),'utf8')
@@ -145,4 +145,36 @@ test('import stages terrain before confirmation and recovers from a failed canva
   ui.click('view')
   ui.click('view')
   assert.deepEqual(ui.snapshot(),candidate)
+})
+test('Moonrise loadout, pack pet, character histories and title rendering survive a restart',()=>{
+  const ui=harness()
+  ui.create('Yara')
+  ui.key('m');ui.click('moonrise');ui.click('install');ui.click('close')
+  ui.key('k');ui.click('kit')
+  for(const cmd of ['attune-wob.moonrise:lunar','pledge-wob.moonrise:watch','equip-wob.moonrise:gleam'])ui.click('kit-'+cmd)
+  ui.click('close');ui.key('Escape');ui.click('pets');ui.click('pet-wob.moonrise:pip')
+  ui.click('close');ui.advance(2)
+  const w=ui.snapshot()
+  assert.equal(player(w).faction,2)
+  assert.equal(player(w).affinity,4)
+  assert.equal(player(w).skill,'wob.moonrise:gleam')
+  ui.key('Escape');ui.click('home');ui.advance(3)
+  const restarted=harness(ui.memory)
+  assert.match(restarted.el('panel').innerHTML,/Night Watch · Lunar/)
+  restarted.click('resume');restarted.key('l');restarted.click('bio-2')
+  assert.match(restarted.el('modal').innerHTML,/Allies and rivals/)
+  restarted.click('close');restarted.key('Escape');restarted.click('pets')
+  assert.match(restarted.el('modal').innerHTML,/Following you · Pip/)
+  assert.deepEqual(restarted.snapshot(),w)
+})
+test('recovery identifies a bad snapshot without writing either slot at startup',()=>{
+  const ui=harness()
+  ui.create('Lumen')
+  ui.memory.set(slots[1],'{')
+  const copy=new Map(ui.memory)
+  const resumed=harness(ui.memory)
+  assert.match(resumed.el('panel').innerHTML,/Recovered a valid save/)
+  assert.deepEqual(ui.memory,copy)
+  resumed.click('resume')
+  assert.equal(player(resumed.snapshot()).name,'Lumen')
 })

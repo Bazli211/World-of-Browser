@@ -1,5 +1,6 @@
 // Crown trials play on a separate grid. A fighter's original position and health stay in the world.
-import { dist, ensure, data } from './regions.ts'
+import { affinityOf, equipped } from './extensions.ts'
+import { dist, ensure } from './regions.ts'
 import type { XY } from './regions.ts'
 import type { Action, Hero, World } from './engine.ts'
 
@@ -16,7 +17,7 @@ export function challenge(a:Hero,b:Hero):Duel{
 const inside=(p:XY)=>Number.isInteger(p.x)&&Number.isInteger(p.y)&&p.x>=0&&p.x<ring.width&&p.y>=0&&p.y<ring.height
 export function validateDuels(w:World){
   const seen=new Set()
-  ensure(Array.isArray(w.duels)&&w.duels.length<=data.factions.length)
+  ensure(Array.isArray(w.duels)&&w.duels.length<=w.crowns.length)
   for(const d of w.duels){
     ensure(Number.isSafeInteger(d.age)&&d.age>=0&&d.age<ring.duration&&!seen.has(d.faction))
     seen.add(d.faction)
@@ -42,7 +43,10 @@ function hit(w:World,d:Duel,side:number,pulse=false){
   const a=d.fighters[side],b=d.fighters[1-side],h=w.heroes[a.id-1]
   const bonus=h.race?dist(a,b)<=2:dist(a,b)>=4
   b.hp-=(pulse?16:10)+Math.min(4,h.power)*2+h.blade+(bonus?3:0)+(h.path==='fury'?4:0)
-  const element=data.elements[h.affinity].reaction
+  const element=affinityOf(w,h).reaction,technique=equipped(w,h)
+  if(technique?.kind===(pulse?'burst':'strike'))b.hp-=technique.power
+  const heal=(element==='drain'?3:0)+(technique?.kind==='mend'&&pulse?technique.power:0)
+  if(heal&&a.hp>0)a.hp=Math.min(a.cap,a.hp+heal)
   if(element==='burn')b.hp-=3
   if(element==='root')b.move=Math.max(b.move,d.age+4)
   if(element==='chill')b.cast=Math.max(b.cast,d.age+3)

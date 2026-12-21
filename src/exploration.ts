@@ -1,5 +1,6 @@
 // Select a destination across the world, then walk one connected gate at a time.
-import { gates, species } from './regions.ts'
+import { creature } from './extensions.ts'
+import { gates } from './regions.ts'
 import type { World, Hero, Region } from './engine.ts'
 
 export type Exploration={recent:string[],target:string,stays:{id:string,at:number}[]}
@@ -12,11 +13,11 @@ export function routes(w:World,from:string){
   }
   return paths
 }
-function preference(h:Hero,r:Region,distance:number){
+function preference(w:World,h:Hero,r:Region,distance:number){
   const home=r.controller===h.faction
   const work=h.contract?.place===r.id?3:0
   if(h.persona==='Hunter'){
-    const prey=r.beasts.reduce((sum,b)=>sum+(b.spawn?0:species(r,b.kind).xp),0)
+    const prey=r.beasts.reduce((sum,b)=>sum+(b.spawn?0:creature(w,r,b).xp),0)
     return work+Math.min(4,prey/70)-distance/4
   }
   if(h.persona==='Warden')return work+(home?0:3)-r.influence[h.faction]/5-distance/4
@@ -33,7 +34,10 @@ export function plan(w:World,h:Hero){
     // A pass through a gate is a discovery, but only a stay refreshes the return timer.
     // Bounded preferences break ties. A long absence eventually outweighs them.
     const last=memory.stays.find(s=>s.id===r.id)
-    const rating=preference(h,r,route.distance)
+    // A known hunting partner makes a return visit more attractive. A Warden
+    // favours contested territory. Neither bonus can displace a discovery.
+    const partner=h.life.ties.some(t=>t.hunts>t.losses+t.wins&&w.heroes[t.id-1].regionId===r.id&&w.heroes[t.id-1].mode!=='dormant')
+    const rating=preference(w,h,r,route.distance)+(partner?1:0)+(h.life.goal==='Defend territory'&&r.controller!==h.faction?2:0)
     const score=index<0?1e12+rating:!last?1e11+rating:(w.tick-last.at)/600+rating-route.distance/2
     if(score>high){high=score;memory.target=r.id}
   }

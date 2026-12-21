@@ -1,6 +1,6 @@
 {
   "name": "world-of-browser",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "engines": { "node": ">=24" },
@@ -15,6 +15,7 @@
     "succession": "node tests/succession.mjs",
     "exploration": "node tests/exploration.mjs",
     "pack": "node tools/pack.mjs",
+    "background": "node tests/background.mjs",
     "profile": "node tests/performance.mjs",
     "soak": "node tests/soak.mjs"
   }

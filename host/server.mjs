@@ -68,7 +68,7 @@ function initial(){
 export function room({file,cert,key}={}){
   ensure(!!cert===!!key)
   const w=file&&existsSync(file)?decode(readFileSync(file,'utf8')):initial()
-  ensure(w.heroes.length===4&&player(w).id===1&&w.heroes[3].mode==='auto'&&w.regions.length===2&&
+  ensure(w.heroes.length===4&&player(w).id===1&&w.heroes[3].mode==='auto'&&w.regions.length===2&&w.addons.length===0&&
     JSON.stringify(w.regions[1].pack)===JSON.stringify(bundled),'Incompatible hosted world')
   const seats=[1,4].map(id=>({id,token:token(),last:0,action:{},queue:[],ack:0}))
   const read=path=>readFileSync(new URL(path,import.meta.url),'utf8')

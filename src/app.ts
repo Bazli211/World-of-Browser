@@ -1,7 +1,10 @@
+import moonrise from '../content/packs/moonrise.json' with { type: 'json' }
+import { factionsIn, elementsIn, affinityOf, creature } from './extensions.ts'
+import type { Addon } from './extensions.ts'
 import { selectPet, petName, restorePet, importPet } from './pets.ts'
 import { duelFor, ring } from './arena.ts'
 import { command, atCamp, HZ, MAX, tick, createWorld, switchHero, ready, day, player, maxHP, needed, validName, region, install } from './engine.ts'
-import { data, gates, dist, open, spec, species, bundled } from './regions.ts'
+import { data, gates, dist, open, spec, bundled } from './regions.ts'
 import type { Pack } from './regions.ts'
 import type { XY } from './regions.ts'
 import type { World, Action } from './engine.ts'
@@ -25,7 +28,7 @@ function icons(root:Element=document.body){
     if(!c.dataset.drawn){icon(c.getContext('2d')!,c.dataset.icon!);c.dataset.drawn='1'}
   })
 }
-let world:World|undefined, cached:World|undefined, shifted=false
+let world:World|undefined, cached:World|undefined, shifted=false,recovery=false
 let race=0,affinity=0,draft='Rowan',leave:'auto'|'dormant'='auto'
 let ascii=false,music=false,audio:AudioContext|undefined
 let base:HTMLCanvasElement,effects:Visual[]=[],goal:XY|undefined,prey:number|undefined
@@ -62,7 +65,7 @@ function resize(){
 function animateHero(t:number){
   const a=canvas('hero'),ctx=a.getContext('2d')!
   ctx.clearRect(0,0,a.width,a.height)
-  champion(ctx,a.width,t,race,affinity,elements[affinity].color)
+  champion(ctx,a.width,t,race,affinity,(elements[affinity]??elementsIn(cached!)[affinity]).color)
 }
 const owner=()=>world?player(world):undefined
 function showTitle(creating=false){
@@ -72,7 +75,8 @@ function showTitle(creating=false){
   if(!creating&&cached){
     const h=player(cached)
     race=h.race;affinity=h.affinity
-    panel.innerHTML=heading('Continue in '+html(spec(region(cached)).name))+'<h3>'+html(h.name)+' · Lv. '+h.level+'</h3><p>'+factions[race].name+' · '+elements[affinity].name+' · Day '+day(cached)+'</p>'+
+    panel.innerHTML=heading('Continue in '+html(spec(region(cached)).name))+'<h3>'+html(h.name)+' · Lv. '+h.level+'</h3><p>'+html(factionsIn(cached)[h.faction].name)+' · '+html(affinityOf(cached,h).name)+' · Day '+day(cached)+'</p>'+
+      (recovery?'<p role="status">One snapshot was unreadable. Recovered a valid save. Export a backup after continuing.</p>':'')+
       btn('resume','Continue journey '+pic('arrow'),'primary')+'<div class="sub">'+btn('replace','New world','link')+' · '+btn('import','Import save','link')+'</div>'
   }else{
     const choice=(items:{name:string}[],act:string,selected:number)=>items.map((n,i)=>
@@ -154,7 +158,7 @@ function persist(){
   }
 }
 function start(w:World,terrain=background(w,ascii)){
-  if(!session)cached=w
+  if(!session){cached=w;recovery=false}
   world=w;shifted=false
   el('legacy').hidden=!!session
   if(modal.open)modal.close()
@@ -166,7 +170,7 @@ function start(w:World,terrain=background(w,ascii)){
   const h=player(w)
   const face=canvas('face').getContext('2d')!
   face.clearRect(0,0,16,16);icon(face,factions[h.race].name)
-  el('attack').innerHTML=pic(elements[h.affinity].name)+'Attack <kbd>Space</kbd>'
+  el('attack').innerHTML=pic(elements[h.affinity]?.name??'crown')+'Attack <kbd>Space</kbd>'
   icons(el('attack'));tone(520,.3)
   update();draw(performance.now());persist()
   notify(w.tick===0?'Hunt monsters to reach level 3 and claim a crown.':'Playing as '+h.name,3200)
@@ -183,7 +187,7 @@ function update(){
   const remaining=Math.max(0,Math.ceil((d&&f?f.pulse-d.age:h.burst-w.tick)/10))
   for(const id of ['travel','legacy','skills','journal','crowns'])(el(id) as HTMLButtonElement).disabled=!!d
   change('name',html(h.name)+' · Lv. '+h.level)
-  change('info',factions[h.race].name+' / '+elements[h.affinity].name)
+  change('info',html(factionsIn(w)[h.faction].name)+' / '+html(affinityOf(w,h).name))
   change('place',d?'Crown trial':html(spec(region(w)).name))
   change('day',d?Math.ceil((ring.duration-d.age)/10)+'s left':'Day '+day(w))
   change('hpText',(f?.hp??h.hp)+' / '+(f?.cap??maxHP(h))+' HP')
@@ -267,18 +271,19 @@ function dialog(title:string,body:string,checkpoint=true){
   modal.scrollTop=0
 }
 function guide(){
-  dialog('Field guide','<h3>Travel</h3><p>Open Travel with M or tap a blue gate (&gt;). The hero walks to the crossing. Click another tile to cancel. Gates connect regions in both directions. Existing worlds can enable Ember Reach in Travel.</p><h3>Win a crown</h3><p>Hunt the creatures with red marks to earn XP. At level 3, open Crowns to claim a vacant title or challenge its holder. You can keep playing as ruler.</p>'+
+  dialog('Field guide','<h3>Travel</h3><p>Open Travel with M or tap a blue gate (&gt;). The hero walks to the crossing. Click another tile to cancel. Gates connect regions in both directions. Existing worlds can enable Ember Reach in Travel. Add Moonrise there to unlock new choices under Skills and Companions.</p><h3>Win a crown</h3><p>Hunt the creatures with red marks to earn XP. At level 3, open Crowns to claim a vacant title or challenge its holder. You can keep playing as ruler.</p>'+
     '<h3>Explore and fight</h3><p>Move with WASD, arrows or a tap. Cross water on bridges. Click a creature to chase it and cast until it falls. Hold Space for the nearest clear shot within 6 tiles. Q releases a burst within 3 tiles every 6 seconds.</p>'+
     '<p>Humans hit harder at 4–6 tiles. Demons hit harder at 1–2 tiles. Trees and rocks block magic. Heal at your starting camp. Defeat returns you there with all progress intact.</p>'+
     '<h3>Combinations</h3><p>Water on a burning foe causes steam damage. Earth holds a chilled foe in mud for longer. Air can scatter fire onto fresh grass.</p>'+
     '<h3>Journal and mastery</h3><p>Open J for hunts and your pack. Forge and trade at camp. H drinks a tonic. At level 3 with 12 hits, pick a permanent path in Skills.</p>'+
-    '<h3>Leave a legacy</h3><p>Press L to create or reclaim a hero. Let the previous hero roam and earn a title or keep them safely dormant. The world pauses in menus and while closed.</p>'+
+    '<h3>Leave a legacy</h3><p>Press L to create or reclaim a hero. View history shows goals, shared hunts, battles and past titles. Let the previous hero roam and earn a title or keep them safely dormant. The world pauses in menus and while closed.</p>'+
     '<p>K opens Skills, C opens Crowns, and Esc pauses. In ASCII mode, @ marks you, H and D roam, s, b and w are foes, + marks a camp, and = marks a bridge.</p>'+
     btn('close','Got it','primary'))
 }
 const petInput=el('petInput') as HTMLInputElement
 function pets(message=''){
-  dialog('Companions','<p>Following you · '+petName()+'</p><div class="pair">'+btn('moth','Moon moth')+btn('none','No pet')+'</div>'+
+  dialog('Companions','<p>Following you · '+html(petName(world))+'</p><div class="pair">'+btn('moth','Moon moth')+btn('none','No pet')+'</div>'+
+    world!.addons.flatMap(a=>a.companions).map(p=>btn('pet-'+p.id,html(p.name))).join('')+
     '<h3>Custom sprite</h3><p>Choose your own PNG or WebP under 2 MB. Use 1 × 1 for a single image. For a sheet, enter its full grid. The first row is idle, the second is movement.</p>'+
     '<div class="pair"><label>Columns <input id="cols" type="number" min="1" max="16" value="1"></label><label>Rows <input id="rows" type="number" min="1" max="16" value="1"></label></div>'+
     btn('custom','Choose sprite')+'<p>'+message+'</p><small>Cosmetic only. Stored in this browser, separate from worlds. ASCII mode uses &amp;.</small>',false)
@@ -316,17 +321,17 @@ function journal(){
     '<h3>Memories</h3>'+(h.memories.map(m=>'<p>'+html(m)+'</p>').join('')||'<p>Complete a hunt, travel or win a crown to record a memory.</p>'))
 }
 function politics(w:World,h:Hero){
-  const r=region(w)
-  return '<h3>'+html(spec(r).name)+'</h3><p>Human '+r.influence[0]+' · Demon '+r.influence[1]+' · '+(r.controller===-1?'Unclaimed':factions[r.controller].name+' control')+'</p>'+
+  const r=region(w),groups=factionsIn(w)
+  return '<h3>'+html(spec(r).name)+'</h3><p>'+groups.map((f,i)=>html(f.name)+' '+r.influence[i]).join(' · ')+' · '+(r.controller===-1?'Unclaimed':html(groups[r.controller].name)+' control')+'</p>'+
     '<p>Each kill shifts influence. Reach six to hold the region and earn one extra gold per kill.</p>'+
     (w.pactUntil>w.tick?'<p>Truce · '+Math.ceil((w.pactUntil-w.tick)/10)+'s remaining</p>':w.crowns.includes(h.id)?'<p>A truce protects both sides’ territory for one day. Costs 2 renown.</p>'+(h.renown>=2?btn('do-pact','Sign truce'):''):'')
 }
 function skills(){
-  const h=owner()!,name=factions[h.race].discipline
-  dialog(name,'<p>'+html(h.name)+' · Level '+h.level+' · '+h.kills+' kills · '+h.points+' free points</p><p>Each level gives one skill point.</p>'+
+  const h=owner()!,name=factions[h.race].discipline,e=affinityOf(world!,h)
+  dialog(name,'<p>'+html(h.name)+' · Level '+h.level+' · '+h.kills+' kills · '+h.points+' free points</p><p>Each level gives one skill point.</p>'+(world!.addons.length&&!session?btn('kit','Change loadout','primary'):'')+
     ['power','guard'].map((k,i)=>'<div class="row"><div><b>'+(i?(h.race?'Iron hide':'Fortitude'):(h.race?'Fangs':'Precision'))+' · '+(i?h.guard:h.power)+'</b><small>'+(i?'+20 maximum HP':'+3 attack damage · max 4')+'</small></div>'+
       '<button data-act="'+k+'"'+(!h.points||!i&&h.power>=4?' disabled':'')+'>Train</button></div>').join('')+
-    '<h3>'+elements[h.affinity].skill+'</h3><p>'+elements[h.affinity].effect+' '+(h.race?'Bonus damage within two tiles.':'Bonus damage from four tiles away.')+'</p>'+
+    '<h3>'+html(e.skill)+'</h3><p>'+html(e.effect)+' '+(h.race?'Bonus damage within two tiles.':'Bonus damage from four tiles away.')+'</p>'+
     '<h3>Mastery · '+h.mastery+' hits</h3>'+(h.path?'<p>'+ (h.path==='fury'?'Fury · +5 attack':'Ward · +35 HP')+'</p>':
       h.mastery>=12&&h.level>=3?'<p>Choose one permanent path.</p><div class="pair">'+btn('do-fury','Fury · +5 attack')+btn('do-ward','Ward · +35 HP')+'</div>':'<p>Reach level 3 and land 12 hits to choose a path.</p>')+
     btn('close','Return to the world','primary'))
@@ -336,16 +341,57 @@ function crowns(){
   const king=w.crowns[h.faction]===h.id
   const msg=king?'You hold the title. Your rivals can challenge you.':h.level<3?'Reach level 3 to challenge for your faction’s title.':
     !ready(w,h)?'Next challenge in '+Math.ceil((h.trial-w.tick)/10)+' seconds.':''
-  dialog('The two crowns',factions.map((f,i)=>{
+  dialog(w.crowns.length===2?'The two crowns':'Faction crowns',factionsIn(w).map((f,i)=>{
     const ruler=w.heroes.find(a=>a.id===w.crowns[i])
     return '<div class="row"><div><b>'+f.title+'</b><small>'+f.name+' realm</small></div><div>'+(ruler?html(ruler.name)+' · Lv. '+ruler.level:'Vacant')+'</div></div>'
   }).join('')+'<p>Vacant titles are claimed immediately. Fight a ruler in a 24-second trial. Move to dodge, attack within 10 tiles and burst within 3. Highest remaining HP percentage wins. Ties favour the ruler. A loss costs 30 seconds of recovery.</p>'+
     (msg?'<p>'+msg+'</p>':btn('trial',w.crowns[h.faction]?'Challenge ruler':'Claim title','primary'))+
     politics(w,h)+'<h3>World chronicle</h3><div id="events">'+w.news.map(n=>'<p><em>D'+(1+Math.floor(n.time/600))+'</em>'+html(n.msg)+'</p>').join('')+'</div>')
 }
+function biography(id:number){
+  const w=world!,h=w.heroes[id-1]
+  if(!h)return
+  const life=h.life,groups=factionsIn(w)
+  const place=(id:string)=>html(spec(w.regions.find(a=>a.id===id)!).name)
+  const name=(i:number)=>html(w.heroes[i-1].name)
+  const date=(t:number|null)=>t===null||t<0?'Earlier':('Day '+(1+Math.floor(t/600)))
+  const tieList=life.ties.map(t=>{
+    const kind=t.hunts>t.wins+t.losses?'Ally':'Rival'
+    return '<div class="row"><div><b>'+name(t.id)+'</b><small>'+t.hunts+' shared hunts · '+t.wins+' wins · '+t.losses+' losses</small></div>'+kind+'</div>'
+  }).join('')
+  dialog(name(h.id),'<p>'+h.persona+' · '+html(groups[h.faction].name)+' · Level '+h.level+'</p>'+
+    '<h3>'+(h.mode==='dormant'?'Resting':life.goal)+'</h3><p>'+place(h.regionId)+(h.exploration.target?' → '+place(h.exploration.target):'')+'</p>'+
+    '<p>Discovered '+h.exploration.recent.map(place).join(' · ')+'</p>'+
+    '<h3>Allies and rivals</h3>'+(tieList||'<p>Share a hunt or meet an opponent in a trial to form a bond.</p>')+
+    '<h3>Reigns</h3>'+(life.titles.map(t=>'<p>'+html(groups[t.faction].title)+' · '+(t.end===-1?'Past reign':date(t.start)+' – '+(t.end===null?'Present':date(t.end)))+'</p>').join('')||'<p>No titles yet.</p>')+
+    '<h3>Crown battles</h3>'+(life.battles.map(b=>'<p>'+date(b.tick)+' · '+b.outcome+' against '+name(b.opponent)+' · '+html(groups[b.faction].title)+'</p>').join('')||'<p>No battles yet.</p>')+
+    '<h3>Recent memories</h3>'+h.memories.map(m=>'<p>'+html(m)+'</p>').join('')+btn('legacy','Back to Legacy','primary'))
+}
+function loadout(message=''){
+  const w=world!,h=player(w)
+  const row=(id:string,name:string,detail:string,current:boolean,locked=false)=>
+    '<div class="row"><div><b>'+html(name)+'</b><small>'+html(detail)+'</small></div>'+
+    (current?'Active':locked?'Locked':btn('kit-'+id,'Choose'))+'</div>'
+  const skills=w.addons.flatMap(a=>a.skills)
+  const groups=factionsIn(w)
+  dialog('Loadout','<p>'+(message||'Attune to one element and equip one technique. Your race and home camp stay the same.')+'</p>'+
+    '<h3>Elements</h3>'+elementsIn(w).map((e,i)=>row('attune-'+e.id,e.name,e.effect,h.affinity===i)).join('')+
+    (skills.length?'<h3>Techniques</h3>'+skills.map(s=>row('equip-'+s.id,s.name,'Lv. '+s.level+' · +'+s.power+' '+(s.kind==='mend'?'HP per burst hit':s.kind+' damage'),h.skill===s.id,h.level<s.level)).join('')+(h.skill?btn('kit-equip-','Unequip','link'):''):'')+
+    (groups.length>2?'<h3>Faction</h3>'+(w.crowns.includes(h.id)?'<p>Rulers must relinquish their crown before changing allegiance.</p>':'')+
+    groups.map((f,i)=>row('pledge-'+f.id,f.name,f.title,h.faction===i,w.crowns.includes(h.id))).join(''):'')+btn('skills','Back to Skills','primary'))
+}
+function packSummary(p:Addon){
+  const list=(items:{name:string}[])=>items.map(a=>html(a.name)).join(', ')
+  return '<p>'+html(p.author)+' · '+html(p.license)+' · v'+p.version+'</p>'+
+    (p.skills.length?'<p>Techniques · '+list(p.skills)+'</p>':'')+
+    (p.elements.length?'<p>Elements · '+list(p.elements)+'</p>':'')+
+    (p.factions.length?'<p>Factions · '+list(p.factions)+'</p>':'')+
+    (p.bosses.length?'<p>Bosses · '+list(p.bosses)+'</p>':'')+
+    (p.companions.length?'<p>Companions · '+list(p.companions)+'</p>':'')
+}
 function legacy(){
   const w=world!,h=player(w)
-  const list=w.heroes.map(a=>'<div class="row"><div><b>'+html(a.name)+(w.crowns.includes(a.id)?' ♛':'')+' · Lv. '+a.level+'</b><small>'+factions[a.race].name+' / '+elements[a.affinity].name+' · '+a.kills+' kills</small><small>'+html(spec(region(w,a)).name)+' · '+a.persona+'</small><small>Explored '+a.exploration.recent.length+'/'+w.regions.length+' regions</small><small>'+a.wins+' reigns · '+a.falls+' defeats</small></div>'+
+  const list=w.heroes.map(a=>'<div class="row"><div><b>'+html(a.name)+(w.crowns.includes(a.id)?' ♛':'')+' · Lv. '+a.level+'</b><small>'+html(factionsIn(w)[a.faction].name)+' / '+html(affinityOf(w,a).name)+' · '+a.kills+' kills</small><small>'+html(spec(region(w,a)).name)+' · '+a.persona+'</small><small>Explored '+a.exploration.recent.length+'/'+w.regions.length+' regions</small><small>'+a.wins+' reigns · '+a.falls+' defeats</small>'+btn('bio-'+a.id,'View history','link')+'</div>'+
     (a===h?'You':duelFor(w,a)?'Dueling':a.owned?'<div><small>'+ (a.mode==='auto'?'Roaming':'Dormant')+'</small>'+btn('take'+a.id,'Reclaim')+'</div>':'NPC')+'</div>').join('')
   dialog('Your legacy',list+'<h3>When you switch</h3><p>Choose what happens to '+html(h.name)+'.</p><div class="pair">'+
     btn('auto','Roam freely',leave==='auto'?'selected':'')+btn('dormant','Go dormant',leave==='dormant'?'selected':'')+'</div><p>'+
@@ -371,9 +417,10 @@ picker.onchange=async()=>{
     // Prepare the map before offering to switch. Neither preview nor rejection rotates saves.
     imported={world:candidate,terrain:background(candidate,ascii)}
     dialog('Import world','<p>'+html(player(candidate).name)+' · Day '+day(candidate)+'</p><p>This replaces the current local world. Export any world you want to keep before importing.</p>'+btn('confirmImport','Use imported world','primary'),false)
-  }catch{
+  }catch(error){
     imported=undefined
-    dialog('Cannot import','<p>The save could not be loaded or drawn. Your world is unchanged.</p>'+btn('close','Close','primary'),false)
+    const reason=error instanceof Error&&error.message==='Isolated walkable cell.'?'The map has an unreachable area. Try another export.':'The save could not be loaded or drawn.'
+    dialog('Cannot import','<p>'+reason+' Your world is unchanged.</p>'+btn('close','Close','primary'),false)
   }
 }
 const moves:Record<string,[number,number]>={w:[0,-1],s:[0,1],a:[-1,0],d:[1,0],arrowup:[0,-1],arrowdown:[0,1],arrowleft:[-1,0],arrowright:[1,0]}
@@ -396,12 +443,24 @@ function atlas(){
       const count=w.heroes.filter(h=>h.regionId===area.id&&h.mode!=='dormant').length
       const action=here?'Here':exits.some(g=>g.to===area.id)?btn('gate-'+area.id,'Travel'):'Indirect'
       return '<div class="row"><div><b>'+html(d.name)+'</b><small>'+d.width+' × '+d.height+' · '+count+' present</small>'+(area.pack?'<small>'+html(area.pack.id)+' · v'+area.pack.version+'</small>':'')+'</div>'+action+'</div>'
-    }).join('')+(session?'<p>The host manages map packs.</p>':'<h3>Region packs</h3><p>New regions attach to this world. Existing terrain stays intact.</p><div class="stack">'+
+    }).join('')+w.addons.map(a=>'<h3>'+html(a.name)+'</h3>'+packSummary(a)+
+      a.bosses.map(b=>{
+        const area=w.regions.find(t=>t.id===b.region)!,beast=area.beasts.find(t=>t.boss===b.id)!
+        return '<p>'+html(b.name)+' · '+html(spec(area).name)+' · '+(beast.spawn?'Recovering':beast.hp+' HP')+'</p>'+
+          (area===r&&!beast.spawn?btn('hunt-'+beast.id,'Track boss'):'')
+      }).join('')).join('')+(session?'<p>The host manages map packs.</p>':'<h3>Expansion packs</h3><p>Moonrise adds a faction, magic and a boss to the Vale. Find the new choices under Skills and Companions.</p><div class="stack">'+
     (w.regions.some(a=>a.pack?.id===bundled.id)?'':btn('bundled','Add Ember Reach'))+
-    btn('addpack','Import or update a map pack')+'</div>'))
+    (w.addons.some(p=>p.id===moonrise.id)?'':btn('moonrise','Add Moonrise'))+btn('addpack','Import or update a pack')+'</div>'))
 }
-function previewPack(p:Pack){
+function previewPack(p:Pack|Addon){
   try{
+    if(p.api===2){
+      staged=stagePack(world!,p)
+      const update=world!.addons.some(a=>a.id===p.id)
+      dialog(update?'Update expansion':'Add expansion','<h3>'+html(p.name)+'</h3>'+packSummary(p)+
+        '<p>Export a backup first. This content stays with your world.</p>'+btn('install',update?'Apply update':'Add to this world','primary'),false)
+      return
+    }
     const update=world!.regions.some(a=>a.pack?.id===p.id)
     const copy=stagePack(world!,p)
     const area=copy.regions.find(a=>a.pack?.id===p.id)!
@@ -419,7 +478,7 @@ packInput.onchange=async()=>{
   try{
     if(file.size>32000)throw Error()
     previewPack(JSON.parse(await file.text()))
-  }catch{dialog('Cannot add region','<p>Choose a map pack JSON file under 32 KB.</p>',false)}
+  }catch{dialog('Cannot add region','<p>Choose a pack JSON file under 32 KB.</p>',false)}
 }
 function action(id:string){
   tone()
@@ -439,6 +498,22 @@ function action(id:string){
     else if(cmd==='fury'||cmd==='ward')skills()
     else journal()
     return
+  }
+  if(id.startsWith('bio-')){biography(Number(id.slice(4)));return}
+  if(id.startsWith('pet-')){selectPet(id.slice(4),world);pets();return}
+  if(id.startsWith('hunt-')){
+    const b=region(world!).beasts[Number(id.slice(5))]
+    if(b?.boss&&!b.spawn){clearInput();prey=b.id;modal.close();notify('Hunting '+creature(world!,region(world!),b).name)}
+    return
+  }
+  if(id.startsWith('kit-')&&!session&&world){
+    const ok=command(world,player(world),id.slice(4))
+    if(ok){
+      const h=player(world)
+      el('attack').innerHTML=pic(elements[h.affinity]?.name??'crown')+'Attack <kbd>Space</kbd>'
+      icons(el('attack'));update()
+    }
+    loadout(ok?'':'Finish your current attack before changing elements.');return
   }
   if(id.startsWith('race')){race=Number(id.slice(4));selectHero();return}
   if(id.startsWith('elem')){affinity=Number(id.slice(4));selectHero();return}
@@ -479,6 +554,8 @@ function action(id:string){
       else notify('Full health or no tonics')
       break
     case 'travel':atlas();break
+    case 'kit':if(!session)loadout();break
+    case 'moonrise':if(!session)previewPack(moonrise as Addon);break
     case 'bundled':previewPack(bundled);break
     case 'addpack':packInput.click();break
     case 'install':if(staged){start(staged);staged=undefined;atlas()}break
@@ -514,7 +591,7 @@ map.addEventListener('click',e=>{
   const door=gates(world.regions,place.id).find(g=>!dist(g,p))
   if(door){walkTo(door.to);return}
   const b=place.beasts.find(a=>!a.spawn&&dist(p,a)===0)
-  if(b){prey=b.id;goal=undefined;notify('Hunting '+species(place,b.kind).name,1000)}
+  if(b){prey=b.id;goal=undefined;notify('Hunting '+creature(world,place,b).name,1000)}
   else if(open(place,p)){goal=p;prey=undefined}
   else notify('Blocked. Use paths and bridges.',1200)
 })
@@ -544,7 +621,7 @@ if(session){
   panel.textContent='Joining shared world…';resize()
   session.start(receive,status)
 }else{
-  try{cached=load(localStorage)?.w}catch{ /* The export button still works without storage. */ }
+  try{const previous=load(localStorage);cached=previous?.w;recovery=previous?.recovered??false}catch{ /* The export button still works without storage. */ }
   showTitle()
 }
 icons();requestAnimationFrame(frame)

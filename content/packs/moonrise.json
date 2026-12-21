@@ -1,0 +1,33 @@
+{
+  "id": "wob.moonrise",
+  "name": "Moonrise",
+  "api": 2,
+  "version": 1,
+  "author": "World of Browser",
+  "license": "MIT",
+  "requires": { "wob.base": 1 },
+  "skills": [
+    { "id": "wob.moonrise:gleam", "name": "Gleam", "kind": "strike", "level": 1, "power": 2 },
+    { "id": "wob.moonrise:tidal-bloom", "name": "Tidal Bloom", "kind": "mend", "level": 3, "power": 5 }
+  ],
+  "elements": [
+    { "id": "wob.moonrise:lunar", "name": "Lunar", "color": "#c1a5ff", "reaction": "drain", "skill": "Moon Thread", "effect": "Recover 3 HP on each hit." }
+  ],
+  "factions": [
+    { "id": "wob.moonrise:watch", "name": "Night Watch", "title": "Moon Regent" }
+  ],
+  "bosses": [
+    { "id": "wob.moonrise:howler", "name": "Eclipse Howler", "region": "wob.base:vale", "x": 22, "y": 5, "hp": 180, "damage": 12, "speed": 6, "xp": 40, "glyph": "E", "sprite": 2, "rage": 8 }
+  ],
+  "companions": [
+    {
+      "id": "wob.moonrise:pip",
+      "name": "Pip",
+      "palette": ["#251a37", "#9276da", "#e3ceff", "#ffd879"],
+      "frames": [
+        [".0.....0.", ".10...01.", ".1211121.", ".1222221.", ".1032301.", ".1200021.", "..11211..", "...101...", "........."],
+        [".........", "0.......0", "110...011", ".1211121.", ".1222221.", ".1032301.", ".1200021.", "..11211..", "...101..."]
+      ]
+    }
+  ]
+}

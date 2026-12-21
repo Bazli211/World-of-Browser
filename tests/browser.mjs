@@ -6,7 +6,7 @@ import {pathToFileURL} from 'node:url'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 
-const html=readFileSync(new URL('../index.html',import.meta.url),'utf8')
+const html=readFileSync(process.env.WOB_HTML||new URL('../index.html',import.meta.url),'utf8')
 async function smoke(){
   const report=status=>console.log('WOB_RESULT='+encodeURIComponent(status)+';')
   const q=selector=>{
@@ -119,6 +119,21 @@ async function smoke(){
     await pet.onchange()
     check(modules.pets.petName()==='Custom','Custom sprite import failed')
     click('close');run(1)
+    key('m');click('moonrise')
+    check(q('dialog').textContent.includes('Eclipse Howler'),'Missing expansion preview')
+    click('install');click('close')
+    key('k');click('kit');click('kit-attune-wob.moonrise:lunar');click('kit-equip-wob.moonrise:gleam')
+    click('kit-pledge-wob.moonrise:watch');click('close')
+    check(q('#info').textContent.includes('Night Watch / Lunar'),'Loadout was not applied')
+    key('Escape');click('pets');click('pet-wob.moonrise:pip')
+    check(q('dialog').textContent.includes('Following you · Pip'),'Pack companion failed')
+    click('close');run(2)
+    key('Escape');click('home');run(2);click('resume')
+    check(q('#info').textContent.includes('Night Watch / Lunar'),'Lost expansion on resume')
+    key('l');click('bio-2')
+    check(q('dialog').textContent.includes('Allies and rivals'),'History missing')
+    click('close');key('m');click('hunt-16');run(5)
+    fits()
     const trial=engine.createWorld(70,'Sora',0,0)
     for(const h of trial.heroes.slice(0,2))Object.assign(h,{level:3,points:2,mastery:12})
     engine.trial(trial,trial.heroes[1])
@@ -160,6 +175,6 @@ for(const size of ['1366,768','390,844']){
     })
     await once(child,'close')
     if(status!=='PASS')throw Error(status||'Chrome '+size+' exited without reporting. '+log.split('\n').filter(l=>l.includes('CONSOLE')).slice(-4).join('\n'))
-    console.log('PASS · Chrome '+size+' · creation, combat, menus, handoff, reclaim, resume, pixel/ASCII edges, rejected and valid imports, atlas round trip + reload, journal, pets, playable crown duel')
+    console.log('PASS · Chrome '+size+' · creation, combat, menus, handoff, reclaim, resume, pixel/ASCII edges, rejected and valid imports, atlas round trip + reload, journal, pets, crown duel, NPC history, Moonrise pack and reload')
   }finally{rmSync(dir,{recursive:true,force:true,maxRetries:3})}
 }
