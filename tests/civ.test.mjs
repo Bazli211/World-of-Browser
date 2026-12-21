@@ -130,3 +130,44 @@ test('campaign supply follows households, only one transfer and bounded deadline
   }
   const bad=campaign();bad.civ.pairs.push(bad.civ.pairs[0]);assert.throws(()=>reload(bad))
 })
+test('an owned claimant can be reclaimed before mobilization, never during an arena trial',()=>{
+  const w=fresh(),h=player(w),king=w.heroes[1]
+  for(const b of [h,king])Object.assign(b,{level:3,points:2})
+  trial(w,king)
+  switchHero(w,{name:'Sage',race:1,affinity:1},'auto')
+  w.civ.members[0].loyal=0;w.civ.members[0].days=1
+  run(w,600)
+  const q=w.civ.crises[0]
+  assert.equal(q.id,1)
+  const a=reload(w)
+  assert.ok(switchHero(a,{id:1},'auto'))
+  assert.equal(a.civ.crises.length,0);assert.deepEqual(a,reload(a))
+  run(w,600)
+  assert.equal(q.phase,'mobilize')
+  run(w,600)
+  assert.equal(q.phase,'trial')
+  assert.ok(!switchHero(w,{id:1},'auto'))
+  replay(w)
+  run(w,240)
+  assert.equal(w.civ.crises.length,0)
+  assert.ok(w.civ.log.some(e=>['revolt','repel'].includes(e[1])))
+  assert.ok(switchHero(w,{id:1},'auto'))
+})
+test('mobilization waits for tick 900 of protection for either human seat',()=>{
+  for(const guest of [false,true]){
+    const w=fresh()
+    switchHero(w,{name:'Mira',race:1,affinity:2},'auto');switchHero(w,{id:1},'auto')
+    const f=+guest,king=w.heroes[guest?3:0],h=w.heroes[1+f]
+    for(const b of [king,h])Object.assign(b,{level:3,points:2})
+    trial(w,king)
+    w.tick=2398;w.civ.day=3;king.trial=2400
+    w.civ.crises.push({f,king:king.id,id:h.id,start:600,due:1800,phase:'mobilize',back:1,oppose:1})
+    const seats=new Map([[4,{}]])
+    tick(w,{},seats)
+    assert.equal(w.duels.length,0)
+    tick(w,{},seats)
+    assert.ok(w.duels.some(d=>d.faction===f))
+    assert.equal(w.civ.crises[0].phase,'trial')
+    assert.deepEqual(reload(w),w)
+  }
+})

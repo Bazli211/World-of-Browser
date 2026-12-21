@@ -2,7 +2,7 @@
 import { data, BASE, VALE, spec, species, camp, gates, dist, key, tile, open, nextStep, neighbours, flood, validatePack, ensure } from './regions.ts'
 import { factionsIn, elementsIn, affinityOf, bossOf, creature, equipped, pinned } from './extensions.ts'
 import { freshBuild, skillVersion, learn, put, trainingGoal, lookup, available, reach, offensive, bonus, incoming, cast, tactic } from './skills.ts'
-import { initialize, newSite, newMember, record, daily, DAY, service, treaty, friction } from './civ.ts'
+import { initialize, newSite, newMember, record, daily, DAY, service, treaty, friction, reconcile, contests, finish } from './civ.ts'
 import type { Civ } from './civ.ts'
 import { inscribe } from './fields.ts'
 import type { Field } from './fields.ts'
@@ -223,6 +223,7 @@ export function switchHero(w:World,choice:{id:number}|{name:string,race:number,a
     }
   }
   next.mode='active'
+  reconcile(w,new Map())
   announce(w,old.name+(leave==='auto'?' now roams freely. ':' rests in safety. ')+next.name+' takes the lead.')
   return true
 }
@@ -256,6 +257,9 @@ function settle(w:World,d:Duel,id:number,humanControlled:boolean){
   w.crowns[d.faction]=id
   battle(w,victor,loser,defended)
   w.civ.members[loser.id-1].beaten=1
+  const q=w.civ.crises.find(q=>q.f===d.faction)
+  if(q?.phase==='trial')finish(w,d.faction,defended?'repel':'revolt','trial')
+  else if(q&&!defended)finish(w,d.faction,'standdown','succession')
   record(w,defended?'defend':'succession',d.faction,'trial',id,loser.id)
   victor.trial=w.tick+(humanControlled?900:300)
   loser.trial=w.tick+300
@@ -379,7 +383,8 @@ function brain(w:World,r:Region,h:Hero):Action{
     if(!command(w,h,'forge')&&!h.potions)command(w,h,'buy')
   }
   const ruler=w.heroes[w.crowns[h.faction]-1]
-  if(ready(w,h)&&r.clock%50===h.id&&(!ruler||ruler.trial<=w.tick))trial(w,h)
+  if(ready(w,h)&&r.clock%50===h.id&&(!ruler||ruler.trial<=w.tick)&&
+     !w.civ.members[h.id-1].days&&!w.civ.crises.some(q=>q.f===h.faction))trial(w,h)
   if(duelFor(w,h))return {}
   if(w.tick>=h.nextTrip&&!h.journey&&w.regions.length>1)plan(w,h)
   if(h.journey)return {travel:h.journey,attack:true}
@@ -624,6 +629,7 @@ export function tick(w:World,input:Action={},guests=new Map<number,Action>()):Ef
       return !id
     })
   }
+  if(w.civ.crises.length)contests(w,guests,trial)
   if(w.tick%DAY===0)daily(w,guests,{commission,pledge,trial})
   return lead.regionId===view?visible:[]
 }

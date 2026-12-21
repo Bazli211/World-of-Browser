@@ -4,7 +4,7 @@ import type { World, Hero } from './engine.ts'
 
 export const DAY=600
 type Entry=[number,string,number,number,number,number,number,string,number]
-export const events=['crown','defend','succession','vacate','commission','join','defect','refuse','found','build','shortage','recover','decline','abandon','claim','aid','alliance','renew','expire','war','capture','hold','peace','petition','concede','rise','standdown','revolt','repel','pact']
+export const events=['crown','defend','succession','vacate','commission','join','defect','refuse','found','build','shortage','recover','decline','abandon','claim','aid','alliance','renew','expire','war','capture','hold','peace','petition','concede','rise','standdown','revolt','repel','pact','mobilize']
 export const reasons=['vacancy','trial','rest','charter','pledge','refuge','safety','loyalty','service','growth','hunger','harvest','deserted','frontier','surplus','trust','interests','dispute','supplied','defense','deadline','exhaustion','withdrawal','unrest','defeat','grievance','support','protection','succession','relief','mobilization','peace']
 export const newRealm=()=>({food:0,wood:0,fatigue:0,loss:0,idle:0,next:0,policy:'gather',why:'service',claim:-1,streak:0,absent:0,short:0,cool:0})
 export const newMember=(origin=-1)=>({origin,loyal:60,changed:-3000,anger:0,days:0,work:0,shared:0,beaten:0})
@@ -75,6 +75,40 @@ function transfer(w:World,r:number,f:number){
 // Only test observers consume the transient daily accounts. The simulation never reads them back.
 type Ledger={open:number[],earned:number[],overflow:number[],paid:number[],received:number,sent:number,unpaid:number}
 export const audit:{close?:(books:Ledger[])=>void}={}
+export function finish(w:World,f:number,kind:string,why:string){
+  const c=w.civ,q=c.crises.find(q=>q.f===f)
+  if(!q)return
+  c.crises.splice(c.crises.indexOf(q),1)
+  c.realms[f].cool=w.tick+3000
+  for(const h of w.heroes)if(h.faction===f&&h.mode!=='dormant'){
+    const m=c.members[h.id-1]
+    m.days=0
+    if(kind==='revolt'||kind==='repel')m.loyal=Math.max(55,m.loyal)
+  }
+  if(kind==='revolt'||kind==='repel')for(const [i,s] of c.sites.entries()){
+    if(w.regions[i].controller===f)s.unrest=clamp(s.unrest-20)
+  }
+  record(w,kind,f,why,q.id,q.king)
+}
+export function reconcile(w:World,guests:Map<number,unknown>){
+  for(const q of [...w.civ.crises]){
+    const h=w.heroes[q.id-1]
+    if(q.phase!=='trial'&&(h.mode!=='auto'||guests.has(h.id)||h.faction!==q.f||w.crowns[q.f]!==q.king))
+      finish(w,q.f,'standdown','succession')
+  }
+}
+export function contests(w:World,guests:Map<number,unknown>,trial:Actions['trial']){
+  reconcile(w,guests)
+  for(const q of [...w.civ.crises]){
+    if(q.phase==='trial')continue
+    if(w.tick-q.start>=3000){finish(w,q.f,'standdown','deadline');continue}
+    const king=w.heroes[q.king-1],h=w.heroes[q.id-1]
+    if(q.phase==='mobilize'&&w.tick>=Math.max(q.due,king.trial,h.trial)&&trial(w,h)){
+      q.phase='trial'
+      record(w,'rise',q.f,'support',h.id,king.id,-1,-1,q.back)
+    }
+  }
+}
 export function daily(w:World,guests:Map<number,unknown>,act:Actions){
   const c=w.civ,t=w.tick
   ensure(t===(c.day+1)*DAY)
@@ -222,9 +256,56 @@ export function daily(w:World,guests:Map<number,unknown>,act:Actions){
   for(const h of live)if(npc(h)){
     const a=F[h.faction],m=M[h.id-1]
     m.loyal=clamp(m.loyal+(a.short?-12:3)+2*m.shared-6*m.beaten-8*+(a.loss===3))
-    m.anger=100-m.loyal
   }
-  // mandatory outcomes
+  function grievance(h:Hero){
+    const f=h.faction,a=F[f],l=land[f],m=M[h.id-1]
+    const unrest=Math.floor(l.reduce((n,i)=>n+S[i].unrest,0)/(l.length||1))
+    return clamp(Math.max(unrest,100-m.loyal)+15*+(a.loss>0)+10*+(a.fatigue>=50))
+  }
+  const settled=new Set<number>()
+  for(const [f,a] of F.entries()){
+    const people=subjects(f),king=w.crowns[f],q=crisis(f)
+    for(const h of people){
+      const m=M[h.id-1]
+      m.anger=grievance(h)
+      m.days=h.id!==king&&king&&a.cool<=t&&m.anger>=60?clamp(m.days+1):0
+    }
+    if(q){
+      settled.add(f)
+      if(q.phase==='trial'||q.due>t)continue
+      const h=w.heroes[q.id-1],m=M[q.id-1]
+      q.back=1;q.oppose=1
+      for(const b of people)if(b!==h&&b.id!==king){
+        const tie=b.life.ties.find(v=>v.id===king)
+        const friends=b.life.ties.find(v=>v.id===h.id)
+        if(M[b.id-1].loyal<50+5*+(!!friends?.hunts)+5*+(!!tie?.losses)-5*+(!!tie?.hunts))q.back++
+        else q.oppose++
+      }
+      if(q.phase==='petition'){
+        if(afford(f,2)&&m.anger>=45&&m.anger<65){
+          pay(f,2);m.loyal=clamp(m.loyal+20)
+          for(const i of land[f])S[i].unrest=clamp(S[i].unrest-20)
+          m.anger=grievance(h)
+        }
+        if(m.anger<45){finish(w,f,'concede','relief');continue}
+        const p=war(f)
+        if(p)endWar(p,'mobilization')
+        q.phase='mobilize';q.due=t+(q.back>=q.oppose?600:1200)
+        record(w,'mobilize',f,'grievance',q.id,king,-1,-1,m.anger)
+      }
+      continue
+    }
+    const score=(h:Hero)=>M[h.id-1].anger+M[h.id-1].work+Math.min(5,h.renown)+h.life.ties.filter(v=>v.hunts).length
+    const candidates=people.filter(h=>h.level>=3&&h.trial<=t&&!busy(h)&&(!king||M[h.id-1].days>=2))
+    const rank=(h:Hero)=>king?score(h):h.renown*25+M[h.id-1].work
+    candidates.sort((h,k)=>rank(k)-rank(h)||priority(h.id,M.length)-priority(k.id,M.length))
+    const h=candidates[0]
+    if(!h)continue
+    if(!king){act.trial(w,h);chair[f]=h.id;continue}
+    settled.add(f)
+    c.crises.push({f,king,id:h.id,start:t,due:t+600,phase:'petition',back:1,oppose:1})
+    record(w,'petition',f,a.short?'hunger':a.loss?'defeat':'grievance',h.id,king,-1,-1,M[h.id-1].anger)
+  }
   const origins=()=>M.filter(m=>m.origin>=0).map(m=>m.origin)
   function room(f:number){
     const used=origins()
@@ -244,8 +325,16 @@ export function daily(w:World,guests:Map<number,unknown>,act:Actions){
       ideas.push({score,order,apply,f,g})
     }
     if(!empty){
-      const next=a.short?'relief':war(f)?'campaign':style==='Warden'?'defend':style==='Explorer'?'build':'gather'
-      if(next!==a.policy){a.policy=next;a.why=a.short?'hunger':war(f)?'dispute':'service'}
+      const policies:[string,number,string][]=[
+        ['peace',crisis(f)?99:a.fatigue>=60?85:0,'grievance'],
+        ['relief',a.short?90:0,'hunger'],['campaign',war(f)?75:0,'dispute'],
+        ['recruit',room(f)?66:0,'charter'],['defend',land[f].length?50+6*+(style==='Warden'):0,'defense'],
+        ['build',S.some((s,i)=>s.tier<3&&w.regions[i].controller===f)?51+6*+(style==='Explorer'):0,'growth'],
+        ['contact',P.some(p=>involves(p,f)&&p.score>=30)?49+6*+(style==='Explorer'):0,'trust'],
+        ['gather',a.food<5?60:48+6*+(style==='Hunter'),'service']]
+      const [next,,why]=policies.sort((x,y)=>y[1]+4*+(y[0]===a.policy)-x[1]-4*+(x[0]===a.policy))[0]
+      a.policy=next;a.why=why
+      if(settled.has(f))continue
       if(day>=2&&w.crowns[f]&&room(f)&&afford(f,3,2)){
         offer(75+(!people.some(h=>h.id!==id)?10:0),2,()=>{
           if(!room(f)||!afford(f,3,2))return false
@@ -278,7 +367,7 @@ export function daily(w:World,guests:Map<number,unknown>,act:Actions){
         },g)
       }
       for(const p of P){
-        if(!involves(p,f)||p.state!=='neutral'||crisis(f)||war(f))continue
+        if(!involves(p,f)||settled.has(rival(p,f))||p.state!=='neutral'||crisis(f)||war(f))continue
         const g=rival(p,f),b=F[g],r=a.claim
         const consent=()=>!war(f)&&!war(g)&&!crisis(f)&&!crisis(g)&&!b.idle&&!a.idle&&p.state==='neutral'
         if(!consent())continue
@@ -365,7 +454,7 @@ export function validateCiv(w:World){
     ensure([s.unrest,s.fed,s.hungry,s.empty].every(n=>range(n,100))&&range(s.protected,w.tick+1200))
     ensure([s.pressure,s.service].every(arr=>list(arr,N)&&arr.every(n=>range(n,3))))
   })
-  ensure(Array.isArray(c.pairs)&&c.pairs.length<=N*(N-1)/2&&list(c.crises,0))
+  ensure(Array.isArray(c.pairs)&&c.pairs.length<=N*(N-1)/2&&Array.isArray(c.crises)&&c.crises.length<=N)
   const fronts=new Set<number>(),sides=new Set<number>(),links=new Set<number>()
   for(const p of c.pairs){
     only(p,'a b score last state end shared war')
@@ -379,6 +468,18 @@ export function validateCiv(w:World){
     ensure(range(u.start,w.tick)&&u.start%DAY===0&&end%DAY===0&&end-u.start>=3000&&bounded(u.progress,-3,3))
     ensure(!fronts.has(u.site)&&!sides.has(a)&&!sides.has(b))
     fronts.add(u.site);sides.add(a);sides.add(b)
+  }
+  const pending=new Set<number>()
+  for(const q of c.crises){
+    only(q,'f king id start due phase back oppose')
+    const {f,king,id,phase,start,due}=q,h=w.heroes[id-1]
+    ensure(faction(f)&&!pending.has(f)&&w.crowns[f]===king&&hero(king)&&hero(id)&&id!==king&&h.faction===f&&h.mode==='auto'&&h.level>=3)
+    ensure(bounded(start,DAY,w.tick)&&start%DAY===0&&due%DAY===0&&bounded(due,start+DAY,start+1800)&&w.tick-start<3240)
+    ensure(phase==='petition'||phase==='mobilize'||phase==='trial')
+    ensure(phase==='petition'?due===start+DAY&&due>w.tick:due>=start+1200&&!sides.has(f))
+    ensure(bounded(q.back,1,H)&&bounded(q.oppose,1,H)&&q.back+q.oppose<=H)
+    if(phase==='trial')ensure(w.tick>=due&&w.duels.some(d=>d.faction===f&&d.fighters.some(a=>a.id===id)))
+    pending.add(f)
   }
   ensure(Array.isArray(c.log)&&c.log.length<=64)
   let prev=0
