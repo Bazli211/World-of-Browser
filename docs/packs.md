@@ -1,4 +1,6 @@
-# Make a region pack
+# Authoring content packs
+
+## API 1 · Regions
 
 Start with [Ember Reach](../content/packs/ember.json). Copy the JSON, replace every occurrence of `wob.ember` with a namespace you own, and give the region and its local creatures new names. Keep the file under 32,000 bytes. Only data is accepted.
 
@@ -13,13 +15,13 @@ npm run pack
 npm run pack -- content/packs/ember.json example-frost.json
 ```
 
-Export a backup, then press **M → Import or update a map pack**. Review its identity and dimensions. Confirm to embed it in that world. The cap is eight regions including The Vale. No content is downloaded at runtime.
+Export a backup, then press **M → Import or update a pack**. Review its identity and dimensions. Confirm to embed it in that world. The cap is eight regions including The Vale. No content is downloaded at runtime.
 
 To revise an installed pack, retain its namespace and increase the version. The existing region ID, camps, terrain, link, creature IDs and order must survive. A dependent pack that pins the old version blocks the update. The engine checks the existing creatures against the revised definitions. A rejected revision leaves the current world and both snapshots untouched.
 
 ## API 2 · Gameplay and companion packs
 
-Try **Travel → Add Moonrise** on an offline world. This optional pack leaves the map count unchanged. **Skills → Change loadout** switches elements and techniques or lets you join the Night Watch. Find Pip under **Menu → Companions**. Open Travel while in The Vale to track the Eclipse Howler. It gets stronger below half health and returns to its lair 600 regional ticks after defeat.
+Try **Travel → Add Moonrise** on an offline world. This optional pack leaves the map count unchanged. **Skills → Change element, technique or faction** switches elements and techniques or lets you join the Night Watch. Find Pip under **Menu → Companions**. Open Travel while in The Vale to track the Eclipse Howler. It gets stronger below half health and returns to its lair 600 regional ticks after defeat.
 
 For your own pack, copy [moonrise.json](../content/packs/moonrise.json). Give your pack a new namespace. Include all five arrays, using an empty array for any unused category. Supply one to four entries in at least one category. Every definition needs a unique name and an ID under the pack namespace. The author, license, pack name and short labels can have up to 24 characters. Keep files under 32,000 bytes. The limit is six gameplay packs per world.
 
@@ -38,3 +40,24 @@ npm run pack -- content/packs/ember.json content/packs/moonrise.json
 ```
 
 Gameplay packs are currently offline-only. Hosted rooms pin the base and Ember Reach for both clients.
+
+## API 3 · Ranked skill trees
+
+Copy [Wayfarer](../content/packs/wayfarer.json) and replace its namespace. Set `api` to 3. Retain the five API 2 arrays, which may all be empty. Add `tree` with integer `version` 1 and a `nodes` array of 1–12 records. The pack's own version tracks revisions independently. See [the base graph](../content/skills.json) for IDs. Wayfarer adds Crosswind after Quickening without changing terrain.
+
+| Required node field | Accepted values |
+| --- | --- |
+| `id`, `name` | Unique pack-prefixed ID, then a colon and a lowercase slug starting with a letter, up to 24 characters. Name is a plain display label up to 24 characters. |
+| `kind`, `effect` | Active nodes use `active` and one of `lance`, `wave`, `storm`, `block`, `veil`. Passive nodes use `passive` and `edge`, `hide` or `haste`. |
+| `level`, `costs` | Minimum level 2–60. List one to three integer rank costs, each 1–5 points. Each entry is the cost of that rank alone. |
+| `requires` | Object mapping up to three prerequisite IDs to positive minimum ranks. Use `{}` for a root. A parent must exist, offer the rank and have no higher minimum level. |
+| `path` | Empty string, `fury` or `ward`. All ancestors must allow the same path. |
+| `cooldown` | Integer 24–120 world ticks for an active skill, zero for a passive. Ten ticks equal one second. |
+
+Pack-level `requires` pins exact integer versions for the base and every direct external prerequisite pack. Load dependencies first. A node can refer forward inside its own tree. Unknown keys, duplicate IDs, circular requirements, incompatible branches, unknown effects and scripts fail validation. All effects use existing engine behavior.
+
+```sh
+npm run pack -- content/packs/ember.json content/packs/moonrise.json content/packs/wayfarer.json
+```
+
+Use **Travel → Import or update a pack**. Confirm only after reviewing the preview. Revisions can change display names or add nodes. Retain existing IDs, effects, kinds, levels, costs, prerequisites, paths and cooldowns. A dependent pack pinned to a previous version blocks the revision. The game checks a staged copy including all heroes before switching worlds. Removal, refunds and custom migration scripts are unsupported.

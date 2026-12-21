@@ -1,4 +1,4 @@
-# World of Browser 0.3 · Engine and roadmap
+# World of Browser 0.4 · Engine and roadmap
 
 The world is one persistent history with one active local hero. A new hero can meet an earlier one as a roaming rival or a reigning boss. The offline page runs without network requests and includes its default maps, art, sound and rules.
 
@@ -31,6 +31,23 @@ A migrated world uses a seed-derived ID because the old format had no UUID. Two 
 
 Heroes keep a starting camp when they change faction. New factions have independent crowns and influence. Current content definitions are embedded with the save. Add-ons require explicit confirmation and live in one world. The host only accepts its pinned base maps. See [pack authoring](packs.md) for limits.
 
+## Combat and Skill Evolution · WOB-F03
+
+| Stage | Decision | Reason |
+| --- | --- | --- |
+| Registry and migration | [Core definitions](../content/skills.json) and API 3 nodes use tree version 1. Store ranks by ID and keep the old training counters. | A learned node need not be equipped. Versioned prerequisites and a single ledger prevent free points on reload. |
+| Combat and autonomy | [Skill rules](../src/skills.ts) run inside the fixed step. The engine, [arena](../src/arena.ts) and private host share commands and cooldowns. | Players and NPCs pay the same costs. Reclaiming a hero, moving a skill and entering a trial cannot reset a cooldown. |
+| Interface | [Tree and hotbar](../src/skillview.ts) read the validated graph. Canvas rendering draws marks and defensive rings. | Presentation does not advance time, spend points or select outcomes. |
+| Compatibility | Keep the two save slots, map API 1, add-on API 2 and the separate Moonrise technique slot. | Existing maps, title records, active duels and optional content can be used in place. |
+
+**Accounting.** The v2 envelope gains `skillVersion: 1`. An older v2 world with no skill data receives empty builds and fields. The v1 converter supplies the same defaults. Decoding checks every rank, prerequisite, slot type, owning skill and cooldown. A marked save missing data is rejected. Spent rank costs plus Power, Guard and unspent points must equal level minus one. No migration grants XP, levels or points. Old heroes with all points invested earn their next one by levelling. Fury and Ward remain exclusive lifetime choices at level 3 with 12 hits. Equipment includes three active slots and one passive. Unequipping preserves ownership and cooldowns.
+
+**Combat.** A line cast traverses up to six tiles. A wave reaches two tiles and Starfall reaches three. Trees and rocks block sight. Up to 32 distinct walkable tiles per region carry marks for 24 regional steps. New marks replace the oldest at capacity. Fire damages, water chills, earth roots and air delays strikes. Steam damages and delays, mud chills and roots, and a flare increases fire damage. Effects resolve every fifth regional step. Dormancy removes the hero’s marks and attacks. Old burning grass uses the existing per-cell list. Lunar drain remains a hit effect.
+
+**Ruler fights.** The duel grid has no persistent terrain marks. Slots, cooldowns, defenses, affinity reactions and the passive apply. Both defenses start before either attack resolves. Separate arena scaling gives Humans +7 from three tiles and Demons +2 within two tiles. Field bonuses stay +3 from four tiles or within two tiles respectively. Ranged bots try to keep distance, melee bots close in. The [duel benchmark](../tests/duels.mjs) swaps challengers and rulers and checks broad win-rate bounds. Results only characterize these scripted policies.
+
+**NPC policy.** A Warden prioritizes defensive ranks. Hunters and Explorers start with offense. The hero’s existing path takes precedence. The policy can reserve points for a rank, fill empty slots, pursue a capstone and select eligible pack nodes. It issues the same learn, slot and cast requests as local play. Dormant heroes receive no turns. No runtime model, remote API or extra map is required.
+
 ## Runtime rules
 
 The fixed step is 100 ms. Each tick snapshots the acting heroes by region before anyone moves. This prevents a hero from acting twice on arrival. Projectiles, creatures, local hazards and navigation belong to one grid. Movement and skill cooldowns use world time while local creatures and hazards use regional time. A bounded breadth-first search visits at most the cells in the current region. A seed and independent random stream per region keep installation from regenerating the original map. Rendering and cosmetic animation have their own state.
@@ -48,12 +65,12 @@ These are playable slices. The following areas remain open for later milestones.
 | Milestones | Working in this build | Remaining scope |
 | --- | --- | --- |
 | G00–G02 | Seeded ticks, player commands, controller handoff, import/export, pixel and ASCII views | Formal event and replay contracts, more device testing |
-| G03–G04 | Four base elements and optional pack elements, burning grass, steam, mud, wind, two trainable stats, mastery and one permanent branch | General material physics and larger skill trees |
+| G03–G04 | Four base elements and optional pack elements, burning grass, steam, mud, wind, training, ranked branches, three active slots, a passive and two exclusive mastery paths | More effects and field balance from player sessions |
 | G05–G06 | Personal goals, allies, rivals, three NPC profiles, autonomous succession, direct ruler duels, faction influence, a temporary truce | Faction alliances and wider political simulation |
 | G07 | Procedural base map, map packs, bounded navigation, independent regional clocks | Streaming chunks and large-world load tests |
 | G08 | Regional hunts, ore, gold, crafting, tonics, renown, personal and world records | Broader quest generation, inventory and markets |
-| G09 | Data-only map, creature, element, technique, faction, boss and companion packs, version checks, staging and compatible updates | Removal and custom migration rules |
+| G09 | Data-only map, creature, element, technique, skill tree, faction, boss and companion packs, version checks, staging and compatible updates | Removal and custom migration rules |
 | G10 | Built-in moth, custom PNG/WebP sheets, movement and idle animation, ASCII fallback | Automated parsing of external pet packages and shared cosmetics |
 | G11 | Standalone HTML and Windows launcher build | Signing, installation and real Windows gameplay checks |
 | G12 | Two invited seats, authoritative actions, separate saves, reconnect and TLS configuration | Internet hosting, administration, latency and multi-device testing |
-| G13 | Pack checker, profile, mirrored race comparisons, long soak and succession tests | Visual tools and larger scale benchmarks |
+| G13 | Pack checker, profile, mirrored starts, level 24 duels, long soak and succession tests | Visual tools and larger scale benchmarks |

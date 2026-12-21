@@ -47,3 +47,15 @@ This is an experimental private room. It has no public lobby, account recovery, 
 Close the previous tab before opening its private invitation on another device. The new client reads the host's last processed sequence before issuing its first command. The host keeps the hero, position, region and progress. Commands still queued only in the old tab and cosmetic preferences do not transfer. Avoid two active tabs for one seat. Invitations expire when the server stops.
 
 The hosted browser test starts two separate Chrome profiles and then reconnects the guest with an empty, phone-sized profile after travelling. It checks the resumed region and the next numbered command. CI runs these loopback tests on Linux and Windows. For a physical handoff, repeat with two devices on a trusted LAN and a trusted TLS certificate, and verify that a hunt accepted after reconnect is visible to the host.
+
+## Skill commands in 0.4
+
+Use the server and page from the same checkout. Rooms still pin the base and Ember Reach. API 2 and 3 imports remain local. The built-in skill tree is available to both seats. The server evaluates numbered `wob-coop-2` commands in order for the authenticated seat. The client submits an intent and renders the next host snapshot. The command acknowledgement also advances when a legal request fails its in-game requirements.
+
+| Command | Server checks |
+| --- | --- |
+| `learn:wob.base:block` | Level, path, prerequisite ranks, spending and eligibility outside a duel |
+| `slot:0:wob.base:block` or `slot:0:` | Ownership and slot type. Active indices are 0–2, passive is 3. Empty ID removes equipment. |
+| `cast:0` | Equipped active, cooldown and target on the current grid. The host determines all damage, timers and effects. |
+
+Protocol 1 retains its old input subset. A sequence retry cannot buy a second rank or recast. Never share a room save as a client action. Back up older hosted saves before upgrading.

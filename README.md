@@ -4,11 +4,17 @@
 
 A lightweight, offline-first sandbox RPG. Start a second hero in the same world and your first can keep fighting, gain levels and become the ruler you have to beat.
 
-## Living World · 0.3.0
+## Combat and Skill Evolution · 0.4.0
+
+Press **K** at level 2. Pick Piercing Star for a line attack, Ripple for nearby enemies or Shelter for defense. Unlock a rank, then equip it in one of three slots. Press **1–3** or tap a slot to cast. The passive slot **P** works automatically. Training and skill ranks share one point per level. Old investments stay in place.
+
+At level 3 and 12 hits, choose Fury or Ward permanently. Follow the links to Starfall or Still Veil at level 6. In the world, overlap fire and water for steam, earth and water for mud, or fire and air for a flare. Roaming heroes can learn, equip and use the same abilities in hunts and crown fights.
+
+### Living World
 
 Use **Legacy → View history** to see where a hero has travelled, who hunted alongside them, and who beat them for a title. NPCs now plan beyond the nearest gate and revisit places where they have unfinished business.
 
-For an optional expansion, press **M → Add Moonrise**, then **K → Change loadout**. Try Lunar magic, join the Night Watch, or track the Eclipse Howler in The Vale. Find Pip in **Menu → Companions**. Moonrise can be installed in an existing offline world. Export a copy before upgrading.
+For an optional expansion, press **M → Add Moonrise**, then **K → Change element, technique or faction**. Try Lunar magic, join the Night Watch, or track the Eclipse Howler in The Vale. Find Pip in **Menu → Companions**. Moonrise can be installed in an existing offline world. Export a copy before upgrading.
 
 ## Play
 
@@ -24,6 +30,7 @@ For an optional expansion, press **M → Add Moonrise**, then **K → Change loa
 | Attack a nearby target | Hold Space or tap Attack |
 | Burst around the hero | Q |
 | Invest a skill point or choose a mastery path | K |
+| Cast equipped abilities | 1, 2, 3 or tap a hotbar slot |
 | Travel and map packs | M |
 | Hunts, trading, crafting and memories | J |
 | Use a healing tonic | H |
@@ -36,7 +43,7 @@ Local play keeps one world with up to eight playable heroes and two independent 
 
 ### Moving an older world
 
-Export your existing world from the old HTML before changing files. Open the new HTML and use **Import save**. If the browser has the earlier save at the same path, choose **Continue journey**. The original Vale is preserved. Use **M → Add Ember Reach** to add the expansion. New worlds start with both regions.
+Export your existing world from the old HTML before changing files. Open the new HTML and use **Import save**. If the browser has the earlier save at the same path, choose **Continue journey**. The original Vale is preserved. Use **M → Add Ember Reach** to add the expansion. New worlds start with both regions. Keep a backup for the old build. After saving new skills or installing an API 3 pack, use version 0.4 or later to open that world.
 
 ### Optional ways to play
 
@@ -53,6 +60,7 @@ npm run build
 npm run check
 npm run matchups
 npm run balance
+npm run duels
 npm run succession
 npm run exploration
 npm run background
