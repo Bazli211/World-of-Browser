@@ -117,6 +117,15 @@ export function paint(c:C,base:HTMLCanvasElement,w:World,ascii:boolean,now:numbe
   if(goal){
     c.strokeStyle='#ffd376';c.strokeRect(goal.x*16+.5,goal.y*16+.5,15,15)
   }
+  const ink:Record<string,string>={burn:'#ff835b',chill:'#7ce1ff',root:'#b3cd77',push:'#c5a5ff',mud:'#cca56f',steam:'#f4ffff',flare:'#ffd36e'}
+  for(const f of rmap.fields){
+    const shade=ink[f.kind],x=f.x*16,y=f.y*16
+    if(ascii)glyph(c,f.kind==='steam'?'~':f.kind==='mud'?'=':f.kind==='flare'?'*':'+',x+8,y+13,shade)
+    else{
+      box(c,x,y,16,16,shade+'42')
+      box(c,x+3,y+11-step%3,4,2,shade);box(c,x+10,y+6+step%3,2,2,shade)
+    }
+  }
   for(const p of rmap.patches)glyph(c,'*',p.x*16+8,p.y*16+13,'#ff8734')
   for(const b of rmap.beasts){
     if(b.spawn)continue
@@ -146,6 +155,7 @@ export function paint(c:C,base:HTMLCanvasElement,w:World,ascii:boolean,now:numbe
         box(c,x-1+a*14,y-1+b*17,4,1,'#ffdd76');box(c,x-1+a*17,y-1+b*14,1,4,'#ffdd76')
       }
     }
+    shield(c,w,h,x+8,y+8,9)
     if(ascii)glyph(c,hero?'@':h.race?'D':'H',x+8,y+14,hero?'#ffe182':tint,16)
     else{
       disk(c,x+8,y+14,7,2,'#100e2277')
@@ -178,6 +188,11 @@ export function paint(c:C,base:HTMLCanvasElement,w:World,ascii:boolean,now:numbe
 }
 
 // The same 15 × 9 arena is used on every map and for both factions.
+function shield(c:CanvasRenderingContext2D,w:World,h:World['heroes'][number],x:number,y:number,r:number){
+  if(h.build.block<=w.tick&&h.build.veil<=w.tick)return
+  c.strokeStyle=h.build.veil>w.tick?'#e9b2ff':'#9ae6c8'
+  c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.stroke()
+}
 export function paintArena(c:C,w:World,d:Duel,ascii:boolean,now:number){
   const lead=player(w),S=24
   const x=(p:XY)=>p.x*S+S/2,y=(p:XY)=>p.y*S+S/2
@@ -198,6 +213,7 @@ export function paintArena(c:C,w:World,d:Duel,ascii:boolean,now:number){
   for(const f of d.fighters){
     const h=w.heroes[f.id-1],mine=h===lead,tint=affinityOf(w,h).color
     const cx=x(f),cy=y(f)
+    shield(c,w,h,cx,cy,11)
     if(ascii)glyph(c,mine?'@':'R',cx,cy+6,mine?'#ffdc7b':tint,18)
     else{
       glow(c,cx,cy,19,tint+'66')

@@ -1,3 +1,4 @@
+import { hotkey, skillTree } from './skillview.ts'
 import moonrise from '../content/packs/moonrise.json' with { type: 'json' }
 import { factionsIn, elementsIn, affinityOf, creature } from './extensions.ts'
 import type { Addon } from './extensions.ts'
@@ -196,6 +197,12 @@ function update(){
   el('xp').style.width=(100*h.xp/needed(h))+'%'
   change('burst',(remaining?'Burst · '+remaining+'s':'Burst')+' <kbd>Q</kbd>')
   ;(el('burst') as HTMLButtonElement).disabled=remaining>0
+  for(let i=0;i<4;i++){
+    const item=hotkey(w,h,i),id='hot'+i,b=el(id) as HTMLButtonElement
+    change(id,item.label)
+    b.title=item.title
+    b.disabled=item.disabled||!!d&&(i===3||!h.build.slots[i])
+  }
   change('skills','Skills'+(h.points?' +'+h.points:'')+' <kbd>K</kbd>')
   el('skills').classList.toggle('selected',h.points>0)
   change('crowns',(w.crowns.includes(h.id)?'Ruler':ready(w,h)?'Challenge':'Crowns')+' <kbd>C</kbd>')
@@ -274,7 +281,8 @@ function guide(){
   dialog('Field guide','<h3>Travel</h3><p>Open Travel with M or tap a blue gate (&gt;). The hero walks to the crossing. Click another tile to cancel. Gates connect regions in both directions. Existing worlds can enable Ember Reach in Travel. Add Moonrise there to unlock new choices under Skills and Companions.</p><h3>Win a crown</h3><p>Hunt the creatures with red marks to earn XP. At level 3, open Crowns to claim a vacant title or challenge its holder. You can keep playing as ruler.</p>'+
     '<h3>Explore and fight</h3><p>Move with WASD, arrows or a tap. Cross water on bridges. Click a creature to chase it and cast until it falls. Hold Space for the nearest clear shot within 6 tiles. Q releases a burst within 3 tiles every 6 seconds.</p>'+
     '<p>Humans hit harder at 4–6 tiles. Demons hit harder at 1–2 tiles. Trees and rocks block magic. Heal at your starting camp. Defeat returns you there with all progress intact.</p>'+
-    '<h3>Combinations</h3><p>Water on a burning foe causes steam damage. Earth holds a chilled foe in mud for longer. Air can scatter fire onto fresh grass.</p>'+
+    '<h3>Skills</h3><p>Press K to spend level points on ranks or training. Select a learned skill and equip it. Tap the bar or use 1–3 to cast. A passive works only in P. A cast needs a clear target unless it protects you. Moving a skill keeps its cooldown.</p>'+
+    '<h3>Combinations</h3><p>Water on a burning foe causes steam damage. Earth holds a chilled foe in mud for longer. Air can scatter fire onto fresh grass. Overlap ground marks for steam (water + fire), mud (water + earth) or a flare (fire + air).</p>'+
     '<h3>Journal and mastery</h3><p>Open J for hunts and your pack. Forge and trade at camp. H drinks a tonic. At level 3 with 12 hits, pick a permanent path in Skills.</p>'+
     '<h3>Leave a legacy</h3><p>Press L to create or reclaim a hero. View history shows goals, shared hunts, battles and past titles. Let the previous hero roam and earn a title or keep them safely dormant. The world pauses in menus and while closed.</p>'+
     '<p>K opens Skills, C opens Crowns, and Esc pauses. In ASCII mode, @ marks you, H and D roam, s, b and w are foes, + marks a camp, and = marks a bridge.</p>'+
@@ -326,15 +334,23 @@ function politics(w:World,h:Hero){
     '<p>Each kill shifts influence. Reach six to hold the region and earn one extra gold per kill.</p>'+
     (w.pactUntil>w.tick?'<p>Truce · '+Math.ceil((w.pactUntil-w.tick)/10)+'s remaining</p>':w.crowns.includes(h.id)?'<p>A truce protects both sides’ territory for one day. Costs 2 renown.</p>'+(h.renown>=2?btn('do-pact','Sign truce'):''):'')
 }
-function skills(){
+let selectedSkill='wob.base:lance'
+function skills(browse=false){
+  const scroll=modal.querySelector<HTMLElement>('.canopy')?.scrollTop??0
   const h=owner()!,name=factions[h.race].discipline,e=affinityOf(world!,h)
-  dialog(name,'<p>'+html(h.name)+' · Level '+h.level+' · '+h.kills+' kills · '+h.points+' free points</p><p>Each level gives one skill point.</p>'+(world!.addons.length&&!session?btn('kit','Change loadout','primary'):'')+
+  dialog(name,'<div class="points">'+html(h.name)+' · Level '+h.level+' · <strong>'+h.points+' free points</strong></div>'+
+    skillTree(world!,h,selectedSkill)+
+    (world!.addons.length&&!session?btn('kit','Change element, technique or faction','primary'):'')+
+    '<h3>Training · 1 point each</h3>'+
     ['power','guard'].map((k,i)=>'<div class="row"><div><b>'+(i?(h.race?'Iron hide':'Fortitude'):(h.race?'Fangs':'Precision'))+' · '+(i?h.guard:h.power)+'</b><small>'+(i?'+20 maximum HP':'+3 attack damage · max 4')+'</small></div>'+
       '<button data-act="'+k+'"'+(!h.points||!i&&h.power>=4?' disabled':'')+'>Train</button></div>').join('')+
     '<h3>'+html(e.skill)+'</h3><p>'+html(e.effect)+' '+(h.race?'Bonus damage within two tiles.':'Bonus damage from four tiles away.')+'</p>'+
     '<h3>Mastery · '+h.mastery+' hits</h3>'+(h.path?'<p>'+ (h.path==='fury'?'Fury · +5 attack':'Ward · +35 HP')+'</p>':
       h.mastery>=12&&h.level>=3?'<p>Choose one permanent path.</p><div class="pair">'+btn('do-fury','Fury · +5 attack')+btn('do-ward','Ward · +35 HP')+'</div>':'<p>Reach level 3 and land 12 hits to choose a path.</p>')+
-    btn('close','Return to the world','primary'))
+    btn('close','Return to the world','primary'),!browse)
+  const tree=modal.querySelector<HTMLElement>('.canopy')
+  if(tree)tree.scrollTop=scroll
+  if(browse)modal.querySelector<HTMLElement>('.rune[aria-pressed=true]')?.focus({preventScroll:true})
 }
 function crowns(){
   const w=world!,h=player(w)
@@ -483,6 +499,16 @@ packInput.onchange=async()=>{
 }
 function action(id:string){
   tone()
+  if(world&&id.startsWith('node:')){
+    selectedSkill=id.slice(5);skills(true);return
+  }
+  if(world&&id.startsWith('cast:')){
+    const slot=Number(id[5]),h=player(world)
+    if(!h.build.slots[slot]){if(!duelFor(world,h))skills();return}
+    if(session)session.command(id)
+    else next.slot=slot
+    return
+  }
   if(session){
     if(['home','legacy','export','import','bundled','install','addpack','newhero','create','replace','confirmImport'].includes(id)||id.startsWith('take'))return
     if(id.startsWith('do-')||['power','guard','trial','drink','attack','burst'].includes(id)){
@@ -496,7 +522,7 @@ function action(id:string){
     const cmd=id.slice(3)
     command(world,player(world),cmd);update()
     if(cmd==='pact')crowns()
-    else if(cmd==='fury'||cmd==='ward')skills()
+    else if(cmd==='fury'||cmd==='ward'||cmd.startsWith('learn:')||cmd.startsWith('slot:'))skills()
     else journal()
     return
   }
@@ -607,7 +633,7 @@ window.addEventListener('keydown',e=>{
       else{route=undefined;prey=undefined;goal=undefined;[next.dx,next.dy]=moves[k]}
     }
   }else if(!e.repeat){
-    const key:Record<string,string>={q:'burst',k:'skills',c:'crowns',l:'legacy',m:'travel',j:'journal',h:'drink',escape:'menu'}
+    const key:Record<string,string>={1:'cast:0',2:'cast:1',3:'cast:2',q:'burst',k:'skills',c:'crowns',l:'legacy',m:'travel',j:'journal',h:'drink',escape:'menu'}
     if(key[k]){e.preventDefault();action(key[k])}
   }
 })

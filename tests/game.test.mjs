@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { decode,load,slots } from '../src/storage.ts'
-import { player } from '../src/engine.ts'
+import { createWorld,player } from '../src/engine.ts'
 
 const page=readFileSync(new URL('../index.html',import.meta.url),'utf8')
 const script=page.split('<script>')[1].split('</script>')[0]
@@ -177,4 +177,24 @@ test('recovery identifies a bad snapshot without writing either slot at startup'
   assert.deepEqual(ui.memory,copy)
   resumed.click('resume')
   assert.equal(player(resumed.snapshot()).name,'Lumen')
+})
+test('the shipped tree separates unlocking from equipment and the hotbar survives resume',()=>{
+  const w=createWorld(42,'Rain',1,1)
+  Object.assign(player(w),{level:4,points:3})
+  const ui=harness(new Map([[slots[0],JSON.stringify({rev:1,world:JSON.stringify(w)})]]),390)
+  ui.click('resume');ui.key('k')
+  assert.match(ui.el('modal').innerHTML,/class="links"/)
+  ui.click('node:wob.base:block');ui.click('do-learn:wob.base:block')
+  assert.match(ui.el('hot0').innerHTML,/Empty/)
+  ui.click('do-slot:0:wob.base:block')
+  ui.click('node:wob.base:hide');ui.click('do-learn:wob.base:hide');ui.click('do-slot:3:wob.base:hide')
+  ui.click('close');ui.key('1');ui.advance(3)
+  const h=player(ui.snapshot())
+  assert.equal(h.points,1);assert.ok(h.build.block>0)
+  assert.equal(ui.el('hot0').disabled,true)
+  const other=harness(ui.memory,1366);other.click('resume')
+  assert.equal(other.el('hot0').disabled,true)
+  assert.match(other.el('hot3').innerHTML,/Iron Skin/)
+  other.advance(45);other.click('cast:0');other.advance(1)
+  assert.ok(player(other.snapshot()).build.block>h.build.block)
 })

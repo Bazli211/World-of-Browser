@@ -46,7 +46,7 @@ p{margin:8px 0;color:var(--soft);font:14px/1.55 Arial,sans-serif}
 .sub{text-align:center;margin:17px 0 -5px}
 .error{color:#ff9a83;margin:8px 0 0;font:14px Arial,sans-serif}.error:empty{display:none}
 #play{min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 20%,#34283d,#120f1e 80%);padding:12px}
-#game{width:min(100%,calc((100svh - 200px)*1.66667),1320px);min-width:min(650px,100%);user-select:none}
+#game{width:min(100%,calc((100svh - 246px)*1.66667),1320px);min-width:min(650px,100%);user-select:none}
 header,#belt,#footer,.identity,.row,.pair{display:flex;align-items:center;gap:12px}
 header{padding-bottom:14px}
 .identity{flex:1;min-width:0}.identity>div{min-width:0}
@@ -115,3 +115,59 @@ dialog .x{position:absolute;top:12px;right:13px;padding:0;min-height:30px;width:
 @media(min-width:761px) and (max-width:1280px){#belt kbd{display:none}#belt button{font-size:15px}}
 #modal input[type=number]{max-width:72px;background:#211627;color:#ffdfa3;padding:6px;border:1px solid #866251}
 @media(min-width:761px){#belt:has(#legacy[hidden]){grid-template-columns:repeat(6,1fr)}}
+
+/* Equipment is visible during hunts and trials. Empty slots open the tree. */
+#hotbar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:14px auto 0;gap:6px;max-width:760px}
+#hotbar button{font-size:15px;gap:7px;padding:5px 8px;min-width:0;justify-content:flex-start;background:#211a30}
+#hotbar button:last-child{border-style:dashed}
+#hotbar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hotbar b{color:var(--gold);font:12px var(--mono)}
+#hotbar svg{flex:none}
+#hotbar button:disabled{opacity:.77;color:#c8bdde}
+#belt{padding-top:9px}
+#modal:has(.grove){width:min(860px,94vw);padding:22px 24px 26px}
+.points{text-align:center;margin-bottom:13px;color:var(--soft)}
+.points strong,.study h3{color:var(--gold)}
+.grove{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px}
+.canopy,.study{min-width:0;border:1px solid #574059;border-radius:5px}
+.canopy{max-height:355px;overflow-y:auto;scrollbar-width:thin;padding:12px 3px;background:radial-gradient(ellipse at 50% 0,#3b2a43,transparent 80%),#151222}
+.branches{position:relative}
+.links{position:absolute;inset:0;width:100%;height:100%;stroke:#74586b;stroke-width:2;fill:none}
+.links .lit{stroke:#efb86c}
+.rune{position:absolute;transform:translate(-50%,-50%);width:31%;height:84px;flex-direction:column;gap:3px;padding:3px 1px;font-size:15px;line-height:1.03}
+.rune:active{transform:translate(-50%,-49%)}
+.rune span{overflow-wrap:anywhere}
+.rune small{font-size:11px;text-transform:capitalize}
+.rune svg{flex-shrink:0}
+.rune.locked{color:#c7bace;background:#201b2b}
+.rune.locked svg{opacity:.65}
+.rune.open{border-color:#b18364}
+.grove .known{border-color:#71c0ac;background:#193437;color:#b9f7db}
+.rune[aria-pressed=true]{outline:2px solid #f6c36d;outline-offset:1px;background:#432c38;color:#ffe09c}
+.study{padding:16px;background:linear-gradient(#362538,#1d1729);display:flex;flex-direction:column}
+.study>small:first-child{color:#ffd698;text-transform:uppercase;letter-spacing:.7px}
+.study h3{display:flex;align-items:center;gap:9px;margin:8px 0;font-size:20px;overflow-wrap:anywhere}
+.study p{margin:0 0 10px;font-size:15px}
+.study small{display:block;overflow-wrap:anywhere}
+.study>small:nth-of-type(2){margin-bottom:12px}
+.study .met{color:#a1e4ca}
+.learn{margin-top:auto;background:#72442f;border-color:#dea860}
+.sockets{display:flex;gap:5px;margin-top:8px}
+.sockets button{flex:1;min-width:0;flex-direction:column;gap:3px;padding:7px 1px;font-size:14px}
+.sockets small{max-width:100%;font-size:11px}
+@media(max-width:760px){
+ #game{min-width:0}
+ #hotbar{gap:4px}
+ #hotbar button{position:relative;flex-direction:column;justify-content:center;gap:1px;font-size:13px;line-height:1.1;padding:4px 2px}
+ #hotbar span{max-width:100%}
+ #hotbar b{position:absolute;top:4px;left:5px;font-size:10px}
+ #modal:has(.grove){padding:17px 10px 20px}
+ .grove{grid-template-columns:minmax(0,1fr);gap:10px}
+ .canopy{max-height:min(330px,42svh);padding:9px 3px}
+ .rune{font-size:13px}
+ .rune small{font-size:10px}
+ .study{padding:10px}
+ .study h3{font-size:18px;margin:4px 0}
+ .study p{font-size:14px;margin-bottom:5px}
+ .points{font-size:14px}
+}

@@ -54,7 +54,7 @@ p{margin:8px 0;color:var(--soft);font:14px/1.55 Arial,sans-serif}
 .sub{text-align:center;margin:17px 0 -5px}
 .error{color:#ff9a83;margin:8px 0 0;font:14px Arial,sans-serif}.error:empty{display:none}
 #play{min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 20%,#34283d,#120f1e 80%);padding:12px}
-#game{width:min(100%,calc((100svh - 200px)*1.66667),1320px);min-width:min(650px,100%);user-select:none}
+#game{width:min(100%,calc((100svh - 246px)*1.66667),1320px);min-width:min(650px,100%);user-select:none}
 header,#belt,#footer,.identity,.row,.pair{display:flex;align-items:center;gap:12px}
 header{padding-bottom:14px}
 .identity{flex:1;min-width:0}.identity>div{min-width:0}
@@ -123,6 +123,62 @@ dialog .x{position:absolute;top:12px;right:13px;padding:0;min-height:30px;width:
 @media(min-width:761px) and (max-width:1280px){#belt kbd{display:none}#belt button{font-size:15px}}
 #modal input[type=number]{max-width:72px;background:#211627;color:#ffdfa3;padding:6px;border:1px solid #866251}
 @media(min-width:761px){#belt:has(#legacy[hidden]){grid-template-columns:repeat(6,1fr)}}
+
+/* Equipment is visible during hunts and trials. Empty slots open the tree. */
+#hotbar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:14px auto 0;gap:6px;max-width:760px}
+#hotbar button{font-size:15px;gap:7px;padding:5px 8px;min-width:0;justify-content:flex-start;background:#211a30}
+#hotbar button:last-child{border-style:dashed}
+#hotbar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hotbar b{color:var(--gold);font:12px var(--mono)}
+#hotbar svg{flex:none}
+#hotbar button:disabled{opacity:.77;color:#c8bdde}
+#belt{padding-top:9px}
+#modal:has(.grove){width:min(860px,94vw);padding:22px 24px 26px}
+.points{text-align:center;margin-bottom:13px;color:var(--soft)}
+.points strong,.study h3{color:var(--gold)}
+.grove{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px}
+.canopy,.study{min-width:0;border:1px solid #574059;border-radius:5px}
+.canopy{max-height:355px;overflow-y:auto;scrollbar-width:thin;padding:12px 3px;background:radial-gradient(ellipse at 50% 0,#3b2a43,transparent 80%),#151222}
+.branches{position:relative}
+.links{position:absolute;inset:0;width:100%;height:100%;stroke:#74586b;stroke-width:2;fill:none}
+.links .lit{stroke:#efb86c}
+.rune{position:absolute;transform:translate(-50%,-50%);width:31%;height:84px;flex-direction:column;gap:3px;padding:3px 1px;font-size:15px;line-height:1.03}
+.rune:active{transform:translate(-50%,-49%)}
+.rune span{overflow-wrap:anywhere}
+.rune small{font-size:11px;text-transform:capitalize}
+.rune svg{flex-shrink:0}
+.rune.locked{color:#c7bace;background:#201b2b}
+.rune.locked svg{opacity:.65}
+.rune.open{border-color:#b18364}
+.grove .known{border-color:#71c0ac;background:#193437;color:#b9f7db}
+.rune[aria-pressed=true]{outline:2px solid #f6c36d;outline-offset:1px;background:#432c38;color:#ffe09c}
+.study{padding:16px;background:linear-gradient(#362538,#1d1729);display:flex;flex-direction:column}
+.study>small:first-child{color:#ffd698;text-transform:uppercase;letter-spacing:.7px}
+.study h3{display:flex;align-items:center;gap:9px;margin:8px 0;font-size:20px;overflow-wrap:anywhere}
+.study p{margin:0 0 10px;font-size:15px}
+.study small{display:block;overflow-wrap:anywhere}
+.study>small:nth-of-type(2){margin-bottom:12px}
+.study .met{color:#a1e4ca}
+.learn{margin-top:auto;background:#72442f;border-color:#dea860}
+.sockets{display:flex;gap:5px;margin-top:8px}
+.sockets button{flex:1;min-width:0;flex-direction:column;gap:3px;padding:7px 1px;font-size:14px}
+.sockets small{max-width:100%;font-size:11px}
+@media(max-width:760px){
+ #game{min-width:0}
+ #hotbar{gap:4px}
+ #hotbar button{position:relative;flex-direction:column;justify-content:center;gap:1px;font-size:13px;line-height:1.1;padding:4px 2px}
+ #hotbar span{max-width:100%}
+ #hotbar b{position:absolute;top:4px;left:5px;font-size:10px}
+ #modal:has(.grove){padding:17px 10px 20px}
+ .grove{grid-template-columns:minmax(0,1fr);gap:10px}
+ .canopy{max-height:min(330px,42svh);padding:9px 3px}
+ .rune{font-size:13px}
+ .rune small{font-size:10px}
+ .study{padding:10px}
+ .study h3{font-size:18px;margin:4px 0}
+ .study p{font-size:14px;margin-bottom:5px}
+ .points{font-size:14px}
+}
 </style>
 </head>
 <body>
@@ -149,6 +205,12 @@ dialog .x{position:absolute;top:12px;right:13px;padding:0;min-height:30px;width:
     <div id="field">
       <canvas id="map" width="560" height="336" aria-label="The Vale. Tap a tile to walk or a monster to hunt." tabindex="0"></canvas>
       <div id="notice" role="status"></div>
+    </div>
+    <div id="hotbar" role="group" aria-label="Equipped skills">
+      <button data-act="cast:0" id="hot0"></button>
+      <button data-act="cast:1" id="hot1"></button>
+      <button data-act="cast:2" id="hot2"></button>
+      <button data-act="skills" id="hot3"></button>
     </div>
     <div id="belt">
       <button data-act="attack" id="attack"></button>
@@ -2145,6 +2207,15 @@ function paint(c  ,base                  ,w      ,ascii        ,now       ,effec
   if(goal){
     c.strokeStyle='#ffd376';c.strokeRect(goal.x*16+.5,goal.y*16+.5,15,15)
   }
+  const ink                      ={burn:'#ff835b',chill:'#7ce1ff',root:'#b3cd77',push:'#c5a5ff',mud:'#cca56f',steam:'#f4ffff',flare:'#ffd36e'}
+  for(const f of rmap.fields){
+    const shade=ink[f.kind],x=f.x*16,y=f.y*16
+    if(ascii)glyph(c,f.kind==='steam'?'~':f.kind==='mud'?'=':f.kind==='flare'?'*':'+',x+8,y+13,shade)
+    else{
+      box(c,x,y,16,16,shade+'42')
+      box(c,x+3,y+11-step%3,4,2,shade);box(c,x+10,y+6+step%3,2,2,shade)
+    }
+  }
   for(const p of rmap.patches)glyph(c,'*',p.x*16+8,p.y*16+13,'#ff8734')
   for(const b of rmap.beasts){
     if(b.spawn)continue
@@ -2174,6 +2245,7 @@ function paint(c  ,base                  ,w      ,ascii        ,now       ,effec
         box(c,x-1+a*14,y-1+b*17,4,1,'#ffdd76');box(c,x-1+a*17,y-1+b*14,1,4,'#ffdd76')
       }
     }
+    shield(c,w,h,x+8,y+8,9)
     if(ascii)glyph(c,hero?'@':h.race?'D':'H',x+8,y+14,hero?'#ffe182':tint,16)
     else{
       disk(c,x+8,y+14,7,2,'#100e2277')
@@ -2206,6 +2278,11 @@ function paint(c  ,base                  ,w      ,ascii        ,now       ,effec
 }
 
 // The same 15 × 9 arena is used on every map and for both factions.
+function shield(c                         ,w      ,h                        ,x       ,y       ,r       ){
+  if(h.build.block<=w.tick&&h.build.veil<=w.tick)return
+  c.strokeStyle=h.build.veil>w.tick?'#e9b2ff':'#9ae6c8'
+  c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.stroke()
+}
 function paintArena(c  ,w      ,d     ,ascii        ,now       ){
   const lead=player(w),S=24
   const x=(p   )=>p.x*S+S/2,y=(p   )=>p.y*S+S/2
@@ -2226,6 +2303,7 @@ function paintArena(c  ,w      ,d     ,ascii        ,now       ){
   for(const f of d.fighters){
     const h=w.heroes[f.id-1],mine=h===lead,tint=affinityOf(w,h).color
     const cx=x(f),cy=y(f)
+    shield(c,w,h,cx,cy,11)
     if(ascii)glyph(c,mine?'@':'R',cx,cy+6,mine?'#ffdc7b':tint,18)
     else{
       glow(c,cx,cy,19,tint+'66')
@@ -2249,7 +2327,83 @@ function paintArena(c  ,w      ,d     ,ascii        ,now       ){
 
 return {background,paint,paintArena}
 })();
+modules.skillview = (() => {
+// Read-only projections of the registry and the current hero. Pack labels are validated plain text.
+const { eligible, lookup, nodes, bonus } = modules.skills
+
+
+
+const marks                                      ={
+  lance:['#ffae78','M3 17L16 4M10 4H16V10M4 12L8 16','Pierce enemies in a line up to 6 tiles. +4 damage per rank.'],
+  wave:['#83dbe8','M2 8Q6 3 10 8T18 8M2 14Q6 9 10 14T18 14','Strike within 2 tiles and leave elemental ground. +3 damage per rank.'],
+  block:['#b6dc90','M3 4L10 2L17 4V9Q17 14 10 18Q3 14 3 9Z','Halve damage for 1.2 / 1.5 / 1.8 seconds.'],
+  edge:['#ffae78','M2 15L9 3L10 11L18 5L11 17L10 10Z','Add 2 damage per rank to direct hits.'],
+  haste:['#83dbe8','M5 4L10 10L5 16M11 4L16 10L11 16','Shorten new skill cooldowns by 0.3 seconds per rank.'],
+  hide:['#b6dc90','M3 4L10 8L17 4M3 9L10 13L17 9M3 14L10 18L17 14','Reduce each hit by 2 damage per rank, before Shelter.'],
+  storm:['#ffc46e','M10 1L12 8L19 10L12 12L10 19L8 12L1 10L8 8Z','Strike within 3 tiles. +6 damage and +3 per rank.'],
+  veil:['#c8b2ff','M2 10Q10 -2 18 10Q10 22 2 10ZM10 6V14','Avoid incoming hits for 0.6 / 0.8 / 1 second.']
+}
+function icon(n        ){
+  const [color,path]=marks[n.effect]
+  return '<svg aria-hidden="true" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="'+color+'" stroke-width="2"><path d="'+path+'"/></svg>'
+}
+function hotkey(w      ,h     ,i       ){
+  const id=h.build.slots[i],n=lookup(w,id),left=Math.max(0,(h.build.ready[id]||0)-w.tick)
+  const key='<b>'+(i===3?'P':i+1)+'</b>'
+  const tag=n?icon(n)+'<span>'+(left?(left/10).toFixed(1)+'s':n.name)+'</span>':'<span>'+(i===3?'Passive':'Empty')+'</span>'
+  return {label:key+tag,disabled:!!left,title:n?n.name+' · Rank '+h.build.ranks[id]:'Open Skills'}
+}
+function skillTree(w      ,h     ,selected       ){
+  const list=nodes(w),current=lookup(w,selected)??list[0],build=h.build
+  const levels=new Map               ()
+  function depth(n        )       {
+    if(!levels.has(n.id))levels.set(n.id,1+Math.max(-1,...Object.keys(n.requires).map(id=>depth(lookup(w,id) ))))
+    return levels.get(n.id)
+  }
+  const rows            =[]
+  for(const n of list)(rows[depth(n)]??=[]).push(n)
+  const positions=new Map                            ()
+  let line=0
+  for(const group of rows)for(let i=0;i<group.length;i+=3){
+    const band=group.slice(i,i+3)
+    band.forEach((n,j)=>positions.set(n.id,{x:150+(j-(band.length-1)/2)*100,y:line*108+44}))
+    line++
+  }
+  let edges='',cards=''
+  const rank=(n        )=>build.ranks[n.id]||0
+  for(const n of list){
+    const {x,y}=positions.get(n.id)
+    for(const id of Object.keys(n.requires)){
+      const p=positions.get(id) ,mid=p.y+54
+      const lit=build.ranks[id]>=n.requires[id]
+      edges+='<path class="'+(lit?'lit':'')+'" d="M'+p.x+' '+p.y+'V'+mid+'H'+x+'V'+y+'"/>'
+    }
+    const slot=build.slots.indexOf(n.id),r=rank(n)
+    const tag=slot!==-1?'◆ '+(slot===3?'Passive':'Slot '+(slot+1)):r?'Learned':eligible(h,n)?'Open':n.path&&n.path!==h.path?n.path:'Locked'
+    cards+='<button data-act="node:'+n.id+'" aria-pressed="'+(n===current)+'" class="rune '+(r?'known':eligible(h,n)?'open':'locked')+
+      '" style="left:'+(x/3)+'%;top:'+y+'px">'+icon(n)+'<span>'+n.name+'</span><small>'+tag+' · '+r+'/'+n.costs.length+'</small></button>'
+  }
+  const n=current,r=rank(n),cost=n.costs[r],ready=eligible(h,n)
+  const req=['Lv. '+n.level,...Object.entries(n.requires).map(([id,k])=>lookup(w,id) .name+' '+k),n.path].filter(Boolean)
+  const spend='<button class="learn" data-act="do-learn:'+n.id+'"'+(!ready||!cost||cost>h.points?' disabled':'')+'>'+
+    (cost?(r?'Rank up':'Unlock')+' · '+cost+' pt'+(cost===1?'':'s'):'Max rank')+'</button>'
+  const slots=(n.kind==='passive'?[3]:[0,1,2]).map(i=>{
+    const equipped=build.slots[i],on=equipped===n.id,other=lookup(w,equipped)
+    return '<button data-act="do-slot:'+i+':'+(on?'':n.id)+'"'+(!r?' disabled':'')+' class="'+(on?'known':'')+'">'+
+      (on?'Remove':other?'Replace':'Equip')+' '+(i===3?'passive':i+1)+'<small>'+(other?.name??'Empty')+'</small></button>'
+  }).join('')
+  const cd=n.cooldown?' · '+((n.cooldown-bonus(w,h,'haste')*3)/10).toFixed(1)+'s cooldown':''
+  return '<div class="grove"><div class="canopy"><div class="branches" style="height:'+(line*108-18)+'px">'+
+    '<svg class="links" aria-hidden="true" viewBox="0 0 300 '+(line*108-18)+'" preserveAspectRatio="none">'+edges+'</svg>'+cards+'</div></div>'+
+    '<section class="study" aria-live="polite"><small>'+n.kind+cd+'</small><h3>'+icon(n)+n.name+' · '+r+'/'+n.costs.length+'</h3>'+
+    '<p>'+marks[n.effect][2]+'</p><small class="'+(ready?'met':'')+'">Requires '+req.join(' · ')+'</small>'+spend+
+    '<div class="sockets">'+slots+'</div></section></div>'
+}
+
+return {hotkey,skillTree}
+})();
 modules.app = (() => {
+const { hotkey, skillTree } = modules.skillview
 const moonrise = {"id":"wob.moonrise","name":"Moonrise","api":2,"version":1,"author":"World of Browser","license":"MIT","requires":{"wob.base":1},"skills":[{"id":"wob.moonrise:gleam","name":"Gleam","kind":"strike","level":1,"power":2},{"id":"wob.moonrise:tidal-bloom","name":"Tidal Bloom","kind":"mend","level":3,"power":5}],"elements":[{"id":"wob.moonrise:lunar","name":"Lunar","color":"#c1a5ff","reaction":"drain","skill":"Moon Thread","effect":"Recover 3 HP on each hit."}],"factions":[{"id":"wob.moonrise:watch","name":"Night Watch","title":"Moon Regent"}],"bosses":[{"id":"wob.moonrise:howler","name":"Eclipse Howler","region":"wob.base:vale","x":22,"y":5,"hp":180,"damage":12,"speed":6,"xp":40,"glyph":"E","sprite":2,"rage":8}],"companions":[{"id":"wob.moonrise:pip","name":"Pip","palette":["#251a37","#9276da","#e3ceff","#ffd879"],"frames":[[".0.....0.",".10...01.",".1211121.",".1222221.",".1032301.",".1200021.","..11211..","...101...","........."],[".........","0.......0","110...011",".1211121.",".1222221.",".1032301.",".1200021.","..11211..","...101..."]]}]}
 const { factionsIn, elementsIn, affinityOf, creature } = modules.extensions
 
@@ -2448,6 +2602,12 @@ function update(){
   el('xp').style.width=(100*h.xp/needed(h))+'%'
   change('burst',(remaining?'Burst · '+remaining+'s':'Burst')+' <kbd>Q</kbd>')
   ;(el('burst')                     ).disabled=remaining>0
+  for(let i=0;i<4;i++){
+    const item=hotkey(w,h,i),id='hot'+i,b=el(id)
+    change(id,item.label)
+    b.title=item.title
+    b.disabled=item.disabled||!!d&&(i===3||!h.build.slots[i])
+  }
   change('skills','Skills'+(h.points?' +'+h.points:'')+' <kbd>K</kbd>')
   el('skills').classList.toggle('selected',h.points>0)
   change('crowns',(w.crowns.includes(h.id)?'Ruler':ready(w,h)?'Challenge':'Crowns')+' <kbd>C</kbd>')
@@ -2526,7 +2686,8 @@ function guide(){
   dialog('Field guide','<h3>Travel</h3><p>Open Travel with M or tap a blue gate (&gt;). The hero walks to the crossing. Click another tile to cancel. Gates connect regions in both directions. Existing worlds can enable Ember Reach in Travel. Add Moonrise there to unlock new choices under Skills and Companions.</p><h3>Win a crown</h3><p>Hunt the creatures with red marks to earn XP. At level 3, open Crowns to claim a vacant title or challenge its holder. You can keep playing as ruler.</p>'+
     '<h3>Explore and fight</h3><p>Move with WASD, arrows or a tap. Cross water on bridges. Click a creature to chase it and cast until it falls. Hold Space for the nearest clear shot within 6 tiles. Q releases a burst within 3 tiles every 6 seconds.</p>'+
     '<p>Humans hit harder at 4–6 tiles. Demons hit harder at 1–2 tiles. Trees and rocks block magic. Heal at your starting camp. Defeat returns you there with all progress intact.</p>'+
-    '<h3>Combinations</h3><p>Water on a burning foe causes steam damage. Earth holds a chilled foe in mud for longer. Air can scatter fire onto fresh grass.</p>'+
+    '<h3>Skills</h3><p>Press K to spend level points on ranks or training. Select a learned skill and equip it. Tap the bar or use 1–3 to cast. A passive works only in P. A cast needs a clear target unless it protects you. Moving a skill keeps its cooldown.</p>'+
+    '<h3>Combinations</h3><p>Water on a burning foe causes steam damage. Earth holds a chilled foe in mud for longer. Air can scatter fire onto fresh grass. Overlap ground marks for steam (water + fire), mud (water + earth) or a flare (fire + air).</p>'+
     '<h3>Journal and mastery</h3><p>Open J for hunts and your pack. Forge and trade at camp. H drinks a tonic. At level 3 with 12 hits, pick a permanent path in Skills.</p>'+
     '<h3>Leave a legacy</h3><p>Press L to create or reclaim a hero. View history shows goals, shared hunts, battles and past titles. Let the previous hero roam and earn a title or keep them safely dormant. The world pauses in menus and while closed.</p>'+
     '<p>K opens Skills, C opens Crowns, and Esc pauses. In ASCII mode, @ marks you, H and D roam, s, b and w are foes, + marks a camp, and = marks a bridge.</p>'+
@@ -2578,15 +2739,23 @@ function politics(w      ,h     ){
     '<p>Each kill shifts influence. Reach six to hold the region and earn one extra gold per kill.</p>'+
     (w.pactUntil>w.tick?'<p>Truce · '+Math.ceil((w.pactUntil-w.tick)/10)+'s remaining</p>':w.crowns.includes(h.id)?'<p>A truce protects both sides’ territory for one day. Costs 2 renown.</p>'+(h.renown>=2?btn('do-pact','Sign truce'):''):'')
 }
-function skills(){
+let selectedSkill='wob.base:lance'
+function skills(browse=false){
+  const scroll=modal.querySelector             ('.canopy')?.scrollTop??0
   const h=owner() ,name=factions[h.race].discipline,e=affinityOf(world ,h)
-  dialog(name,'<p>'+html(h.name)+' · Level '+h.level+' · '+h.kills+' kills · '+h.points+' free points</p><p>Each level gives one skill point.</p>'+(world .addons.length&&!session?btn('kit','Change loadout','primary'):'')+
+  dialog(name,'<div class="points">'+html(h.name)+' · Level '+h.level+' · <strong>'+h.points+' free points</strong></div>'+
+    skillTree(world ,h,selectedSkill)+
+    (world .addons.length&&!session?btn('kit','Change element, technique or faction','primary'):'')+
+    '<h3>Training · 1 point each</h3>'+
     ['power','guard'].map((k,i)=>'<div class="row"><div><b>'+(i?(h.race?'Iron hide':'Fortitude'):(h.race?'Fangs':'Precision'))+' · '+(i?h.guard:h.power)+'</b><small>'+(i?'+20 maximum HP':'+3 attack damage · max 4')+'</small></div>'+
       '<button data-act="'+k+'"'+(!h.points||!i&&h.power>=4?' disabled':'')+'>Train</button></div>').join('')+
     '<h3>'+html(e.skill)+'</h3><p>'+html(e.effect)+' '+(h.race?'Bonus damage within two tiles.':'Bonus damage from four tiles away.')+'</p>'+
     '<h3>Mastery · '+h.mastery+' hits</h3>'+(h.path?'<p>'+ (h.path==='fury'?'Fury · +5 attack':'Ward · +35 HP')+'</p>':
       h.mastery>=12&&h.level>=3?'<p>Choose one permanent path.</p><div class="pair">'+btn('do-fury','Fury · +5 attack')+btn('do-ward','Ward · +35 HP')+'</div>':'<p>Reach level 3 and land 12 hits to choose a path.</p>')+
-    btn('close','Return to the world','primary'))
+    btn('close','Return to the world','primary'),!browse)
+  const tree=modal.querySelector             ('.canopy')
+  if(tree)tree.scrollTop=scroll
+  if(browse)modal.querySelector             ('.rune[aria-pressed=true]')?.focus({preventScroll:true})
 }
 function crowns(){
   const w=world ,h=player(w)
@@ -2735,6 +2904,16 @@ packInput.onchange=async()=>{
 }
 function action(id       ){
   tone()
+  if(world&&id.startsWith('node:')){
+    selectedSkill=id.slice(5);skills(true);return
+  }
+  if(world&&id.startsWith('cast:')){
+    const slot=Number(id[5]),h=player(world)
+    if(!h.build.slots[slot]){if(!duelFor(world,h))skills();return}
+    if(session)session.command(id)
+    else next.slot=slot
+    return
+  }
   if(session){
     if(['home','legacy','export','import','bundled','install','addpack','newhero','create','replace','confirmImport'].includes(id)||id.startsWith('take'))return
     if(id.startsWith('do-')||['power','guard','trial','drink','attack','burst'].includes(id)){
@@ -2748,7 +2927,7 @@ function action(id       ){
     const cmd=id.slice(3)
     command(world,player(world),cmd);update()
     if(cmd==='pact')crowns()
-    else if(cmd==='fury'||cmd==='ward')skills()
+    else if(cmd==='fury'||cmd==='ward'||cmd.startsWith('learn:')||cmd.startsWith('slot:'))skills()
     else journal()
     return
   }
@@ -2859,7 +3038,7 @@ window.addEventListener('keydown',e=>{
       else{route=undefined;prey=undefined;goal=undefined;[next.dx,next.dy]=moves[k]}
     }
   }else if(!e.repeat){
-    const key                      ={q:'burst',k:'skills',c:'crowns',l:'legacy',m:'travel',j:'journal',h:'drink',escape:'menu'}
+    const key                      ={1:'cast:0',2:'cast:1',3:'cast:2',q:'burst',k:'skills',c:'crowns',l:'legacy',m:'travel',j:'journal',h:'drink',escape:'menu'}
     if(key[k]){e.preventDefault();action(key[k])}
   }
 })
