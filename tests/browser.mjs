@@ -134,6 +134,22 @@ async function smoke(){
     check(q('dialog').textContent.includes('Allies and rivals'),'History missing')
     click('close');key('m');click('hunt-16');run(5)
     fits()
+    const idle=engine.createWorld(1,'Idle',1,1)
+    for(let i=0;i<7200;i++)engine.tick(idle,{})
+    key('Escape');await chooseSave(idle);click('confirmImport')
+    for(let i=0;i<2;i++){
+      const readable=()=>{fits();check(q('dialog').scrollWidth<=q('dialog').clientWidth+1,'Panel clipped')}
+      key('j');check(q('dialog').textContent.includes('materials'),'Missing public stores');readable()
+      click('chronicle');readable()
+      for(const filter of ['h2','f1','r0']){
+        q('#scope').value=filter;q('#scope').dispatchEvent(new Event('change'))
+        check(q('#scope').value===filter&&q('article').innerText.includes('Day'),'Missing chronicle');readable()
+      }
+      q('article button').click();check(q('dialog').textContent.includes('Recent memories'),'Missing biography');readable()
+      click('close');key('m');check(q('dialog').textContent.includes('unrest'),'Missing banner');readable()
+      click('close');key('c');readable();click('close')
+      key('Escape');click('view');run(1)
+    }
     const trial=engine.createWorld(70,'Sora',0,0)
     for(const h of trial.heroes.slice(0,2))Object.assign(h,{level:3,points:2,mastery:12})
     engine.trial(trial,trial.heroes[1])

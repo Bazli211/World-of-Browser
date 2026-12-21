@@ -1,3 +1,4 @@
+import { banner, diplomacy, story, totals } from './chronicle.ts'
 import { hotkey, skillTree } from './skillview.ts'
 import moonrise from '../content/packs/moonrise.json' with { type: 'json' }
 import { factionsIn, elementsIn, affinityOf, creature } from './extensions.ts'
@@ -315,12 +316,37 @@ function menu(){
     btn('sound',music?'Mute sounds':'Enable sounds')+btn('export','Export world')+btn('import','Import world')+
     btn('home','Save and return to title')+'</div><p>'+el('saved').textContent+'. Export a copy before moving the HTML file or clearing browser data.</p>')
 }
+function chronicle(filter=''){
+  const w=world!,groups=factionsIn(w),log=w.civ.log
+  const option=(id:string,name:string)=>'<option value="'+id+'"'+(filter===id?' selected':'')+'>'+html(name)+'</option>'
+  const result=log.filter(([,k,f,g,a,b,r])=>!filter||['h'+a,'h'+b,'f'+f,'f'+g,'r'+r].includes(filter))
+  const link=(i:number)=>i?btn('bio-'+i,html(w.heroes[i-1].name),'link'):''
+  dialog('Chronicle','<p>'+totals(w)+'</p><label>Recent events · last 64<select id="scope">'+option('','All events')+
+    w.heroes.map(h=>option('h'+h.id,h.name)).join('')+groups.map((f,i)=>option('f'+i,f.name)).join('')+
+    w.regions.map((r,i)=>option('r'+i,spec(r).name)).join('')+'</select></label>'+
+    (w.civ.counts.reduce((a,b)=>a+b)>64?'<small>Older details have rolled off. Totals include them.</small>':'')+
+    (result.reverse().map(e=>'<article><em>Day '+Math.ceil(e[0]/600)+'</em> '+html(story(w,e))+'<div>'+link(e[4])+(e[4]!==e[5]?link(e[5]):'')+'</div></article>').join('')||'<p>No recent events.</p>')+btn('journal','Back to Journal'),false)
+  el('scope').onchange=e=>{chronicle((e.target as HTMLSelectElement).value);el('scope').focus()}
+}
+function civilizations(w:World){
+  const c=w.civ,why:Record<string,string>={service:'build reserves',defense:'protect homes',growth:'room to grow',grievance:'political strain',hunger:'supplies ran short',dispute:'contested land',charter:'train a captain',trust:'shared hunts'}
+  const news=[...c.log].reverse().find(e=>!['refuse','defend'].includes(e[1]))
+  return '<h3>Civilizations</h3>'+(news?'<p>'+html(story(w,news))+'</p>':'')+btn('chronicle','Read chronicle')+
+    factionsIn(w).map((f,i)=>{
+      const a=c.realms[i],king=w.heroes[w.crowns[i]-1],sites=w.regions.filter((r,j)=>r.controller===i&&c.sites[j].tier)
+      if(!sites.length&&!w.heroes.some(h=>h.faction===i&&h.mode!=='dormant'))return ''
+      const council=!king||king.mode==='active'||session&&king.owned
+      return '<article><b>'+html(f.name)+' · '+(king?html(king.name):'Vacant')+'</b><p>'+(council?'Council · ':'')+
+        a.policy+' · '+(why[a.why]||a.why)+'</p>'+a.food+' food · '+a.wood+' materials · '+a.fatigue+' fatigue<small>'+
+        (sites.map(r=>html(spec(r).name)).join(', ')||'Landless')+' '+html(diplomacy(w,i))+'</small></article>'
+    }).join('')
+}
 function journal(){
   const w=world!,h=player(w),r=region(w),shop=atCamp(r,h)
   const place=h.contract&&spec(w.regions.find(a=>a.id===h.contract!.place)!).name
   const offer=(id:string,name:string,cost:string,ok:boolean)=>'<div class="row"><div>'+name+'<small>'+cost+'</small></div><button data-act="do-'+id+'"'+(ok?'':' disabled')+'>'+id[0].toUpperCase()+id.slice(1)+'</button></div>'
   dialog('Field journal','<p>'+h.gold+' gold · '+h.ore+' ore · '+h.potions+' tonics · '+h.renown+' renown</p>'+
-    '<h3>Civilizations</h3><p>'+w.civ.day+' days recorded · '+w.civ.log.length+' recent events</p>'+
+    civilizations(w)+
     offer('drink','Healing tonic · H','Restore 60 HP',h.potions>0&&h.hp<maxHP(h))+
     '<h3>Hunting board</h3>'+(h.contract?'<p>'+html(place!)+' · '+h.contract.progress+' of 3 creatures defeated</p>'+btn('do-abandon','Abandon hunt','link'):
       '<p>Defeat 3 creatures in '+html(spec(r).name)+' for 12 gold and 1 renown.</p>'+btn('do-contract','Accept hunt'))+
@@ -360,10 +386,10 @@ function crowns(){
     !ready(w,h)?'Next challenge in '+Math.ceil((h.trial-w.tick)/10)+' seconds.':''
   dialog(w.crowns.length===2?'The two crowns':'Faction crowns',factionsIn(w).map((f,i)=>{
     const ruler=w.heroes.find(a=>a.id===w.crowns[i])
-    return '<div class="row"><div><b>'+f.title+'</b><small>'+f.name+' realm</small></div><div>'+(ruler?html(ruler.name)+' · Lv. '+ruler.level:'Vacant')+'</div></div>'
+    return '<div class="row"><div><b>'+html(f.title)+'</b><small>'+html(f.name)+' realm</small><small>'+html(diplomacy(w,i))+'</small></div><div>'+(ruler?html(ruler.name)+' · Lv. '+ruler.level+'<small>'+(ruler.trial>w.tick?'NPC protection '+Math.ceil((ruler.trial-w.tick)/10)+'s':'Open to NPC trials')+'</small>':'Vacant')+'</div></div>'
   }).join('')+'<p>Vacant titles are claimed immediately. Fight a ruler in a 24-second trial. Move to dodge, attack within 10 tiles and burst within 3. Highest remaining HP percentage wins. Ties favour the ruler. A loss costs 30 seconds of recovery.</p>'+
     (msg?'<p>'+msg+'</p>':btn('trial',w.crowns[h.faction]?'Challenge ruler':'Claim title','primary'))+
-    politics(w,h)+'<h3>World chronicle</h3><div id="events">'+w.news.map(n=>'<p><em>D'+(1+Math.floor(n.time/600))+'</em>'+html(n.msg)+'</p>').join('')+'</div>')
+    politics(w,h)+btn('chronicle','Political history')+'<h3>World chronicle</h3><div id="events">'+w.news.map(n=>'<p><em>D'+(1+Math.floor(n.time/600))+'</em>'+html(n.msg)+'</p>').join('')+'</div>')
 }
 function biography(id:number){
   const w=world!,h=w.heroes[id-1]
@@ -376,13 +402,13 @@ function biography(id:number){
     const kind=t.hunts>t.wins+t.losses?'Ally':'Rival'
     return '<div class="row"><div><b>'+name(t.id)+'</b><small>'+t.hunts+' shared hunts · '+t.wins+' wins · '+t.losses+' losses</small></div>'+kind+'</div>'
   }).join('')
-  dialog(name(h.id),'<p>'+h.persona+' · '+html(groups[h.faction].name)+' · Level '+h.level+'</p>'+
+  dialog(name(h.id),'<p>'+(w.civ.members[id-1].origin>=0?'Captain':h===player(w)?'You':session&&h.owned?'Player':h.mode==='auto'?'Roaming':'Dormant')+' · '+h.persona+' · '+html(groups[h.faction].name)+' · Level '+h.level+'</p>'+
     '<h3>'+(h.mode==='dormant'?'Resting':life.goal)+'</h3><p>'+place(h.regionId)+(h.exploration.target?' → '+place(h.exploration.target):'')+'</p>'+
     '<p>Discovered '+h.exploration.recent.map(place).join(' · ')+'</p>'+
     '<h3>Allies and rivals</h3>'+(tieList||'<p>Share a hunt or meet an opponent in a trial to form a bond.</p>')+
     '<h3>Reigns</h3>'+(life.titles.map(t=>'<p>'+html(groups[t.faction].title)+' · '+(t.end===-1?'Past reign':date(t.start)+' – '+(t.end===null?'Present':date(t.end)))+'</p>').join('')||'<p>No titles yet.</p>')+
     '<h3>Crown battles</h3>'+(life.battles.map(b=>'<p>'+date(b.tick)+' · '+b.outcome+' against '+name(b.opponent)+' · '+html(groups[b.faction].title)+'</p>').join('')||'<p>No battles yet.</p>')+
-    '<h3>Recent memories</h3>'+h.memories.map(m=>'<p>'+html(m)+'</p>').join('')+btn('legacy','Back to Legacy','primary'))
+    '<h3>Recent memories</h3>'+h.memories.map(m=>'<p>'+html(m)+'</p>').join('')+btn('chronicle','Chronicle')+(session?'':btn('legacy','Back to Legacy','primary')))
 }
 function loadout(message=''){
   const w=world!,h=player(w)
@@ -460,7 +486,7 @@ function atlas(){
       const d=spec(area),here=area===r
       const count=w.heroes.filter(h=>h.regionId===area.id&&h.mode!=='dormant').length
       const action=here?'Here':exits.some(g=>g.to===area.id)?btn('gate-'+area.id,'Travel'):'Indirect'
-      return '<div class="row"><div><b>'+html(d.name)+'</b><small>'+d.width+' × '+d.height+' · '+count+' present</small>'+(area.pack?'<small>'+html(area.pack.id)+' · v'+area.pack.version+'</small>':'')+'</div>'+action+'</div>'
+      return '<div class="row"><div><b>'+html(d.name)+'</b><small>'+d.width+' × '+d.height+' · '+count+' present</small><small>'+html(banner(w,w.regions.indexOf(area)))+'</small>'+(area.pack?'<small>'+html(area.pack.id)+' · v'+area.pack.version+'</small>':'')+'</div>'+action+'</div>'
     }).join('')+w.addons.map(a=>'<h3>'+html(a.name)+'</h3>'+packSummary(a)+
       a.bosses.map(b=>{
         const area=w.regions.find(t=>t.id===b.region)!,beast=area.beasts.find(t=>t.boss===b.id)!
@@ -570,6 +596,7 @@ function action(id:string){
     case 'view':ascii=!ascii;base=background(world!,ascii);draw(performance.now());modal.close();break
     case 'skills':skills();break
     case 'guard':case 'power':command(world!,owner()!,id);update();skills();break
+    case 'chronicle':chronicle();break
     case 'crowns':crowns();break
     case 'trial':
       command(world!,owner()!,'trial');update()
