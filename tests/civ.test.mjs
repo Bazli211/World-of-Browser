@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createWorld,tick,switchHero,player,command,trial,install} from '../src/engine.ts'
 import {load,save,slots,oldSlots,decode,stagePack} from '../src/storage.ts'
-import {events,record} from '../src/civ.ts'
+import {events,record,audit,daily,service} from '../src/civ.ts'
 import {bundled} from '../src/regions.ts'
 import old from './fixtures/f03-legacy-v2.json' with {type:'json'}
 const fresh=(seed=1)=>createWorld(seed,'Sky',0,0)
@@ -58,4 +58,29 @@ test('two lifetime commissions preserve all eight owned slots in either order',(
     run(w,2400);assert.equal(w.heroes.length,12)
     for(const h of captains)assert.ok(h.level>=3&&Object.keys(h.build.ranks).length)
   }
+})
+test('unsupplied stronghold declines, recovers, and a landless faction can commission from foraging',()=>{
+  const w=fresh(),c=w.civ,s=c.sites[0],a=c.realms[0],b=c.realms[1]
+  w.regions[0].controller=0
+  Object.assign(s,{tier:3,homes:6,unrest:30})
+  w.crowns[1]=3
+  let attempted=0
+  const close=()=>{w.tick+=600;daily(w,new Map(),{commission(){attempted++;return 0}})}
+  // No supply from a mobilized site
+  c.crises.push({f:0,phase:'mobilize',king:2,id:1,start:0,due:3000})
+  close();close()
+  assert.equal(s.tier,2);assert.equal(a.short,2)
+  c.crises=[];s.service[0]=1
+  close();assert.equal(a.food,3);assert.equal(a.short,0)
+  assert.equal(b.food,3);assert.equal(b.wood,3);assert.ok(attempted)
+  assert.equal(s.homes,4)
+})
+test('daily ledger reconciles production, caps and commitments before and after reload',()=>{
+  let w=fresh()
+  audit.close=books=>books.forEach(({open,earned,paid,overflow,received,sent},f)=>{
+    const a=w.civ.realms[f]
+    assert.deepEqual([a.food,a.wood],open.map((v,i)=>v+earned[i]-paid[i]-overflow[i]+(i?0:received-sent)))
+    assert.ok(a.food>=0&&a.wood>=0)
+  })
+  try{run(w,3600);w=reload(w);run(w,2400)}finally{delete audit.close}
 })

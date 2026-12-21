@@ -117,7 +117,7 @@ export function registerAddon(w:World,p:Addon){
     for(let j=0;j<p.factions.length;j++){
       w.crowns.push(0)
       w.civ.realms.push(newRealm())
-      for(const s of w.civ.sites)s.service.push(0)
+      for(const s of w.civ.sites){s.service.push(0);s.pressure.push(0)}
       for(const r of w.regions)r.influence.push(0)
     }
     for(const boss of p.bosses){

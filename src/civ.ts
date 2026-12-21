@@ -8,7 +8,7 @@ export const events=['crown','defend','succession','vacate','commission','join',
 export const reasons=['vacancy','trial','rest','charter','pledge','refuge','safety','loyalty','service','growth','hunger','harvest','deserted','frontier','surplus','trust','interests','dispute','supplied','defense','deadline','exhaustion','withdrawal','unrest','defeat','grievance','support','protection','succession','relief','mobilization','peace']
 export const newRealm=()=>({food:0,wood:0,fatigue:0,loss:0,idle:0,next:0,policy:'gather',why:'service',claim:-1,streak:0,absent:0,short:0,cool:0})
 export const newMember=(origin=-1)=>({origin,loyal:60,changed:-3000,anger:0,days:0,work:0,shared:0,beaten:0})
-export const newSite=(n:number)=>({tier:0,homes:0,unrest:0,fed:0,hungry:0,empty:0,protected:0,service:Array<number>(n).fill(0)})
+export const newSite=(n:number)=>({tier:0,homes:0,unrest:0,fed:0,hungry:0,empty:0,protected:0,pressure:Array<number>(n).fill(0),service:Array<number>(n).fill(0)})
 export function initialize(w:World){
   w.civ={v:1,day:Math.floor(w.tick/DAY),realms:w.crowns.map(newRealm),members:w.heroes.map(()=>newMember()),
     sites:w.regions.map(()=>newSite(w.crowns.length)),pairs:[],crises:[],log:[],counts:events.map(()=>0)}
@@ -35,12 +35,28 @@ export const council=(w:World,f:number,guests:Map<number,unknown>)=>{
   const id=w.crowns[f]
   return id&&w.heroes[id-1].mode==='auto'&&!guests.has(id)?id:0
 }
+export const treaty=(w:World,a:number,b:number)=>a!==b&&w.civ.pairs.some(p=>p.end>w.tick&&p.state!=='war'&&involves(p,a)&&involves(p,b))
 export function service(w:World,h:Hero,r:number){
-  const a=w.civ.sites[r].service
+  const s=w.civ.sites[r],a=s.service
   if(a[h.faction]<3){
     a[h.faction]++
     w.civ.members[h.id-1].work++
   }
+  const owner=w.regions[r].controller
+  if(w.pactUntil>w.tick||owner!==h.faction&&owner>=0&&(s.protected>w.tick||treaty(w,h.faction,owner)))return false
+  s.pressure[h.faction]=Math.min(3,s.pressure[h.faction]+1)
+  return true
+}
+function transfer(w:World,r:number,f:number){
+  const s=w.civ.sites[r],area=w.regions[r]
+  area.controller=f;area.influence.fill(0)
+  if(f>=0)area.influence[f]=6
+  s.tier=f<0?0:Math.max(1,s.tier-1)
+  s.homes=Math.min(s.homes,s.tier*2)
+  s.unrest=f<0?0:Math.max(30,s.unrest)
+  s.fed=s.empty=s.hungry=0
+  s.protected=w.tick+1200
+  for(const a of w.civ.realms)if(a.claim===r){a.claim=-1;a.streak=a.absent=0}
 }
 // Only test observers consume the transient daily accounts. The simulation never reads them back.
 type Ledger={open:number[],earned:number[],overflow:number[],paid:number[],received:number,sent:number,unpaid:number}
@@ -64,6 +80,9 @@ export function daily(w:World,guests:Map<number,unknown>,act:Actions){
     F[f].food-=x;F[f].wood-=y;books[f].paid[0]+=x;books[f].paid[1]+=y
   }
   const afford=(f:number,x:number,y=0)=>F[f].food>=x+upkeep(f)&&F[f].wood>=y
+  const frozen=t<=w.pactUntil
+  const siege=(r:number)=>P.some(p=>p.war?.site===r)
+  const costs=[ [2,3],[4,5],[6,8] ]
   // Production and compulsory costs use the preceding day's ownership.
   for(const [f,a] of F.entries()){
     const l=land[f],book=books[f],work=S.reduce((n,s)=>n+s.service[f],0)
@@ -71,11 +90,40 @@ export function daily(w:World,guests:Map<number,unknown>,act:Actions){
     a.idle=staffed?0:clamp(a.idle+1)
     const forage=+(staffed&&!l.length)
     let food=forage+ +(work>0)+ +(work>=3),wood=forage+ +(work>0)
-    // harvest
+    for(const r of l){
+      const s=S[r]
+      if(siege(r)||crisis(f)?.phase==='mobilize')continue
+      const worked=s.service[f]>0
+      food+=Math.min(s.homes,s.tier*(worked?2:1))
+      if(worked)wood+=s.tier
+    }
     book.earned=[food,wood]
     book.overflow=[Math.max(0,a.food+food-99),Math.max(0,a.wood+wood-99)]
     a.food=Math.min(99,a.food+food);a.wood=Math.min(99,a.wood+wood)
-    // expenses
+    for(let j=0;j<l.length;j++){
+      const r=l[(day+j)%l.length],s=S[r],need=Math.ceil(s.homes/2),due=Math.min(a.food,need)
+      pay(f,due);book.unpaid+=need-due
+      if(due<need){
+        s.hungry=clamp(s.hungry+1);s.fed=0;s.unrest=clamp(s.unrest+15)
+        if(s.unrest>=60&&s.hungry>=2){
+          if(s.tier>1){s.tier--;s.homes=s.tier*2}
+          else s.homes=1
+          s.hungry=0;record(w,'decline',f,'hunger',chair[f],0,r)
+        }
+      }else{
+        s.fed=clamp(s.fed+1);s.hungry=0;s.unrest=clamp(s.unrest-5)
+        s.homes=Math.min(2*s.tier,s.homes+1)
+      }
+      if(staffed)s.empty=0
+      else if(!frozen&&++s.empty>=3){
+        record(w,'abandon',f,'deserted',0,0,r)
+        transfer(w,r,-1)
+      }
+    }
+    // campaign supply
+    if(!a.short&&book.unpaid)record(w,'shortage',f,'hunger',chair[f],0,-1,-1,book.unpaid)
+    if(a.short&&!book.unpaid)record(w,'recover',f,'harvest',chair[f])
+    a.short=book.unpaid?clamp(a.short+1):0
     a.loss=Math.max(0,a.loss-1)
   }
   for(const h of live)if(npc(h)){
@@ -114,6 +162,28 @@ export function daily(w:World,guests:Map<number,unknown>,act:Actions){
           pay(f,3,2);record(w,'commission',f,'charter',id,recruit);return true
         })
       }
+      for(const [r,s] of S.entries()){
+        const k=s.tier
+        if(w.regions[r].controller!==f||!s.service[f]||k===3||siege(r)||a.short||crisis(f))continue
+        if(!k?(frozen||s.protected>t||w.regions[r].influence[f]<6):(s.fed<k+1||s.unrest>=50-10*k))continue
+        const [x,y]=costs[k]
+        if(afford(f,x+1,y))offer((k?46:65)+(style==='Explorer'?6:0)+Math.min(12,s.fed),3,()=>{
+          if(!afford(f,x+1,y)||s.tier!==k||w.regions[r].controller!==f)return false
+          pay(f,x,y);s.tier++;s.homes=s.tier*2;s.fed=0
+          record(w,k?'build':'found',f,k?'growth':'service',id,0,r,-1,s.tier)
+          return true
+        })
+      }
+      for(const [g,b] of F.entries()){
+        if(f===g||war(f)||a.short||b.food>=4||b.idle||!S.some(s=>s.service[f]&&s.service[g])||!afford(f,5))continue
+        const give=Math.min(2,4-b.food)
+        offer(90,0,()=>{
+          if(!afford(f,give)||war(f))return false
+          a.food-=give;b.food+=give;books[f].sent+=give;books[g].received+=give
+          record(w,'aid',f,'relief',id,chair[g],-1,g,give)
+          return true
+        },g)
+      }
       // proposals
     }
     const refuge=empty&&f>=2&&day>=5
@@ -150,7 +220,7 @@ export function daily(w:World,guests:Map<number,unknown>,act:Actions){
     const m=M[h.id-1]
     m.work=m.shared=m.beaten=0
   }
-  for(const s of S)s.service.fill(0)
+  for(const s of S){s.service.fill(0);s.pressure.fill(0)}
 }
 const range=(n:number,max:number)=>bounded(n,0,max)
 export function validateCiv(w:World){
@@ -176,10 +246,10 @@ export function validateCiv(w:World){
     ensure(bounded(m.changed,-3000,w.tick)&&[m.loyal,m.anger,m.days].every(n=>range(n,100))&&range(m.work,24)&&range(m.shared,1)&&range(m.beaten,1))
   }
   c.sites.forEach((s,i)=>{
-    only(s,'tier homes unrest fed hungry empty protected service')
+    only(s,'tier homes unrest fed hungry empty protected pressure service')
     ensure(range(s.tier,3)&&bounded(s.homes,+!!s.tier,2*s.tier)&&(!s.tier||faction(w.regions[i].controller)))
     ensure([s.unrest,s.fed,s.hungry,s.empty].every(n=>range(n,100))&&range(s.protected,w.tick+1200))
-    ensure(list(s.service,N)&&s.service.every(n=>range(n,3)))
+    ensure([s.pressure,s.service].every(arr=>list(arr,N)&&arr.every(n=>range(n,3))))
   })
   ensure(list(c.pairs,0)&&list(c.crises,0))
   ensure(Array.isArray(c.log)&&c.log.length<=64)

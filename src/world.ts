@@ -126,6 +126,15 @@ export function paint(c:C,base:HTMLCanvasElement,w:World,ascii:boolean,now:numbe
       box(c,x+3,y+11-step%3,4,2,shade);box(c,x+10,y+6+step%3,2,2,shade)
     }
   }
+  const fort=w.civ.sites[w.regions.indexOf(rmap)]
+  if(fort.tier){
+    const pole=camp(rmap,rmap.controller%2),x=pole.x*16,y=pole.y*16
+    if(ascii)glyph(c,String(fort.tier),x+15,y+1,'#ffe299')
+    else{
+      box(c,x+13,y-6,1,13,'#ffdda5')
+      box(c,x+14,y-6,4+fort.tier,5,['#78bcff','#ff8779'][rmap.controller]??'#dab0ff')
+    }
+  }
   for(const p of rmap.patches)glyph(c,'*',p.x*16+8,p.y*16+13,'#ff8734')
   for(const b of rmap.beasts){
     if(b.spawn)continue

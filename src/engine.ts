@@ -2,7 +2,7 @@
 import { data, BASE, VALE, spec, species, camp, gates, dist, key, tile, open, nextStep, neighbours, flood, validatePack, ensure } from './regions.ts'
 import { factionsIn, elementsIn, affinityOf, bossOf, creature, equipped, pinned } from './extensions.ts'
 import { freshBuild, skillVersion, learn, put, trainingGoal, lookup, available, reach, offensive, bonus, incoming, cast, tactic } from './skills.ts'
-import { initialize, newSite, newMember, record, daily, DAY, service } from './civ.ts'
+import { initialize, newSite, newMember, record, daily, DAY, service, treaty } from './civ.ts'
 import type { Civ } from './civ.ts'
 import { inscribe } from './fields.ts'
 import type { Field } from './fields.ts'
@@ -312,12 +312,12 @@ function reward(w:World,r:Region,h:Hero){
     const msg=h.name+' completed a hunt in '+spec(r).name+'.'
     remember(h,msg);announce(w,msg)
   }
-  service(w,h,w.regions.indexOf(r))
-  if(w.pactUntil>w.tick)return
+  const site=w.regions.indexOf(r)
+  if(!service(w,h,site))return
   const ally=h.faction
   r.influence[ally]=Math.min(10,r.influence[ally]+1)
-  for(let j=0;j<r.influence.length;j++)if(j!==ally)r.influence[j]=Math.max(0,r.influence[j]-1)
-  if(r.influence[ally]>=6&&r.controller!==ally){
+  for(let j=0;j<r.influence.length;j++)if(j!==ally&&(!w.civ.pairs.length||!treaty(w,ally,j)))r.influence[j]=Math.max(0,r.influence[j]-1)
+  if(!w.civ.sites[site].tier&&r.influence[ally]>=6&&r.controller!==ally){
     r.controller=ally
     announce(w,factionsIn(w)[ally].name+' forces now hold '+spec(r).name+'.')
   }
