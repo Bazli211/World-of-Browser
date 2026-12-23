@@ -22,14 +22,22 @@ export function key(r:Grid,p:XY){
   return p.y*r.width+p.x
 }
 // Invalid coordinates are walls. A missing cell inside the map is a data error.
-export function tile(r:Grid,p:XY){
-  if(!inside(r,p))return '#'
+// Queue indices and straight segments are already bounded. Only the trusted
+// row adapter can use the validation performed at map construction or import.
+function cell(r:Grid,x:number,y:number){
   const read=r[reader]
-  const t=read?read(p.x,p.y):r.terrain[p.y][p.x]
+  if(!read){
+    const t=r.terrain[y][x]
+    ensure(t)
+    return t
+  }
+  const t=read(x,y)
   ensure(typeof t==='string'&&t.length===1&&'#O~.,:='.includes(t))
   return t
 }
-export const open=(r:Grid,p:XY)=>!'#~O'.includes(tile(r,p))
+export const tile=(r:Grid,p:XY)=>inside(r,p)?cell(r,p.x,p.y):'#'
+const walk=(r:Grid,x:number,y:number)=>!'#~O'.includes(cell(r,x,y))
+export const open=(r:Grid,p:XY)=>inside(r,p)&&walk(r,p.x,p.y)
 export const clear=(r:Grid,p:XY)=>!'#O'.includes(tile(r,p))
 export function neighbours(r:Grid,p:XY){
   if(!inside(r,p))return []
@@ -40,7 +48,7 @@ export function flood(r:Grid,start:XY,end?:XY){
   // Grid dimensions are bounded at import. Queue cell numbers instead of
   // constructing four coordinate objects for every visited tile.
   const width=r.width,count=width*r.height
-  ensure(count<=65536&&open(r,start)&&(!end||open(r,end)),'Invalid legacy queue bounds.')
+  ensure(width<=80&&r.height<=48&&count<=65536&&open(r,start)&&(!end||open(r,end)),'Invalid legacy queue bounds.')
   const origin=key(r,start),target=end?key(r,end):-1
   const seen=new Uint8Array(count),queue=new Uint16Array(count),first=new Uint16Array(count)
   const offsets=[1,-1,width,-width]
@@ -51,7 +59,7 @@ export function flood(r:Grid,start:XY,end?:XY){
     for(const delta of offsets){
       const n=p+delta
       if(n<0||n>=count||seen[n]||delta===1&&n%width===0||delta===-1&&p%width===0)continue
-      if('#~O'.includes(r.terrain[Math.floor(n/width)][n%width]))continue
+      if(!walk(r,n%width,Math.floor(n/width)))continue
       seen[n]=1
       first[n]=p===origin?n:first[p]
       if(n===target)return {seen,step:{x:first[n]%width,y:Math.floor(first[n]/width)}}
@@ -65,8 +73,8 @@ export function nextStep(r:Grid,start:XY,end:XY):XY|undefined {
   // A clear horizontal-then-vertical walk is the first shortest path in
   // neighbours() order. Most short pursuits need no queue at all.
   const dx=Math.sign(end.x-start.x),dy=Math.sign(end.y-start.y)
-  for(let x=start.x;x!==end.x;x+=dx)if('#~O'.includes(r.terrain[start.y][x+dx]))return flood(r,start,end).step
-  for(let y=start.y;y!==end.y;y+=dy)if('#~O'.includes(r.terrain[y+dy][end.x]))return flood(r,start,end).step
+  for(let x=start.x;x!==end.x;x+=dx)if(!walk(r,x+dx,start.y))return flood(r,start,end).step
+  for(let y=start.y;y!==end.y;y+=dy)if(!walk(r,end.x,y+dy))return flood(r,start,end).step
   return dx?{x:start.x+dx,y:start.y}:{x:start.x,y:start.y+dy}
 }
 export function gates(regions:RegionMap[],id:string){

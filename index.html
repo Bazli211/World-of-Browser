@@ -256,14 +256,20 @@ function key(r     ,p   ){
 ensure(inside(r,p))
 return p.y*r.width+p.x
 }
-function tile(r     ,p   ){
-if(!inside(r,p))return '#'
+function cell(r     ,x       ,y       ){
 const read=r[reader]
-const t=read?read(p.x,p.y):r.terrain[p.y][p.x]
+if(!read){
+const t=r.terrain[y][x]
+ensure(t)
+return t
+}
+const t=read(x,y)
 ensure(typeof t==='string'&&t.length===1&&'#O~.,:='.includes(t))
 return t
 }
-const open=(r     ,p   )=>!'#~O'.includes(tile(r,p))
+const tile=(r     ,p   )=>inside(r,p)?cell(r,p.x,p.y):'#'
+const walk=(r     ,x       ,y       )=>!'#~O'.includes(cell(r,x,y))
+const open=(r     ,p   )=>inside(r,p)&&walk(r,p.x,p.y)
 const clear=(r     ,p   )=>!'#O'.includes(tile(r,p))
 function neighbours(r     ,p   ){
 if(!inside(r,p))return []
@@ -271,7 +277,7 @@ return [{x:p.x+1,y:p.y},{x:p.x-1,y:p.y},{x:p.x,y:p.y+1},{x:p.x,y:p.y-1}].filter(
 }
 function flood(r     ,start   ,end    ){
 const width=r.width,count=width*r.height
-ensure(count<=65536&&open(r,start)&&(!end||open(r,end)),'Invalid legacy queue bounds.')
+ensure(width<=80&&r.height<=48&&count<=65536&&open(r,start)&&(!end||open(r,end)),'Invalid legacy queue bounds.')
 const origin=key(r,start),target=end?key(r,end):-1
 const seen=new Uint8Array(count),queue=new Uint16Array(count),first=new Uint16Array(count)
 const offsets=[1,-1,width,-width]
@@ -282,7 +288,7 @@ const p=queue[head++]
 for(const delta of offsets){
 const n=p+delta
 if(n<0||n>=count||seen[n]||delta===1&&n%width===0||delta===-1&&p%width===0)continue
-if('#~O'.includes(r.terrain[Math.floor(n/width)][n%width]))continue
+if(!walk(r,n%width,Math.floor(n/width)))continue
 seen[n]=1
 first[n]=p===origin?n:first[p]
 if(n===target)return {seen,step:{x:first[n]%width,y:Math.floor(first[n]/width)}}
@@ -294,8 +300,8 @@ return {seen,step:undefined}
 function nextStep(r     ,start   ,end   )              {
 if(!open(r,end)||!open(r,start)||!dist(start,end))return
 const dx=Math.sign(end.x-start.x),dy=Math.sign(end.y-start.y)
-for(let x=start.x;x!==end.x;x+=dx)if('#~O'.includes(r.terrain[start.y][x+dx]))return flood(r,start,end).step
-for(let y=start.y;y!==end.y;y+=dy)if('#~O'.includes(r.terrain[y+dy][end.x]))return flood(r,start,end).step
+for(let x=start.x;x!==end.x;x+=dx)if(!walk(r,x+dx,start.y))return flood(r,start,end).step
+for(let y=start.y;y!==end.y;y+=dy)if(!walk(r,end.x,y+dy))return flood(r,start,end).step
 return dx?{x:start.x+dx,y:start.y}:{x:start.x,y:start.y+dy}
 }
 function gates(regions            ,id       ){
@@ -1574,6 +1580,7 @@ function spawn(w      ,r       ,b      ,first=false){
 const d=spec(r),a=camp(r,0),z=camp(r,1)
 if(b.boss){
 const boss=bossOf(w,b)
+ensure(open(r,boss))
 Object.assign(b,{x:boss.x,y:boss.y,hp:boss.hp,move:r.clock+15,strike:0,spawn:0,rooted:0,chilled:0,burned:0,source:0})
 return
 }
@@ -2046,7 +2053,7 @@ const options=neighbours(r,b)
 step=options[random(r,options.length)]
 }
 if(step&&dist(step,camp(r,0))>1&&dist(step,camp(r,1))>1 &&
-!r.beasts.some(a=>a!==b&&!a.spawn&&key(r,a)===key(r,step)))move(b,step)
+!r.beasts.some(a=>a!==b&&!a.spawn&&a.x===step.x&&a.y===step.y))move(b,step)
 }
 function tick(w      ,input       ={},guests=new Map               ())         {
 w.tick++

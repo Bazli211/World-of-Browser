@@ -100,6 +100,7 @@ function spawn(w:World,r:Region,b:Beast,first=false){
   const d=spec(r),a=camp(r,0),z=camp(r,1)
   if(b.boss){
     const boss=bossOf(w,b)
+    ensure(open(r,boss))
     Object.assign(b,{x:boss.x,y:boss.y,hp:boss.hp,move:r.clock+15,strike:0,spawn:0,rooted:0,chilled:0,burned:0,source:0})
     return
   }
@@ -576,7 +577,7 @@ function monster(w:World,r:Region,b:Beast,fx:Effect[],actors:Hero[]) {
     step=options[random(r,options.length)]
   }
   if(step&&dist(step,camp(r,0))>1&&dist(step,camp(r,1))>1 &&
-     !r.beasts.some(a=>a!==b&&!a.spawn&&key(r,a)===key(r,step)))move(b,step)
+     !r.beasts.some(a=>a!==b&&!a.spawn&&a.x===step.x&&a.y===step.y))move(b,step)
 }
 // Region clocks slow down together with local creatures, travel and projectiles.
 // Freeze the set of actors before movement so a gate crossing never grants a second turn.
