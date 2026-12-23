@@ -28,6 +28,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - uses: actions/checkout@v4
+        with:
+          ref: f77cda2762687042c23c62124e7ca920f21c0cce
+          path: .rc2
+          persist-credentials: false
+      - name: Compare terrain and combat with the released engine
+        run: npm run terrain
       - name: Reproduce natural cohorts and chronicle
         run: |
           node tests/civilizations.mjs observed.json
