@@ -1,3 +1,4 @@
+import type { Region, Beast } from './engine.ts'
 import base from '../content/base.json' with { type: 'json' }
 import ember from '../content/packs/ember.json' with { type: 'json' }
 
@@ -39,6 +40,20 @@ export const tile=(r:Grid,p:XY)=>inside(r,p)?cell(r,p.x,p.y):'#'
 const walk=(r:Grid,x:number,y:number)=>!'#~O'.includes(cell(r,x,y))
 export const open=(r:Grid,p:XY)=>inside(r,p)&&walk(r,p.x,p.y)
 export const clear=(r:Grid,p:XY)=>!'#O'.includes(tile(r,p))
+// Validated rosters are bounded and ordered. Read live positions on each query.
+// An omitted center covers the region for exploration. Combat supplies a radius.
+export function live(r:Region,p?:XY,radius=0){
+  if(p&&!inside(r,p))return []
+  return r.beasts.filter(b=>!b.spawn&&(!p||dist(p,b)<=radius))
+}
+export function occupant(r:Region,p:XY,except?:Beast,radius=0){
+  if(inside(r,p))for(const b of r.beasts)if(!b.spawn&&b!==except&&Math.abs(p.x-b.x)<=radius&&Math.abs(p.y-b.y)<=radius)return b
+}
+export function quarry(r:Region,id?:number){
+  if(id===undefined||!bounded(id,0,r.beasts.length-1))return
+  const b=r.beasts[id]
+  if(!b.spawn)return b
+}
 export function neighbours(r:Grid,p:XY){
   if(!inside(r,p))return []
   return [{x:p.x+1,y:p.y},{x:p.x-1,y:p.y},{x:p.x,y:p.y+1},{x:p.x,y:p.y-1}].filter(a=>open(r,a))

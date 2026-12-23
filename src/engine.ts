@@ -1,5 +1,5 @@
 // One deterministic 100 ms tick. Positions belong to exactly one local grid.
-import { data, BASE, VALE, spec, species, camp, gates, dist, key, tile, open, clear, nextStep, neighbours, flood, validatePack, ensure } from './regions.ts'
+import { data, BASE, VALE, spec, species, camp, gates, dist, live, occupant, quarry, key, tile, open, clear, nextStep, neighbours, flood, validatePack, ensure } from './regions.ts'
 import { factionsIn, elementsIn, affinityOf, bossOf, creature, equipped, pinned } from './extensions.ts'
 import { freshBuild, skillVersion, learn, put, trainingGoal, lookup, available, reach, offensive, bonus, incoming, cast, tactic } from './skills.ts'
 import { willing, dayAt, restPolitics, initialize, newSite, newMember, record, daily, DAY, service, treaty, friction, reconcile, contests, finish } from './civ.ts'
@@ -109,7 +109,7 @@ function spawn(w:World,r:Region,b:Beast,first=false){
   const free=(v:XY,gap:number)=>open(r,v)&&d.camps.every(c=>dist(v,c)>=3)&&
     (!r.pack||dist(v,r.pack.link.entry)>=2)&&
     !w.heroes.some(h=>h.regionId===r.id&&h.mode!=='dormant'&&dist(v,h)<gap)&&
-    !r.beasts.some(a=>a!==b&&!a.spawn&&dist(v,a)<Math.min(2,gap))
+    !occupant(r,v,b,gap>1?1:0)
   for(let n=0;!p&&n<100;n++){
     const v={x:1+random(r,r.width-2),y:1+random(r,r.height-2)}
     if(free(v,3))p=v
@@ -166,7 +166,7 @@ function commission(w:World,f:number){
   const persona=['Hunter','Explorer','Warden'][(bits>>>9)%3]
   const start=camp(home,race)
   const tile=[...neighbours(home,start),start].find(p=>open(home,p)&&
-    !w.heroes.some(h=>h.regionId===home.id&&!dist(h,p))&&!home.beasts.some(b=>!b.spawn&&!dist(b,p)))
+    !w.heroes.some(h=>h.regionId===home.id&&!dist(h,p))&&!occupant(home,p))
   if(!tile)return 0
   const root=['Ari','Tala','Corin','Bryn','Yara','Juno','Neri','Riven'][bits%8]
   let name=root
@@ -344,8 +344,8 @@ function line(r:Region,a:XY,b:XY) {
   }
   return steps?path:[{x:a.x,y:a.y}]
 }
-function candidates(r:Region,h:Hero){
-  return r.beasts.filter(b=>!b.spawn).sort((a,b)=>dist(a,h)-dist(b,h))
+function candidates(r:Region,h:Hero,radius?:number){
+  return live(r,radius===undefined?undefined:h,radius).sort((a,b)=>dist(a,h)-dist(b,h))
 }
 // Choose one rank and pay through the same commands as a player. A failed
 // purchase reserves the points for the next level instead of spending them twice.
@@ -403,7 +403,7 @@ function technique(w:World,r:Region,h:Hero,a:Action,fx:Effect[]){
   const n=available(w,h,a.slot!)
   if(!n)return
   const area=n.effect!=='lance',radius=reach(n)
-  const targets=offensive(n)?candidates(r,h).filter(b=>dist(h,b)<=radius&&line(r,h,b).length):[]
+  const targets=offensive(n)?candidates(r,h,radius).filter(b=>line(r,h,b).length):[]
   if(offensive(n)&&!targets.length)return
   const rank=cast(w,h,n),element=affinityOf(w,h)
   fx.push({x:h.x,y:h.y,label:n.name,kind:'burst',tint:element.color})
@@ -425,7 +425,7 @@ function technique(w:World,r:Region,h:Hero,a:Action,fx:Effect[]){
 function execute(w:World,r:Region,h:Hero,a:Action,fx:Effect[]){
   const npc=h.mode==='auto'
   if(atCamp(r,h)&&r.clock%5===0)h.hp=Math.min(maxHP(h),h.hp+10)
-  const prey=a.prey===undefined?undefined:r.beasts.find(b=>b.id===a.prey&&!b.spawn)
+  const prey=quarry(r,a.prey)
   const gate=a.travel?gates(w.regions,r.id).find(g=>g.to===a.travel):undefined
   if(h.move<=w.tick){
     let step:XY|undefined
@@ -456,10 +456,10 @@ function execute(w:World,r:Region,h:Hero,a:Action,fx:Effect[]){
   if(a.burst&&h.burst<=w.tick){
     h.burst=w.tick+60
     fx.push({x:h.x,y:h.y,label:'',kind:'burst',tint:affinityOf(w,h).color})
-    for(const b of candidates(r,h))if(dist(h,b)<=3&&line(r,h,b).length)impact(w,r,b,h,fx,true)
+    for(const b of candidates(r,h,3))if(line(r,h,b).length)impact(w,r,b,h,fx,true)
   }
   if((a.attack||prey)&&h.cooldown<=w.tick){
-    const b=prey&&!prey.spawn?prey:candidates(r,h).find(b=>dist(h,b)<=6&&line(r,h,b).length)
+    const b=prey&&!prey.spawn?prey:candidates(r,h,6).find(b=>line(r,h,b).length)
     if(b&&dist(h,b)<=6){
       const path=line(r,h,b)
       if(path.length){
@@ -529,6 +529,18 @@ function impact(w:World,r:Region,b:Beast,h:Hero,fx:Effect[],burst=false,origin:X
   const racial=h.race===0 && dist(origin,b)>=4 || h.race===1 && dist(origin,b)<=2
   damage(w,r,b,h,(burst?20:12)+Math.min(12,h.power*3)+combo+(racial?3:0)+h.blade*2+(h.path==='fury'?5:0),fx)
 }
+// Freeze membership at tick start, but check live region and combat status.
+// Strict improvement keeps the first eligible actor when distances tie.
+function nearestHero(w:World,r:Region,b:Beast,actors:Hero[]){
+  let victim:Hero|undefined,nearest=7
+  for(const h of actors){
+    const distance=dist(h,b)
+    if(distance<nearest&&h.regionId===r.id&&!atCamp(r,h)&&!duelFor(w,h)){
+      victim=h;nearest=distance
+    }
+  }
+  return victim
+}
 function monster(w:World,r:Region,b:Beast,fx:Effect[],actors:Hero[]) {
   if(b.spawn){if(r.clock>=b.spawn)spawn(w,r,b);return}
   if(r.clock%5===0) {
@@ -546,13 +558,7 @@ function monster(w:World,r:Region,b:Beast,fx:Effect[],actors:Hero[]) {
     if(b.spawn)return
   }
   if(b.move>r.clock&&b.strike>r.clock)return
-  let victim:Hero|undefined,nearest=7
-  for(const h of actors){
-    const distance=dist(h,b)
-    if(distance<nearest&&h.regionId===r.id&&!atCamp(r,h)&&!duelFor(w,h)){
-      victim=h;nearest=distance
-    }
-  }
+  const victim=nearestHero(w,r,b,actors)
   if(victim && dist(victim,b)<=1) {
     if(r.clock<b.strike)return
     const enemy=creature(w,r,b)
@@ -577,7 +583,7 @@ function monster(w:World,r:Region,b:Beast,fx:Effect[],actors:Hero[]) {
     step=options[random(r,options.length)]
   }
   if(step&&dist(step,camp(r,0))>1&&dist(step,camp(r,1))>1 &&
-     !r.beasts.some(a=>a!==b&&!a.spawn&&a.x===step.x&&a.y===step.y))move(b,step)
+     !occupant(r,step,b))move(b,step)
 }
 // Region clocks slow down together with local creatures, travel and projectiles.
 // Freeze the set of actors before movement so a gate crossing never grants a second turn.

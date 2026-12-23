@@ -1,6 +1,6 @@
 // Select a destination across the world, then walk one connected gate at a time.
 import { creature } from './extensions.ts'
-import { gates } from './regions.ts'
+import { gates, live } from './regions.ts'
 import type { World, Hero, Region } from './engine.ts'
 
 export type Exploration={recent:string[],target:string,stays:{id:string,at:number}[]}
@@ -17,7 +17,7 @@ function preference(w:World,h:Hero,r:Region,distance:number){
   const home=r.controller===h.faction
   const work=h.contract?.place===r.id?3:0
   if(h.persona==='Hunter'){
-    const prey=r.beasts.reduce((sum,b)=>sum+(b.spawn?0:creature(w,r,b).xp),0)
+    const prey=live(r).reduce((sum,b)=>sum+creature(w,r,b).xp,0)
     return work+Math.min(4,prey/70)-distance/4
   }
   if(h.persona==='Warden')return work+(home?0:3)-r.influence[h.faction]/5-distance/4

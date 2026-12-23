@@ -239,6 +239,7 @@ article .link{padding:7px 12px 7px 0;min-height:40px}
 <script>"use strict";
 const modules = {};
 modules.regions = (() => {
+
 const base = {"id":"wob.base","version":1,"elements":[{"name":"Fire","skill":"Ember bolt","effect":"Ignites grass and burns foes.","color":"#ff9055","reaction":"burn","id":"wob.base:fire"},{"name":"Water","skill":"Tidal lance","effect":"Slows foes and douses flames.","color":"#75cdff","reaction":"chill","id":"wob.base:water"},{"name":"Earth","skill":"Stone spike","effect":"Roots foes in place.","color":"#b2d879","reaction":"root","id":"wob.base:earth"},{"name":"Air","skill":"Gale arrow","effect":"Pushes foes away on impact.","color":"#9ff4e1","reaction":"push","id":"wob.base:air"}],"factions":[{"name":"Human","title":"Sovereign","discipline":"Discipline","id":"wob.base:human"},{"name":"Demon","title":"Abyssal Crown","discipline":"Evolution","id":"wob.base:demon"}],"beasts":[{"name":"Mossling","hp":24,"damage":5,"speed":8,"xp":12,"glyph":"s","id":"wob.base:mossling","sprite":0},{"name":"Nightwing","hp":32,"damage":7,"speed":5,"xp":16,"glyph":"b","id":"wob.base:nightwing","sprite":1},{"name":"Briar wolf","hp":46,"damage":9,"speed":6,"xp":20,"glyph":"w","id":"wob.base:briar-wolf","sprite":2}],"region":{"id":"wob.base:vale","name":"The Vale","width":35,"height":21,"biome":"forest","capacity":16,"camps":[{"x":5,"y":10},{"x":29,"y":10}],"pool":["wob.base:mossling","wob.base:nightwing","wob.base:briar-wolf"],"species":[]}}
 const ember = {"id":"wob.ember","version":1,"api":1,"requires":{"wob.base":1},"author":"World of Browser","license":"MIT","region":{"id":"wob.ember:reach","name":"Ember Reach","width":29,"height":17,"biome":"cinder","capacity":12,"camps":[{"x":4,"y":8},{"x":24,"y":8}],"pool":["wob.base:nightwing","wob.base:briar-wolf","wob.ember:imp"],"species":[{"id":"wob.ember:imp","name":"Cinder imp","hp":55,"damage":11,"speed":5,"xp":26,"glyph":"i","sprite":1}],"layout":["#############################","#..,:...~....,:#..,.~..,:...#","#.O.:,.#~.,O..:,.O..~...:,O.#","#:::::::=:::::::::::=:::::::#","#...:...~,....:....,~...:#..#","#,..:.,.~~~~~~=~~~~~~,..:.,.#","#..,:...~#...,:...,.~..,:.#.#","##..:,..~.,.O.:,..#.~...:,..#","#:::::::=:::::::::::=:::::::#","#.#.:...~,....:.O..#~...:...#","#,..:.,.~..#..:.,...~,..:.,.#","#..#:...~~~~~~=~~~~~~..,:...#","#...:,..~.,.#.:,....~...:,..#","#:::::::=:::::::::::=:::::::#","#.O.:...~,.O.#:..O.,~...:.O.#","#,..:#,.~..,..:.,...~,#.:.,.#","#############################"]},"link":{"from":"wob.base:vale","exit":{"x":17,"y":10},"entry":{"x":14,"y":8}}}
 const data=base
@@ -271,6 +272,18 @@ const tile=(r     ,p   )=>inside(r,p)?cell(r,p.x,p.y):'#'
 const walk=(r     ,x       ,y       )=>!'#~O'.includes(cell(r,x,y))
 const open=(r     ,p   )=>inside(r,p)&&walk(r,p.x,p.y)
 const clear=(r     ,p   )=>!'#O'.includes(tile(r,p))
+function live(r       ,p    ,radius=0){
+if(p&&!inside(r,p))return []
+return r.beasts.filter(b=>!b.spawn&&(!p||dist(p,b)<=radius))
+}
+function occupant(r       ,p   ,except       ,radius=0){
+if(inside(r,p))for(const b of r.beasts)if(!b.spawn&&b!==except&&Math.abs(p.x-b.x)<=radius&&Math.abs(p.y-b.y)<=radius)return b
+}
+function quarry(r       ,id        ){
+if(id===undefined||!bounded(id,0,r.beasts.length-1))return
+const b=r.beasts[id]
+if(!b.spawn)return b
+}
 function neighbours(r     ,p   ){
 if(!inside(r,p))return []
 return [{x:p.x+1,y:p.y},{x:p.x-1,y:p.y},{x:p.x,y:p.y+1},{x:p.x,y:p.y-1}].filter(a=>open(r,a))
@@ -400,7 +413,7 @@ const allowed=new Set([...base.beasts,...d.species].map(b=>b.id))
 ensure(d.pool.every(id=>allowed.has(id)),'Missing creature definition.')
 }
 
-return {data,bundled,VALE,BASE,MAX_REGIONS,reader,spec,species,camp,dist,inside,key,tile,open,clear,neighbours,flood,nextStep,gates,ensure,validateTerrain,connected,only,bounded,label,namespace,catalogue,validatePack}
+return {data,bundled,VALE,BASE,MAX_REGIONS,reader,spec,species,camp,dist,inside,key,tile,open,clear,live,occupant,quarry,neighbours,flood,nextStep,gates,ensure,validateTerrain,connected,only,bounded,label,namespace,catalogue,validatePack}
 })();
 modules.skills = (() => {
 
@@ -1458,7 +1471,7 @@ return {ring,duelFor,challenge,validateDuels,fight}
 modules.exploration = (() => {
 
 const { creature } = modules.extensions
-const { gates } = modules.regions
+const { gates, live } = modules.regions
 function routes(w      ,from       ){
 const paths=new Map([[from,{first:'',distance:0}]])
 for(const [id,path] of paths){
@@ -1472,7 +1485,7 @@ function preference(w      ,h     ,r       ,distance       ){
 const home=r.controller===h.faction
 const work=h.contract?.place===r.id?3:0
 if(h.persona==='Hunter'){
-const prey=r.beasts.reduce((sum,b)=>sum+(b.spawn?0:creature(w,r,b).xp),0)
+const prey=live(r).reduce((sum,b)=>sum+creature(w,r,b).xp,0)
 return work+Math.min(4,prey/70)-distance/4
 }
 if(h.persona==='Warden')return work+(home?0:3)-r.influence[h.faction]/5-distance/4
@@ -1510,7 +1523,7 @@ return {routes,plan,arrive}
 })();
 modules.engine = (() => {
 
-const { data, BASE, VALE, spec, species, camp, gates, dist, key, tile, open, clear, nextStep, neighbours, flood, validatePack, ensure } = modules.regions
+const { data, BASE, VALE, spec, species, camp, gates, dist, live, occupant, quarry, key, tile, open, clear, nextStep, neighbours, flood, validatePack, ensure } = modules.regions
 const { factionsIn, elementsIn, affinityOf, bossOf, creature, equipped, pinned } = modules.extensions
 const { freshBuild, skillVersion, learn, put, trainingGoal, lookup, available, reach, offensive, bonus, incoming, cast, tactic } = modules.skills
 const { willing, dayAt, restPolitics, initialize, newSite, newMember, record, daily, DAY, service, treaty, friction, reconcile, contests, finish } = modules.civ
@@ -1589,7 +1602,7 @@ if(first&&!r.pack&&b.id<4)p=[{x:a.x+4,y:a.y},{x:z.x-4,y:z.y},{x:a.x,y:a.y-4},{x:
 const free=(v   ,gap       )=>open(r,v)&&d.camps.every(c=>dist(v,c)>=3)&&
 (!r.pack||dist(v,r.pack.link.entry)>=2)&&
 !w.heroes.some(h=>h.regionId===r.id&&h.mode!=='dormant'&&dist(v,h)<gap)&&
-!r.beasts.some(a=>a!==b&&!a.spawn&&dist(v,a)<Math.min(2,gap))
+!occupant(r,v,b,gap>1?1:0)
 for(let n=0;!p&&n<100;n++){
 const v={x:1+random(r,r.width-2),y:1+random(r,r.height-2)}
 if(free(v,3))p=v
@@ -1646,7 +1659,7 @@ const race=bits>>>31,affinity=(bits>>>20)%elements.length
 const persona=['Hunter','Explorer','Warden'][(bits>>>9)%3]
 const start=camp(home,race)
 const tile=[...neighbours(home,start),start].find(p=>open(home,p)&&
-!w.heroes.some(h=>h.regionId===home.id&&!dist(h,p))&&!home.beasts.some(b=>!b.spawn&&!dist(b,p)))
+!w.heroes.some(h=>h.regionId===home.id&&!dist(h,p))&&!occupant(home,p))
 if(!tile)return 0
 const root=['Ari','Tala','Corin','Bryn','Yara','Juno','Neri','Riven'][bits%8]
 let name=root
@@ -1823,8 +1836,8 @@ path.push(p)
 }
 return steps?path:[{x:a.x,y:a.y}]
 }
-function candidates(r       ,h     ){
-return r.beasts.filter(b=>!b.spawn).sort((a,b)=>dist(a,h)-dist(b,h))
+function candidates(r       ,h     ,radius        ){
+return live(r,radius===undefined?undefined:h,radius).sort((a,b)=>dist(a,h)-dist(b,h))
 }
 function develop(w      ,h     ){
 const n=trainingGoal(w,h)
@@ -1879,7 +1892,7 @@ function technique(w      ,r       ,h     ,a       ,fx         ){
 const n=available(w,h,a.slot )
 if(!n)return
 const area=n.effect!=='lance',radius=reach(n)
-const targets=offensive(n)?candidates(r,h).filter(b=>dist(h,b)<=radius&&line(r,h,b).length):[]
+const targets=offensive(n)?candidates(r,h,radius).filter(b=>line(r,h,b).length):[]
 if(offensive(n)&&!targets.length)return
 const rank=cast(w,h,n),element=affinityOf(w,h)
 fx.push({x:h.x,y:h.y,label:n.name,kind:'burst',tint:element.color})
@@ -1901,7 +1914,7 @@ for(const b of targets)impact(w,r,b,h,fx,false,h,rank*3+(n.effect==='storm'?6:0)
 function execute(w      ,r       ,h     ,a       ,fx         ){
 const npc=h.mode==='auto'
 if(atCamp(r,h)&&r.clock%5===0)h.hp=Math.min(maxHP(h),h.hp+10)
-const prey=a.prey===undefined?undefined:r.beasts.find(b=>b.id===a.prey&&!b.spawn)
+const prey=quarry(r,a.prey)
 const gate=a.travel?gates(w.regions,r.id).find(g=>g.to===a.travel):undefined
 if(h.move<=w.tick){
 let step
@@ -1932,10 +1945,10 @@ if(a.slot!==undefined)technique(w,r,h,a,fx)
 if(a.burst&&h.burst<=w.tick){
 h.burst=w.tick+60
 fx.push({x:h.x,y:h.y,label:'',kind:'burst',tint:affinityOf(w,h).color})
-for(const b of candidates(r,h))if(dist(h,b)<=3&&line(r,h,b).length)impact(w,r,b,h,fx,true)
+for(const b of candidates(r,h,3))if(line(r,h,b).length)impact(w,r,b,h,fx,true)
 }
 if((a.attack||prey)&&h.cooldown<=w.tick){
-const b=prey&&!prey.spawn?prey:candidates(r,h).find(b=>dist(h,b)<=6&&line(r,h,b).length)
+const b=prey&&!prey.spawn?prey:candidates(r,h,6).find(b=>line(r,h,b).length)
 if(b&&dist(h,b)<=6){
 const path=line(r,h,b)
 if(path.length){
@@ -2005,6 +2018,16 @@ r.patches.push({x:b.x,y:b.y,end:r.clock+35,owner:b.source})
 const racial=h.race===0 && dist(origin,b)>=4 || h.race===1 && dist(origin,b)<=2
 damage(w,r,b,h,(burst?20:12)+Math.min(12,h.power*3)+combo+(racial?3:0)+h.blade*2+(h.path==='fury'?5:0),fx)
 }
+function nearestHero(w      ,r       ,b      ,actors       ){
+let victim               ,nearest=7
+for(const h of actors){
+const distance=dist(h,b)
+if(distance<nearest&&h.regionId===r.id&&!atCamp(r,h)&&!duelFor(w,h)){
+victim=h;nearest=distance
+}
+}
+return victim
+}
 function monster(w      ,r       ,b      ,fx         ,actors       ) {
 if(b.spawn){if(r.clock>=b.spawn)spawn(w,r,b);return}
 if(r.clock%5===0) {
@@ -2022,13 +2045,7 @@ if(owner)damage(w,r,b,w.heroes[owner-1],3,fx)
 if(b.spawn)return
 }
 if(b.move>r.clock&&b.strike>r.clock)return
-let victim               ,nearest=7
-for(const h of actors){
-const distance=dist(h,b)
-if(distance<nearest&&h.regionId===r.id&&!atCamp(r,h)&&!duelFor(w,h)){
-victim=h;nearest=distance
-}
-}
+const victim=nearestHero(w,r,b,actors)
 if(victim && dist(victim,b)<=1) {
 if(r.clock<b.strike)return
 const enemy=creature(w,r,b)
@@ -2053,7 +2070,7 @@ const options=neighbours(r,b)
 step=options[random(r,options.length)]
 }
 if(step&&dist(step,camp(r,0))>1&&dist(step,camp(r,1))>1 &&
-!r.beasts.some(a=>a!==b&&!a.spawn&&a.x===step.x&&a.y===step.y))move(b,step)
+!occupant(r,step,b))move(b,step)
 }
 function tick(w      ,input       ={},guests=new Map               ())         {
 w.tick++
@@ -3091,7 +3108,7 @@ const { factionsIn, elementsIn, affinityOf, creature } = modules.extensions
 const { selectPet, petName, restorePet, importPet } = modules.pets
 const { duelFor, ring } = modules.arena
 const { command, atCamp, HZ, MAX, tick, createWorld, switchHero, ready, day, player, maxHP, needed, validName, region, install } = modules.engine
-const { data, gates, dist, open, spec, bundled } = modules.regions
+const { data, gates, dist, open, occupant, quarry, spec, bundled } = modules.regions
 const { stagePack, load, save, decode, originals, upgrading, SAVE_LIMIT } = modules.storage
 const { logo, icon, champion, vista } = modules.art
 const { camera, pick } = modules.camera
@@ -3221,7 +3238,7 @@ clearInput();notify(w.news[0].msg)
 }
 if(h.falls!==old.falls){clearInput();notify('Recovered at camp')}
 if(h.level!==old.level)notify('Level '+h.level+'! Open Skills.')
-if(prey!==undefined&&region(w).beasts[prey].spawn)prey=undefined
+if(prey!==undefined&&!quarry(region(w),prey))prey=undefined
 const position=duel?.fighters.find(f=>f.id===h.id)??h
 if(goal&&!dist(position,goal))goal=undefined
 world=w;update()
@@ -3306,7 +3323,7 @@ const c=map.getContext('2d')
 if(duel)paintArena(c,world,duel,ascii,t)
 else{
 effects=effects.filter(f=>t-f.time<600)
-paint(c,base,world,v,ascii,t,effects,goal||(prey!==undefined?r.beasts[prey]:undefined))
+paint(c,base,world,v,ascii,t,effects,goal||quarry(r,prey))
 }
 view=v
 }
@@ -3329,7 +3346,7 @@ clearInput();effects=[];view=undefined;notify(w.news[0].msg);persist()
 if(w.tick%50===0)persist()
 update();return
 }
-if(prey!==undefined&&region(w).beasts[prey].spawn)prey=undefined
+if(prey!==undefined&&!quarry(region(w),prey))prey=undefined
 if(goal&&dist(goal,h)===0)goal=undefined
 if(h.falls!==fall){clearInput();notify('Recovered at camp. Your progress is safe.')}
 else if(h.level!==lvl){tone(784,.45);notify('Level '+h.level+'! Open Skills to spend a point.')}
@@ -3655,8 +3672,8 @@ return
 if(id.startsWith('bio-')){biography(Number(id.slice(4)));return}
 if(id.startsWith('pet-')){selectPet(id.slice(4),world);pets();return}
 if(id.startsWith('hunt-')){
-const b=region(world ).beasts[Number(id.slice(5))]
-if(b?.boss&&!b.spawn){clearInput();prey=b.id;modal.close();notify('Hunting '+creature(world ,region(world ),b).name)}
+const b=quarry(region(world ),Number(id.slice(5)))
+if(b?.boss){clearInput();prey=b.id;modal.close();notify('Hunting '+creature(world ,region(world ),b).name)}
 return
 }
 if(id.startsWith('kit-')&&!session&&world){
@@ -3748,7 +3765,7 @@ if(arena){goal=p;return}
 route=undefined
 const door=gates(world.regions,place.id).find(g=>!dist(g,p))
 if(door){walkTo(door.to);return}
-const b=place.beasts.find(a=>!a.spawn&&dist(p,a)===0)
+const b=occupant(place,p)
 if(b){prey=b.id;goal=undefined;notify('Hunting '+creature(world,place,b).name,1000)}
 else if(open(place,p)){goal=p;prey=undefined}
 else notify('Blocked. Use paths and bridges.',1200)

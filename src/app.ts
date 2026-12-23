@@ -7,7 +7,7 @@ import type { Addon } from './extensions.ts'
 import { selectPet, petName, restorePet, importPet } from './pets.ts'
 import { duelFor, ring } from './arena.ts'
 import { command, atCamp, HZ, MAX, tick, createWorld, switchHero, ready, day, player, maxHP, needed, validName, region, install } from './engine.ts'
-import { data, gates, dist, open, spec, bundled } from './regions.ts'
+import { data, gates, dist, open, occupant, quarry, spec, bundled } from './regions.ts'
 import type { Pack } from './regions.ts'
 import type { XY } from './regions.ts'
 import type { World, Action } from './engine.ts'
@@ -145,7 +145,7 @@ function receive(raw:string){
   }
   if(h.falls!==old.falls){clearInput();notify('Recovered at camp')}
   if(h.level!==old.level)notify('Level '+h.level+'! Open Skills.')
-  if(prey!==undefined&&region(w).beasts[prey].spawn)prey=undefined
+  if(prey!==undefined&&!quarry(region(w),prey))prey=undefined
   const position=duel?.fighters.find(f=>f.id===h.id)??h
   if(goal&&!dist(position,goal))goal=undefined
   world=w;update()
@@ -230,7 +230,7 @@ function draw(t:number){
   if(duel)paintArena(c,world,duel,ascii,t)
   else{
     effects=effects.filter(f=>t-f.time<600)
-    paint(c,base,world,v,ascii,t,effects,goal||(prey!==undefined?r.beasts[prey]:undefined))
+    paint(c,base,world,v,ascii,t,effects,goal||quarry(r,prey))
   }
   view=v
 }
@@ -254,7 +254,7 @@ function advance(t:number){
     if(w.tick%50===0)persist()
     update();return
   }
-  if(prey!==undefined&&region(w).beasts[prey].spawn)prey=undefined
+  if(prey!==undefined&&!quarry(region(w),prey))prey=undefined
   if(goal&&dist(goal,h)===0)goal=undefined
   if(h.falls!==fall){clearInput();notify('Recovered at camp. Your progress is safe.')}
   else if(h.level!==lvl){tone(784,.45);notify('Level '+h.level+'! Open Skills to spend a point.')}
@@ -581,8 +581,8 @@ function action(id:string){
   if(id.startsWith('bio-')){biography(Number(id.slice(4)));return}
   if(id.startsWith('pet-')){selectPet(id.slice(4),world);pets();return}
   if(id.startsWith('hunt-')){
-    const b=region(world!).beasts[Number(id.slice(5))]
-    if(b?.boss&&!b.spawn){clearInput();prey=b.id;modal.close();notify('Hunting '+creature(world!,region(world!),b).name)}
+    const b=quarry(region(world!),Number(id.slice(5)))
+    if(b?.boss){clearInput();prey=b.id;modal.close();notify('Hunting '+creature(world!,region(world!),b).name)}
     return
   }
   if(id.startsWith('kit-')&&!session&&world){
@@ -674,7 +674,7 @@ map.addEventListener('click',e=>{
   route=undefined
   const door=gates(world.regions,place.id).find(g=>!dist(g,p))
   if(door){walkTo(door.to);return}
-  const b=place.beasts.find(a=>!a.spawn&&dist(p,a)===0)
+  const b=occupant(place,p)
   if(b){prey=b.id;goal=undefined;notify('Hunting '+creature(world,place,b).name,1000)}
   else if(open(place,p)){goal=p;prey=undefined}
   else notify('Blocked. Use paths and bridges.',1200)
