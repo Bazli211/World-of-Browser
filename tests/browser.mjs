@@ -188,7 +188,7 @@ async function smoke(){
       engine.trial(w,w.heroes[0])
       w.tick=w.regions[0].clock=clock
       key('Escape');await chooseSave(w);click('confirmImport')
-      if(ascii){key('Escape');click('view')}
+      key('Escape');click(q('[data-act="view"]').textContent.includes('ASCII')===!!ascii?'view':'close')
       key('m');click('gate-'+pack.region.id);run(1)
       check((q('#place').textContent==='Crown trial')===(clock===301),'Crossing did not match setup')
       if(clock===301&&ascii){key('Escape');click('home');click('resume')}
@@ -196,9 +196,20 @@ async function smoke(){
       while(q('#place').textContent==='Crown trial'&&limit-->0)run(1)
       const map=q('#map'),box=map.getBoundingClientRect(),entry=pack.link.entry
       check(q('#place').textContent==='Ember Reach'&&map.width===464&&map.height===272,'Stale Vale terrain')
-      map.dispatchEvent(new MouseEvent('click',{clientX:box.left+(entry.x+.5)*box.width/29,clientY:box.top+(entry.y+.5)*box.height/17}))
-      run(5)
-      check(q('#place').textContent==='The Vale','Return gate picked on wrong layer')
+      const back=()=>{
+        map.dispatchEvent(new MouseEvent('click',{clientX:box.left+(entry.x+.5)*box.width/29,clientY:box.top+(entry.y+.5)*box.height/17}))
+        run(1)
+        check(window.intent.travel===pack.link.from,'Return gate picked on wrong layer at '+clock)
+      }
+      back()
+      // At 300 movement is cooling down. A trial starts on 303 and clears travel.
+      if(clock===300){
+        run(1)
+        check(q('#place').textContent==='Crown trial','Expected delayed trial')
+        while(q('#place').textContent==='Crown trial'&&limit-->0)run(1)
+        back()
+      }
+      check(q('#place').textContent==='The Vale','Return journey failed at '+clock)
     }
     const trial=engine.createWorld(70,'Sora',0,0)
     for(const h of trial.heroes.slice(0,2))Object.assign(h,{level:3,points:2,mastery:12})
@@ -238,6 +249,7 @@ async function smoke(){
 }
 // Only the test copy overrides the frame clock. The game script is unchanged.
 const instrumented=html.replace('<script>', '<script>window.requestAnimationFrame=f=>window.gameFrame=f;Math.random=()=>2026/4294967296</script><script>')
+  .replace('const fx=tick(w,input)','window.intent=input;const fx=tick(w,input)')
   .replace('</body>',()=>'<script>('+smoke.toString()+')()</script></body>')
 for(const size of ['1366,768','390,844']){
   const dir=mkdtempSync(join(tmpdir(),'wob-'))
