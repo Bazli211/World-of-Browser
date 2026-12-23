@@ -1,5 +1,5 @@
 // One deterministic 100 ms tick. Positions belong to exactly one local grid.
-import { data, BASE, VALE, spec, species, camp, gates, dist, live, occupant, quarry, key, tile, open, clear, nextStep, neighbours, flood, validatePack, ensure } from './regions.ts'
+import { data, BASE, VALE, spec, species, camp, gates, dist, live, occupant, quarry, inside, tile, open, clear, nextStep, neighbours, flood, validatePack, ensure } from './regions.ts'
 import { factionsIn, elementsIn, affinityOf, bossOf, creature, equipped, pinned } from './extensions.ts'
 import { freshBuild, skillVersion, learn, put, trainingGoal, lookup, available, reach, offensive, bonus, incoming, cast, tactic } from './skills.ts'
 import { willing, dayAt, restPolitics, initialize, newSite, newMember, record, daily, DAY, service, treaty, friction, reconcile, contests, finish } from './civ.ts'
@@ -337,12 +337,17 @@ function reward(w:World,r:Region,h:Hero){
 // Projectiles travel one tile per tick along an integer line. Trees and rocks block sight.
 function line(r:Region,a:XY,b:XY) {
   const steps=dist(a,b),path:XY[]=[]
+  if(steps>6||!inside(r,a)||!inside(r,b))return []
   for(let i=1;i<=steps;i++){
     const p={x:Math.round(a.x+(b.x-a.x)*i/steps),y:Math.round(a.y+(b.y-a.y)*i/steps)}
     if(!clear(r,p))return []
     path.push(p)
   }
   return steps?path:[{x:a.x,y:a.y}]
+}
+// Paths, marks and patches retain their own order and local-clock expiry.
+function atPoint<T extends XY>(r:Region,p:XY,list:T[]){
+  if(list.length&&inside(r,p))return list.find(q=>q.x===p.x&&q.y===p.y)
 }
 function candidates(r:Region,h:Hero,radius?:number){
   return live(r,radius===undefined?undefined:h,radius).sort((a,b)=>dist(a,h)-dist(b,h))
@@ -405,19 +410,23 @@ function technique(w:World,r:Region,h:Hero,a:Action,fx:Effect[]){
   const area=n.effect!=='lance',radius=reach(n)
   const targets=offensive(n)?candidates(r,h,radius).filter(b=>line(r,h,b).length):[]
   if(offensive(n)&&!targets.length)return
+  // Determine all marked cells before spending a cooldown. Storm can hit at
+  // radius three, but its ground effects share Wave's two-tile footprint.
+  const marks:XY[]=[]
+  if(targets.length){
+    if(area){
+      for(let y=Math.max(0,h.y-2);y<=Math.min(r.height-1,h.y+2);y++)
+        for(let x=Math.max(0,h.x-2);x<=Math.min(r.width-1,h.x+2);x++){
+          const p={x,y}
+          if(open(r,p)&&line(r,h,p).length)marks.push(p)
+        }
+    }else marks.push(...line(r,h,targets.find(b=>b.id===a.prey)??targets[0]))
+  }
   const rank=cast(w,h,n),element=affinityOf(w,h)
   fx.push({x:h.x,y:h.y,label:n.name,kind:'burst',tint:element.color})
-  if(!targets.length)return
-  if(area){
-    for(let y=h.y-radius;y<=h.y+radius;y++)for(let x=h.x-radius;x<=h.x+radius;x++){
-      const p={x,y}
-      if(open(r,p)&&dist(h,p)<=2&&line(r,h,p).length)inscribe(r,p,h,element.reaction)
-    }
-  }else{
-    const target=targets.find(b=>b.id===a.prey)??targets[0]
-    const path=line(r,h,target)
-    for(const p of path)inscribe(r,p,h,element.reaction)
-    for(const b of targets)if(path.some(p=>key(r,p)===key(r,b)))impact(w,r,b,h,fx,false,h,rank*4)
+  for(const p of marks)inscribe(r,p,h,element.reaction)
+  if(!area){
+    for(const b of targets)if(atPoint(r,b,marks))impact(w,r,b,h,fx,false,h,rank*4)
     return
   }
   for(const b of targets)impact(w,r,b,h,fx,false,h,rank*3+(n.effect==='storm'?6:0))
@@ -454,9 +463,10 @@ function execute(w:World,r:Region,h:Hero,a:Action,fx:Effect[]){
   }
   if(a.slot!==undefined)technique(w,r,h,a,fx)
   if(a.burst&&h.burst<=w.tick){
+    const hits=candidates(r,h,3).filter(b=>line(r,h,b).length)
     h.burst=w.tick+60
     fx.push({x:h.x,y:h.y,label:'',kind:'burst',tint:affinityOf(w,h).color})
-    for(const b of candidates(r,h,3))if(line(r,h,b).length)impact(w,r,b,h,fx,true)
+    for(const b of hits)impact(w,r,b,h,fx,true)
   }
   if((a.attack||prey)&&h.cooldown<=w.tick){
     const b=prey&&!prey.spawn?prey:candidates(r,h,6).find(b=>line(r,h,b).length)
@@ -504,7 +514,7 @@ function impact(w:World,r:Region,b:Beast,h:Hero,fx:Effect[],burst=false,origin:X
   if(heal)h.hp=Math.min(maxHP(h),h.hp+heal)
   if(effect==='burn'){
     b.burned=r.clock+20;b.source=h.id
-    if(tile(r,b)===',' && !r.patches.some(p=>key(r,p)===key(r,b)))
+    if(tile(r,b)===',' && !atPoint(r,b,r.patches))
       r.patches.push({x:b.x,y:b.y,end:r.clock+35,owner:h.id})
   }else if(effect==='chill'){
     if(b.burned>r.clock){
@@ -522,7 +532,7 @@ function impact(w:World,r:Region,b:Beast,h:Hero,fx:Effect[],burst=false,origin:X
     const p={x:b.x+Math.sign(b.x-origin.x),y:b.y+Math.sign(b.y-origin.y)}
     if(open(r,p)){
       move(b,p)
-      if(b.burned>r.clock&&tile(r,b)===','&&!r.patches.some(v=>key(r,v)===key(r,b)))
+      if(b.burned>r.clock&&tile(r,b)===','&&!atPoint(r,b,r.patches))
         r.patches.push({x:b.x,y:b.y,end:r.clock+35,owner:b.source})
     }
   }
@@ -544,7 +554,7 @@ function nearestHero(w:World,r:Region,b:Beast,actors:Hero[]){
 function monster(w:World,r:Region,b:Beast,fx:Effect[],actors:Hero[]) {
   if(b.spawn){if(r.clock>=b.spawn)spawn(w,r,b);return}
   if(r.clock%5===0) {
-    const f=r.fields.find(v=>key(r,v)===key(r,b))
+    const f=atPoint(r,b,r.fields)
     if(f){
       if(f.kind==='chill'||f.kind==='mud')b.chilled=Math.max(b.chilled,r.clock+12)
       if(f.kind==='root'||f.kind==='mud')b.rooted=Math.max(b.rooted,r.clock+6)
@@ -552,7 +562,7 @@ function monster(w:World,r:Region,b:Beast,fx:Effect[],actors:Hero[]) {
       if(['burn','steam','flare'].includes(f.kind))damage(w,r,b,w.heroes[f.owner-1],f.kind==='flare'?5:2,fx)
       if(b.spawn)return
     }
-    const patch=r.patches.find(p=>key(r,p)===key(r,b))
+    const patch=atPoint(r,b,r.patches)
     const owner=patch?.owner || (b.burned>r.clock?b.source:0)
     if(owner)damage(w,r,b,w.heroes[owner-1],3,fx)
     if(b.spawn)return
@@ -620,9 +630,9 @@ export function tick(w:World,input:Action={},guests=new Map<number,Action>()):Ef
     }
     if(r.bolts.length)r.bolts=r.bolts.filter(bolt=>{
       const h=w.heroes[bolt.owner-1],p=bolt.path.shift()!
-      const target=r.beasts[bolt.target]
-      const b=r.beasts.find(b=>!b.spawn&&key(r,p)===key(r,b))||
-        (!bolt.path.length&&!target.spawn&&dist(target,p)<=1?target:undefined)
+      const target=quarry(r,bolt.target)
+      const b=occupant(r,p)||
+        (!bolt.path.length&&target&&dist(target,p)<=1?target:undefined)
       fx.push({...p,kind:'bolt',tint:affinityOf(w,h).color,label:''})
       if(b)impact(w,r,b,h,fx,false,bolt.origin)
       return !b&&bolt.path.length>0
