@@ -49,7 +49,7 @@ The natural cohort uses only creation, optional setup of Ember Reach, and empty 
 
 ## Release checks
 
-The standalone HTML measures 192,499 bytes. See [candidate notes](roadmap.md) for changes. It remains below 204,800 bytes and has no runtime network dependency.
+The standalone HTML measures 193,385 bytes. See [candidate notes](roadmap.md) for changes. It remains below 204,800 bytes and has no runtime network dependency.
 
 The Wayfarer run is separate from the original soak. Both simulate 960,000 world ticks. The [expansion test](../tests/expansion.mjs) observes skill ranks, checks the equipped slots and requires a recorded cooldown from a successful cast. It includes 960 periodic reloads and 16 side-by-side replays starting while a prerequisite has been learned. The [short tests](../tests/progression.test.mjs) also cover early spending, late installation, forward references, path conflicts, dependency ranks, dormancy and reclamation.
 
@@ -140,3 +140,9 @@ With the worktrees above, run `npm run terrain` independently of `npm run check`
 - [B5](../tests/terrain/pages.test.mjs) compares cold reads, forward and reverse preload, then a single resident page with eviction. Inspect the flood counters and timings printed for each mode. The 1,000-coordinate model has no generated map or global traversal. Both eight-region layouts and a guest travelling during a duel are covered.
 - The [retirement control](../tests/terrain/retirement.test.mjs) runs 24 fresh seeds in each layout for 12,000 ticks per seed, with the new player idle. Check the retiree's location and kills every tick, and the entire world every 600 ticks. These cohorts add 576,000 ticks per engine.
 - Compare five warmed runs of 120 batches × 100 ticks in alternating order. The median per-tick batch cost must stay within 25% of the five-hero v0.4.1 reference. Inspect median, p95 and p99 against v0.5.1 and RC2 separately. The ordinary and day-boundary p95 limits remain 1 ms and 5 ms. Build growth over RC2 is limited to 2,048 bytes for this milestone.
+
+### F05-B.1 · Interrupted combat
+
+With the RC2 checkout above, run `node --test tests/terrain/interrupted.test.mjs` alone or `npm run terrain` for the full suite. Seed 42 places an Air hero at (29,24) and a one-HP target at (31,24). Withhold the page starting at (32,0). Wave, Lance, Burst and a previously launched bolt must all stop at (32,24). The live world must serialize exactly as it did before that tick, including the paid launch cooldown and the last bolt step. Both decoders must accept the save.
+
+Restore the reader and retry the same commands. Compare the effects and full state against uninterrupted RC2, then repeat from the saved interruption point. Check a late target, sequential interceptions, two seats in different regions, a missing intermediate path step, a second reaction read and repeated exceptions. A separate sweep interrupts each terrain read of a combined attack for all four affinities. Keep the original missing-mark case in the suite.

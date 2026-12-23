@@ -11,7 +11,7 @@ export type XY={x:number,y:number}
 export type Pack=Omit<typeof ember,'api'> & {api:1}
 // Only trusted engine code can attach a reader. JSON maps and saves contain rows.
 export const reader=Symbol()
-export type Grid={width:number,height:number,terrain:string[],[reader]?:(x:number,y:number)=>string}
+export type Grid={width:number,height:number,terrain:string[],[reader]?:(x:number,y:number)=>string|undefined}
 export type RegionMap=Grid & {id:string,pack:Pack|null}
 export const spec=(r:RegionMap)=>r.pack?.region??base.region
 export const species=(r:RegionMap,i:number)=>i<base.beasts.length?base.beasts[i]:spec(r).species[i-base.beasts.length]
@@ -33,7 +33,7 @@ function cell(r:Grid,x:number,y:number){
     return t
   }
   const t=read(x,y)
-  ensure(typeof t==='string'&&t.length===1&&'#O~.,:='.includes(t))
+  if(typeof t!=='string'||t.length!==1||!'#O~.,:='.includes(t))throw Error('Invalid or unavailable terrain at '+x+','+y)
   return t
 }
 export const tile=(r:Grid,p:XY)=>inside(r,p)?cell(r,p.x,p.y):'#'

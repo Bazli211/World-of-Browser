@@ -1,5 +1,5 @@
 // One deterministic 100 ms tick. Positions belong to exactly one local grid.
-import { data, BASE, VALE, spec, species, camp, gates, dist, live, occupant, quarry, inside, tile, open, clear, nextStep, neighbours, flood, validatePack, ensure } from './regions.ts'
+import { data, BASE, VALE, spec, species, camp, gates, dist, live, occupant, quarry, reader, inside, tile, open, clear, nextStep, neighbours, flood, validatePack, ensure } from './regions.ts'
 import { factionsIn, elementsIn, affinityOf, bossOf, creature, equipped, pinned } from './extensions.ts'
 import { freshBuild, skillVersion, learn, put, trainingGoal, lookup, available, reach, offensive, bonus, incoming, cast, tactic } from './skills.ts'
 import { willing, dayAt, restPolitics, initialize, newSite, newMember, record, daily, DAY, service, treaty, friction, reconcile, contests, finish } from './civ.ts'
@@ -595,9 +595,38 @@ function monster(w:World,r:Region,b:Beast,fx:Effect[],actors:Hero[]) {
   if(step&&dist(step,camp(r,0))>1&&dist(step,camp(r,1))>1 &&
      !occupant(r,step,b))move(b,step)
 }
+// A reader may fail after another actor, shot or region already acted. Stage
+// a single fixed step and publish only after the last read. Retry the same
+// inputs at the unchanged tick. Complete authored maps need no draft.
+export function tick(w:World,input:Action={},guests=new Map<number,Action>()):Effect[]{
+  if(!w.regions.some(r=>r[reader]))return advance(w,input,guests)
+  const originals=new Map<object,object>()
+  // The mutable save records form a bounded tree. Share immutable definitions
+  // and grids. Map surviving drafts back to the exact objects callers hold,
+  // including entries that moved within an array during the step.
+  function copy(v:any,commit=false):any{
+    if(!v||typeof v!=='object')return v
+    const array=Array.isArray(v)
+    const out=commit?(originals.get(v)??v):(array?[]:{})
+    if(!commit){
+      originals.set(out,v)
+      if(v[reader])out[reader]=v[reader]
+    }else if(array)out.length=v.length
+    else for(const k of Object.keys(out))if(!Object.hasOwn(v,k)&&k!=='terrain')delete out[k]
+    for(const k of Object.keys(v)){
+      if(k==='terrain'||k==='pack'||k==='addons'){
+        if(!commit&&!(k==='terrain'&&v[reader]))out[k]=v[k]
+      }else out[k]=copy(v[k],commit)
+    }
+    return out
+  }
+  const draft=copy(w),fx=advance(draft,input,guests)
+  copy(draft,true)
+  return fx
+}
 // Region clocks slow down together with local creatures, travel and projectiles.
 // Freeze the set of actors before movement so a gate crossing never grants a second turn.
-export function tick(w:World,input:Action={},guests=new Map<number,Action>()):Effect[]{
+function advance(w:World,input:Action,guests:Map<number,Action>):Effect[]{
   w.tick++
   const lead=player(w),view=lead.regionId
   const groups=new Map<string,Hero[]>()
@@ -629,12 +658,15 @@ export function tick(w:World,input:Action={},guests=new Map<number,Action>()):Ef
       if(!duelFor(w,h))execute(w,r,h,action,fx)
     }
     if(r.bolts.length)r.bolts=r.bolts.filter(bolt=>{
-      const h=w.heroes[bolt.owner-1],p=bolt.path.shift()!
+      const h=w.heroes[bolt.owner-1],p=bolt.path[0]
+      // A paid shot waits at its current step if the next page is absent.
+      if(r[reader])tile(r,p)
       const target=quarry(r,bolt.target)
       const b=occupant(r,p)||
-        (!bolt.path.length&&target&&dist(target,p)<=1?target:undefined)
+        (bolt.path.length===1&&target&&dist(target,p)<=1?target:undefined)
       fx.push({...p,kind:'bolt',tint:affinityOf(w,h).color,label:''})
       if(b)impact(w,r,b,h,fx,false,bolt.origin)
+      bolt.path.shift()
       return !b&&bolt.path.length>0
     })
     for(const b of r.beasts)monster(w,r,b,fx,actors)

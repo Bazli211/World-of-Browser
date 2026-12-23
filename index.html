@@ -265,7 +265,7 @@ ensure(t)
 return t
 }
 const t=read(x,y)
-ensure(typeof t==='string'&&t.length===1&&'#O~.,:='.includes(t))
+if(typeof t!=='string'||t.length!==1||!'#O~.,:='.includes(t))throw Error('Invalid or unavailable terrain at '+x+','+y)
 return t
 }
 const tile=(r     ,p   )=>inside(r,p)?cell(r,p.x,p.y):'#'
@@ -1524,7 +1524,7 @@ return {routes,plan,arrive}
 })();
 modules.engine = (() => {
 
-const { data, BASE, VALE, spec, species, camp, gates, dist, live, occupant, quarry, inside, tile, open, clear, nextStep, neighbours, flood, validatePack, ensure } = modules.regions
+const { data, BASE, VALE, spec, species, camp, gates, dist, live, occupant, quarry, reader, inside, tile, open, clear, nextStep, neighbours, flood, validatePack, ensure } = modules.regions
 const { factionsIn, elementsIn, affinityOf, bossOf, creature, equipped, pinned } = modules.extensions
 const { freshBuild, skillVersion, learn, put, trainingGoal, lookup, available, reach, offensive, bonus, incoming, cast, tactic } = modules.skills
 const { willing, dayAt, restPolitics, initialize, newSite, newMember, record, daily, DAY, service, treaty, friction, reconcile, contests, finish } = modules.civ
@@ -2081,6 +2081,29 @@ if(step&&dist(step,camp(r,0))>1&&dist(step,camp(r,1))>1 &&
 !occupant(r,step,b))move(b,step)
 }
 function tick(w      ,input       ={},guests=new Map               ())         {
+if(!w.regions.some(r=>r[reader]))return advance(w,input,guests)
+const originals=new Map               ()
+function copy(v    ,commit=false)    {
+if(!v||typeof v!=='object')return v
+const array=Array.isArray(v)
+const out=commit?(originals.get(v)??v):(array?[]:{})
+if(!commit){
+originals.set(out,v)
+if(v[reader])out[reader]=v[reader]
+}else if(array)out.length=v.length
+else for(const k of Object.keys(out))if(!Object.hasOwn(v,k)&&k!=='terrain')delete out[k]
+for(const k of Object.keys(v)){
+if(k==='terrain'||k==='pack'||k==='addons'){
+if(!commit&&!(k==='terrain'&&v[reader]))out[k]=v[k]
+}else out[k]=copy(v[k],commit)
+}
+return out
+}
+const draft=copy(w),fx=advance(draft,input,guests)
+copy(draft,true)
+return fx
+}
+function advance(w      ,input       ,guests                   )         {
 w.tick++
 const lead=player(w),view=lead.regionId
 const groups=new Map               ()
@@ -2110,12 +2133,14 @@ const action=guests.get(h.id)??(h.mode==='auto'?brain(w,r,h):input)
 if(!duelFor(w,h))execute(w,r,h,action,fx)
 }
 if(r.bolts.length)r.bolts=r.bolts.filter(bolt=>{
-const h=w.heroes[bolt.owner-1],p=bolt.path.shift()
+const h=w.heroes[bolt.owner-1],p=bolt.path[0]
+if(r[reader])tile(r,p)
 const target=quarry(r,bolt.target)
 const b=occupant(r,p)||
-(!bolt.path.length&&target&&dist(target,p)<=1?target:undefined)
+(bolt.path.length===1&&target&&dist(target,p)<=1?target:undefined)
 fx.push({...p,kind:'bolt',tint:affinityOf(w,h).color,label:''})
 if(b)impact(w,r,b,h,fx,false,bolt.origin)
+bolt.path.shift()
 return !b&&bolt.path.length>0
 })
 for(const b of r.beasts)monster(w,r,b,fx,actors)

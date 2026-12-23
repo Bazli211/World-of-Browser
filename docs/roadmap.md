@@ -1,6 +1,6 @@
 # Candidate milestones
 
-F05-B is a review candidate on [ci/wob-f05-b](https://github.com/Bazli211/World-of-Browser/tree/ci/wob-f05-b). Keep main at [0.5.2 RC2](https://github.com/Bazli211/World-of-Browser/commit/f77cda2762687042c23c62124e7ca920f21c0cce) until the owner approves promotion. Use Node 24, the four pinned trees and the [verification commands](verification.md). Run the offline game from index.html. Export before changing builds. Stop hosted rooms and copy their files too. Roll back with the prior HTML, matching host and untouched export. F05-A.1 adds automatic backups for political changes within envelope v3.
+F05-B.1 is a review candidate on [ci/wob-f05-b](https://github.com/Bazli211/World-of-Browser/tree/ci/wob-f05-b). Keep main at [0.5.2 RC2](https://github.com/Bazli211/World-of-Browser/commit/f77cda2762687042c23c62124e7ca920f21c0cce) until the owner approves promotion. Use Node 24, the four pinned trees and the [verification commands](verification.md). Run the offline game from index.html. Export before changing builds. Stop hosted rooms and copy their files too. Roll back with the prior HTML, matching host and untouched export. F05-A.1 adds automatic backups for political changes within envelope v3.
 
 ## F04.2 · Personal title bids and gate transitions
 
@@ -68,7 +68,7 @@ The approved reference is RC2. [Architecture decisions](architecture.md#f05-b--b
 | B4 | Check projectile interception, caster departure, cooldowns, pushes and local fields. Keep the pinned combat definitions and field rules. |
 | B5 | Exercise four page access patterns, cross-read candidate saves in RC2, and enforce the relative timing and build targets in CI. |
 
-The offline file is 192,499 bytes, up 1,076 from RC2. This leaves 12,301 bytes below 200 KiB. The test adapter stores six authored pages for Reedwater. Across all access patterns the complete flood found 3,318 reachable cells in 3,938 reads with a peak queue of 52. With a single resident page, the same pass needed 1,449 loads and 1,448 evictions. This deliberately expensive case tests correctness. Do not use whole-region floods on generated terrain.
+The original B5 file was 192,499 bytes, up 1,076 from RC2. That left 12,301 bytes below 200 KiB. The test adapter stores six authored pages for Reedwater. Across all access patterns the complete flood found 3,318 reachable cells in 3,938 reads with a peak queue of 52. With a single resident page, the same pass needed 1,449 loads and 1,448 evictions. This deliberately expensive case tests correctness. Do not use whole-region floods on generated terrain.
 
 Local Node 24.24.0 sample, five warmed runs. Times are milliseconds per tick. Each batch averages 100 ticks. Runner variation matters, so use the final candidate run for the release decision.
 
@@ -80,3 +80,9 @@ Local Node 24.24.0 sample, five warmed runs. Times are milliseconds per tick. Ea
 | F05-B | 0.01001 | 0.01899 | 0.02634 | 0.02649 | 0.15209 |
 
 The 24-seed comparison reproduced the previous result on both engines. Every retired hero hunted in Reedwater. Single-gate travellers reached x 10 and never crossed. All through-route travellers crossed and reached x 76–78. Revisit this control in F05-D. Generation, persistent large areas and scoped networking remain outside this candidate. To roll back, stop the host and use matching RC2 files and a backed-up world. Keep exports before switching builds.
+
+## F05-B.1 · Interrupted combat (F05-B-REV-01)
+
+The [B5 review target](https://github.com/Bazli211/World-of-Browser/commit/5f8b5694840554515a8cd1dbdda3a39bfa82d09f) could commit cooldowns, mastery and field marks before an Air push reached an unavailable page. An interrupted bolt could leave an empty path rejected by save validation. This was reproduced with the optional reader. Existing authored worlds use validated rows.
+
+The [tick boundary](architecture.md#f05-b1--retry-a-failed-terrain-read-at-the-tick-boundary) now protects the entire step when a reader is attached. [Recovery checks](verification.md#f05-b1--interrupted-combat) exercise both immediate and save-based retries. The standalone HTML measures 193,385 bytes, up 886 from B5 and 1,962 from RC2. This leaves 86 bytes of the F05-B allocation and 11,415 bytes below 200 KiB. F05-C and release approval remain separate decisions.
