@@ -11,7 +11,7 @@ export type XY={x:number,y:number}
 export type Pack=Omit<typeof ember,'api'> & {api:1}
 // Only trusted engine code can attach a reader. JSON maps and saves contain rows.
 export const reader=Symbol()
-export type Ground={readonly ready:boolean,invalidate?:()=>void,same:(to:XY,from?:XY)=>boolean,reserve:readonly number[]}
+export type Ground={readonly ready:boolean,invalidate?:()=>void,objective?:XY,step:(start:XY,end:XY,blocked?:(q:XY)=>boolean)=>XY|undefined,same:(to:XY,from?:XY)=>boolean,reserve:readonly number[]}
 export type Provider=((x:number,y:number)=>string|undefined)&{ground?:Ground}
 export type Grid={width:number,height:number,terrain:string[],[reader]?:Provider}
 export type RegionMap=Grid & {id:string,pack:Pack|null}
@@ -91,7 +91,9 @@ export function flood(r:Grid,start:XY,end?:XY,stats?:{peak:number}){
   }
   return {seen,step:undefined}
 }
-export function nextStep(r:Grid,start:XY,end:XY):XY|undefined {
+export function nextStep(r:Grid,start:XY,end:XY,blocked?:(q:XY)=>boolean):XY|undefined {
+  const index=ground(r)
+  if(index)return index.step(start,end,blocked)
   if(!open(r,end)||!open(r,start)||!dist(start,end))return
   // A clear horizontal-then-vertical walk is the first shortest path in
   // neighbours() order. Most short pursuits need no queue at all.

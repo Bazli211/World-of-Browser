@@ -401,11 +401,21 @@ function brain(w:World,r:Region,h:Hero):Action{
   if(duelFor(w,h))return {}
   if(w.tick>=h.nextTrip&&!h.journey&&w.regions.length>1)plan(w,h)
   if(h.journey)return {travel:h.journey,attack:true}
+  const goal=ground(r)?.objective
+  if(goal&&reachable(r,goal,h)){
+    if(dist(h,goal))return {goal,attack:true}
+    h.nextTrip=w.tick+1
+  }
   if(r.clock%24!==h.id%24)return {}
   const retreat=h.persona==='Warden'?.50:h.persona==='Hunter'?.23:.32
-  if(h.hp<maxHP(h)*retreat||atCamp(r,h)&&h.hp<maxHP(h)*.85)return {goal:camp(r,h.homeCamp),attack:true}
+  if(h.hp<maxHP(h)*retreat||atCamp(r,h)&&h.hp<maxHP(h)*.85){
+    const home=camp(r,h.homeCamp)
+    if(reachable(r,home,h))return {goal:home,attack:true}
+  }
   const enemies=candidates(r,h)
-  return {prey:enemies[0]?.id,attack:true,slot:enemies.length?tactic(w,h,dist(h,enemies[0])):undefined,burst:enemies.filter(b=>dist(h,b)<=3).length>=2}
+  const target=ground(r)?enemies.find(b=>reachable(r,b,h)||h.cooldown<=w.tick&&line(r,h,b).length):enemies[0]
+  if(!target)return {attack:true}
+  return {prey:target.id,attack:true,slot:tactic(w,h,dist(h,target)),burst:enemies.filter(b=>dist(h,b)<=3).length>=2}
 }
 function move(p:XY,target:XY){p.x=target.x;p.y=target.y}
 function technique(w:World,r:Region,h:Hero,a:Action,fx:Effect[]){
@@ -441,6 +451,7 @@ function execute(w:World,r:Region,h:Hero,a:Action,fx:Effect[]){
   const prey=quarry(r,a.prey)
   const gate=a.travel?gates(w.regions,r.id).find(g=>g.to===a.travel):undefined
   if(h.move<=w.tick){
+    const blocked=ground(r)?(q:XY)=>!!occupant(r,q):undefined
     let step:XY|undefined
     if(a.dx||a.dy){
       const dx=a.dx||0,dy=a.dy||0
@@ -456,9 +467,10 @@ function execute(w:World,r:Region,h:Hero,a:Action,fx:Effect[]){
         announce(w,h.name+' crossed into '+spec(dest).name+'.')
         return
       }
-      step=nextStep(r,h,gate)
-    }else if(prey&&(dist(h,prey)>5||!line(r,h,prey).length))step=nextStep(r,h,prey)
-    else if(a.goal)step=nextStep(r,h,a.goal)
+      step=nextStep(r,h,gate,blocked)
+    }else if(prey&&(dist(h,prey)>5||!line(r,h,prey).length))
+      step=nextStep(r,h,prey,ground(r)?q=>!!occupant(r,q,prey):undefined)
+    else if(a.goal)step=nextStep(r,h,a.goal,blocked)
     if(step){
       h.face=Math.sign(step.x-h.x)||h.face
       move(h,step)
@@ -593,7 +605,7 @@ function monster(w:World,r:Region,b:Beast,fx:Effect[],actors:Hero[]) {
   if(b.move>r.clock||b.rooted>r.clock)return
   b.move=r.clock+creature(w,r,b).speed*(b.chilled>r.clock?2:1)
   let step:XY|undefined
-  if(victim)step=nextStep(r,b,victim)
+  if(victim)step=nextStep(r,b,victim,ground(r)?q=>!!occupant(r,q,b):undefined)
   else{
     const options=neighbours(r,b)
     step=options[random(r,options.length)]

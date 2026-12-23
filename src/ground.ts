@@ -208,7 +208,50 @@ export function prepareGround(p:Plan,version:number,entry:XY,required:XY[],sourc
       return false
     }catch(e){error=true;throw e}
   }
-  return {key,slice,component,same,stats,reserve,
+  // Future interaction sites can be solid or stand across a barrier. The
+  // caller supplies range and the legal line/occupancy rule for the action.
+  function approach(from:XY,target:XY,radius:number,legal:(q:XY)=>boolean){
+    ensure(Number.isInteger(radius)&&radius>=0&&radius<=6&&inside(grid,target))
+    for(let y=target.y-radius;y<=target.y+radius;y++)
+      for(let x=target.x-radius;x<=target.x+radius;x++){
+        const q={x,y}
+        if(same(q,from)&&legal(q))return q
+      }
+  }
+  // Local steering only. Re-evaluate transient occupancy on each attempt.
+  // No route or failed search can survive a terrain revision or a lost tick.
+  function step(start:XY,end:XY,blocked?:(q:XY)=>boolean){
+    if(!same(end,start)||start.x===end.x&&start.y===end.y)return
+    const origin=start.y*w+start.x,target=end.y*w+end.x
+    const first=new Map([[origin,origin]])
+    const point=(i:number)=>({x:i%w,y:Math.floor(i/w)})
+    const dx=Math.sign(end.x-start.x),dy=Math.sign(end.y-start.y)
+    const allowed=(q:XY)=>open(grid,q)&&(!blocked||!blocked(q))
+    // Fast axis-aligned steering has a fixed lookahead.
+    if((!dx||!dy)&&Math.abs(end.x-start.x)+Math.abs(end.y-start.y)<=96){
+      let x=start.x,y=start.y
+      while(x!==end.x||y!==end.y){
+        x+=dx;y+=dy
+        if(!allowed({x,y}))break
+        if(x===end.x&&y===end.y)return {x:start.x+dx,y:start.y+dy}
+      }
+    }
+    let best=origin,distance=Math.abs(end.x-start.x)+Math.abs(end.y-start.y)
+    for(const [i,via] of first){
+      for(const j of [i+1,i-1,i+w,i-w]){
+        if(j<0||j>=w*h||first.has(j)||Math.abs(i%w-j%w)+Math.abs(Math.floor(i/w)-Math.floor(j/w))!==1)continue
+        const q=point(j)
+        if(!allowed(q))continue
+        const hop=i===origin?j:via
+        if(j===target)return point(hop)
+        first.set(j,hop)
+        const d=Math.abs(q.x-end.x)+Math.abs(q.y-end.y)
+        if(d<distance){distance=d;best=hop}
+        if(first.size===4096)return best===origin?undefined:point(best)
+      }
+    }
+  }
+  return {key,slice,component,same,step,approach,stats,reserve,
     invalidate(){discarded=true},
     get ready(){return !discarded&&!error&&cursor===count*2},
     get progress(){return {completed:cursor,total:count*2,failed:error||discarded}}}

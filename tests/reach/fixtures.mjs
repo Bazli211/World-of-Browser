@@ -1,6 +1,7 @@
 import {createWorld} from '../../src/engine.ts'
 import {reader} from '../../src/regions.ts'
-import {backing,plan} from '../../tools/f05c/region.mjs'
+import {prepareGround} from '../../src/ground.ts'
+import {backing,plan,page,cell} from '../../tools/f05c/region.mjs'
 
 export function air(limit){
   const p=plan(21,1000),w=createWorld(21,'Ira',0,3),r=w.regions[0]
@@ -25,8 +26,6 @@ export function shapes(){
   return rows
 }
 
-import {prepareGround} from '../../src/ground.ts'
-import {page,cell} from '../../tools/f05c/region.mjs'
 export const points=p=>p.sites.map(([,x,y])=>({x,y}))
 export const prepare=(p,mode='sparse',order,read=(x,y)=>cell(p,x,y),source=(x,y)=>page(p,x,y))=>
   prepareGround(p,1,points(p)[0],points(p),source,read,mode,order)

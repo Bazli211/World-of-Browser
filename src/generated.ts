@@ -9,7 +9,7 @@ import type {XY} from './regions.ts'
 
 export function stageRegion(w:World,old:Region,terrain:{
   seed:number,version:number,revision:number,width:number,height:number,
-  entry:XY,sites:XY[],page:(x:number,y:number)=>Uint8Array|undefined,
+  entry:XY,sites:XY[],objective?:XY,page:(x:number,y:number)=>Uint8Array|undefined,
   read:(x:number,y:number)=>string|undefined
 },initial=false){
   const i=w.regions.indexOf(old),at=w.tick
@@ -20,6 +20,7 @@ export function stageRegion(w:World,old:Region,terrain:{
   const required=[...sites,...spec(r).camps,...gates(w.regions,r.id),...bossesIn(w,r),
     ...residents,...r.beasts.filter(b=>!b.spawn)]
   const index=prepareGround({id:r.id,width,height,version,seed},revision,entry,required,page,read)
+  if(terrain.objective)Object.assign(index,{objective:{...terrain.objective}})
   r[reader]=Object.assign((x:number,y:number)=>read(x,y),{ground:index})
   let failed=false
   return {

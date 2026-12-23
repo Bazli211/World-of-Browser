@@ -314,7 +314,9 @@ queue[tail++]=n
 }
 return {seen,step:undefined}
 }
-function nextStep(r ,start ,end ) {
+function nextStep(r ,start ,end ,blocked ) {
+const index=ground(r)
+if(index)return index.step(start,end,blocked)
 if(!open(r,end)||!open(r,start)||!dist(start,end))return
 const dx=Math.sign(end.x-start.x),dy=Math.sign(end.y-start.y)
 for(let x=start.x;x!==end.x;x+=dx)if(!walk(r,x+dx,start.y))return flood(r,start,end).step
@@ -1475,21 +1477,24 @@ return {ring,duelFor,challenge,validateDuels,fight}
 modules.exploration = (() => {
 
 const { creature } = modules.extensions
-const { gates, live } = modules.regions
-function routes(w ,from ){
-const paths=new Map([[from,{first:'',distance:0}]])
+const { gates, live, reachable } = modules.regions
+function routes(w ,from ,start ){
+const paths=new Map([[from,{first:'',distance:0,entry:start}]])
 for(const [id,path] of paths){
 for(const exit of gates(w.regions,id)){
-if(!paths.has(exit.to))paths.set(exit.to,{first:path.first||exit.to,distance:path.distance+1})
+if(paths.has(exit.to))continue
+const here=w.regions.find(r=>r.id===id) ,dest=w.regions.find(r=>r.id===exit.to)
+if(reachable(here,exit,path.entry)&&reachable(dest,exit.arrival))
+paths.set(exit.to,{first:path.first||exit.to,distance:path.distance+1,entry:exit.arrival})
 }
 }
 return paths
 }
-function preference(w ,h ,r ,distance ){
+function preference(w ,h ,r ,distance ,entry ){
 const home=r.controller===h.faction
 const work=h.contract?.place===r.id?3:0
 if(h.persona==='Hunter'){
-const prey=live(r).reduce((sum,b)=>sum+creature(w,r,b).xp,0)
+const prey=live(r).reduce((sum,b)=>sum+(reachable(r,b,entry)?creature(w,r,b).xp:0),0)
 return work+Math.min(4,prey/70)-distance/4
 }
 if(h.persona==='Warden')return work+(home?0:3)-r.influence[h.faction]/5-distance/4
@@ -1497,7 +1502,8 @@ return work/2+Math.min(distance,3)/2
 }
 function plan(w ,h ){
 const memory=h.exploration
-const paths=routes(w,h.regionId)
+const paths=routes(w,h.regionId,h)
+if(!paths.has(memory.target))memory.target=''
 let high=-Infinity
 for(const r of w.regions){
 const route=paths.get(r.id)
@@ -1505,7 +1511,7 @@ if(!route?.distance)continue
 const index=memory.recent.indexOf(r.id)
 const last=memory.stays.find(s=>s.id===r.id)
 const partner=h.life.ties.some(t=>t.hunts>t.losses+t.wins&&w.heroes[t.id-1].regionId===r.id&&w.heroes[t.id-1].mode!=='dormant')
-const rating=preference(w,h,r,route.distance)+(partner?1:0)+(h.life.goal==='Defend territory'&&r.controller!==h.faction?2:0)
+const rating=preference(w,h,r,route.distance,route.entry)+(partner?1:0)+(h.life.goal==='Defend territory'&&r.controller!==h.faction?2:0)
 const score=index<0?1e12+rating:!last?1e11+rating:(w.tick-last.at)/600+rating-route.distance/2
 if(score>high){high=score;memory.target=r.id}
 }
@@ -1520,7 +1526,7 @@ if(!memory.target){
 memory.stays=memory.stays.filter(s=>s.id!==h.regionId)
 memory.stays.push({id:h.regionId,at:w.tick})
 }
-h.journey=memory.target?routes(w,h.regionId).get(memory.target)?.first??'':''
+h.journey=memory.target?routes(w,h.regionId,h).get(memory.target)?.first??'':''
 }
 
 return {routes,plan,arrive}
@@ -1893,11 +1899,21 @@ if(ready(w,h)&&r.clock%50===h.id&&(!ruler||willing(w,h,ruler)))trial(w,h)
 if(duelFor(w,h))return {}
 if(w.tick>=h.nextTrip&&!h.journey&&w.regions.length>1)plan(w,h)
 if(h.journey)return {travel:h.journey,attack:true}
+const goal=ground(r)?.objective
+if(goal&&reachable(r,goal,h)){
+if(dist(h,goal))return {goal,attack:true}
+h.nextTrip=w.tick+1
+}
 if(r.clock%24!==h.id%24)return {}
 const retreat=h.persona==='Warden'?.50:h.persona==='Hunter'?.23:.32
-if(h.hp<maxHP(h)*retreat||atCamp(r,h)&&h.hp<maxHP(h)*.85)return {goal:camp(r,h.homeCamp),attack:true}
+if(h.hp<maxHP(h)*retreat||atCamp(r,h)&&h.hp<maxHP(h)*.85){
+const home=camp(r,h.homeCamp)
+if(reachable(r,home,h))return {goal:home,attack:true}
+}
 const enemies=candidates(r,h)
-return {prey:enemies[0]?.id,attack:true,slot:enemies.length?tactic(w,h,dist(h,enemies[0])):undefined,burst:enemies.filter(b=>dist(h,b)<=3).length>=2}
+const target=ground(r)?enemies.find(b=>reachable(r,b,h)||h.cooldown<=w.tick&&line(r,h,b).length):enemies[0]
+if(!target)return {attack:true}
+return {prey:target.id,attack:true,slot:tactic(w,h,dist(h,target)),burst:enemies.filter(b=>dist(h,b)<=3).length>=2}
 }
 function move(p ,target ){p.x=target.x;p.y=target.y}
 function technique(w ,r ,h ,a ,fx ){
@@ -1931,6 +1947,7 @@ if(atCamp(r,h)&&r.clock%5===0)h.hp=Math.min(maxHP(h),h.hp+10)
 const prey=quarry(r,a.prey)
 const gate=a.travel?gates(w.regions,r.id).find(g=>g.to===a.travel):undefined
 if(h.move<=w.tick){
+const blocked=ground(r)?(q )=>!!occupant(r,q):undefined
 let step
 if(a.dx||a.dy){
 const dx=a.dx||0,dy=a.dy||0
@@ -1946,9 +1963,10 @@ remember(h,'Visited '+spec(dest).name+' on day '+day(w))
 announce(w,h.name+' crossed into '+spec(dest).name+'.')
 return
 }
-step=nextStep(r,h,gate)
-}else if(prey&&(dist(h,prey)>5||!line(r,h,prey).length))step=nextStep(r,h,prey)
-else if(a.goal)step=nextStep(r,h,a.goal)
+step=nextStep(r,h,gate,blocked)
+}else if(prey&&(dist(h,prey)>5||!line(r,h,prey).length))
+step=nextStep(r,h,prey,ground(r)?q=>!!occupant(r,q,prey):undefined)
+else if(a.goal)step=nextStep(r,h,a.goal,blocked)
 if(step){
 h.face=Math.sign(step.x-h.x)||h.face
 move(h,step)
@@ -2081,7 +2099,7 @@ return
 if(b.move>r.clock||b.rooted>r.clock)return
 b.move=r.clock+creature(w,r,b).speed*(b.chilled>r.clock?2:1)
 let step
-if(victim)step=nextStep(r,b,victim)
+if(victim)step=nextStep(r,b,victim,ground(r)?q=>!!occupant(r,q,b):undefined)
 else{
 const options=neighbours(r,b)
 step=options[random(r,options.length)]
