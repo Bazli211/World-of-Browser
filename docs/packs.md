@@ -79,3 +79,7 @@ F04.3 reserves no new API number. The [prototype](../tools/geography.mjs) pairs 
 ### Reedwater camera fixture
 
 [Reedwater](../content/packs/reedwater.json) is a standalone 80 × 48 API 1 example. It needs only wob.base version 1. The Vale exit is (10,10), distinct from Ember Reach. The destination gate is (3,24). Three road crossings link both banks. All positions use zero-based region coordinates, including pointer targets. Camera dimensions never restrict pack geometry. Run `node tools/pack.mjs content/packs/ember.json content/packs/reedwater.json` to validate coexistence.
+
+### F05-B · Terrain boundaries
+
+Keep API 1 row strings, region-wide coordinates and existing dimensions. Gates, camps, beasts and boss lairs use the same validated tiles. A bridge remains walkable. Water blocks walking and lets ordinary bolts pass. Crossing x 31 to 32 or x 63 to 64 requires no extra pair of gates or duplicate spawn. Do not split layout rows into pages or add a reader property. The optional test reader cannot be supplied by a JSON pack. Use the [terrain checks](verification.md#f05-b-terrain-comparison) when testing engine changes.

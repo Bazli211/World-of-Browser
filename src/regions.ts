@@ -59,7 +59,7 @@ export function neighbours(r:Grid,p:XY){
   return [{x:p.x+1,y:p.y},{x:p.x-1,y:p.y},{x:p.x,y:p.y+1},{x:p.x,y:p.y-1}].filter(a=>open(r,a))
 }
 // Each pass visits at most width × height cells. The same flood fill validates pack connectivity.
-export function flood(r:Grid,start:XY,end?:XY){
+export function flood(r:Grid,start:XY,end?:XY,stats?:{peak:number}){
   // Grid dimensions are bounded at import. Queue cell numbers instead of
   // constructing four coordinate objects for every visited tile.
   const width=r.width,count=width*r.height
@@ -70,6 +70,7 @@ export function flood(r:Grid,start:XY,end?:XY){
   let head=0,tail=1
   queue[0]=origin;seen[origin]=1
   while(head<tail){
+    if(stats)stats.peak=Math.max(stats.peak,tail-head)
     const p=queue[head++]
     for(const delta of offsets){
       const n=p+delta

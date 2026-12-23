@@ -20,16 +20,19 @@ The long run recorded 21,228 former-hero kills. The new hero stayed idle at leve
 
 ## Reproducing WOB-F04.1
 
-Read [the evidence, limitations and seed tables](civilizations.md). Use separate v0.4.1, v0.5.0 and v0.5.1 worktrees to generate authentic saves and compare the runtimes. CI pins all three revisions and compares the output of the fresh cohort byte for byte. From the repository root run the following in a POSIX shell.
+Read [the evidence, limitations and seed tables](civilizations.md). Use separate v0.4.1, v0.5.0 and v0.5.1 worktrees to generate authentic saves and compare the runtimes. Use a fourth worktree for the approved RC2 terrain reference. CI pins all four revisions and compares the output of the fresh cohort byte for byte. From the repository root run the following in a POSIX shell.
 
 ```sh
 git worktree add --detach ../wob-041 0c00c9b000f6cf9e342e476c73b9a56c3e3b31f3
 git worktree add --detach ../wob-050 020f9a8c018d529bcc8249bcc50911caea7591ff
 git worktree add --detach ../wob-051 b77bdacbe057774e45246cea8ce9d38b62bcc998
+git worktree add --detach ../wob-rc2 f77cda2762687042c23c62124e7ca920f21c0cce
+export WOB_RC2=../wob-rc2
 export WOB_PIN=../wob-051
 export WOB_BASELINE=../wob-041
 export WOB_PREVIOUS=../wob-050
 npm run check
+npm run terrain
 npm run test:simulation
 node tests/civilizations.mjs observed.json
 cmp docs/civilizations.json observed.json
@@ -46,7 +49,7 @@ The natural cohort uses only creation, optional setup of Ember Reach, and empty 
 
 ## Release checks
 
-The standalone HTML measures 191,423 bytes. See [candidate notes](roadmap.md) for changes. It remains below 204,800 bytes and has no runtime network dependency.
+The standalone HTML measures 192,499 bytes. See [candidate notes](roadmap.md) for changes. It remains below 204,800 bytes and has no runtime network dependency.
 
 The Wayfarer run is separate from the original soak. Both simulate 960,000 world ticks. The [expansion test](../tests/expansion.mjs) observes skill ranks, checks the equipped slots and requires a recorded cooldown from a successful cast. It includes 960 periodic reloads and 16 side-by-side replays starting while a prerequisite has been learned. The [short tests](../tests/progression.test.mjs) also cover early spending, late installation, forward references, path conflicts, dependency ranks, dormancy and reclamation.
 
@@ -126,3 +129,14 @@ Run `node --test tests/camera.test.mjs tests/game.test.mjs` for the replay, trav
 Run `node --test tests/rollback.test.mjs tests/host.test.mjs` for the storage failures and file conflicts. With the historical checkouts above, run `node tests/rollback.mjs` or `npm run civ:extended`. The pinned 0.5.1 engine regenerates the two-seat seed 42 fixture at tick 1,800, including both commissioned captains. The 0.5.0 and 0.5.1 HTML readers each import their exact original JSON after Continue plus autosave, pause and blur. Each old host restarts on a copy of its backup and advances an identical tick.
 
 The Chrome suite starts a fresh copy of the candidate HTML in the disposable profile, seeds the old pair before boot and compares the downloaded file with the pinned original, including trailing whitespace. Windows runs it on the extracted build. The simulated faults cover blocked reads, full storage, truncation, interruption between writes, corrupt slots, concurrent file changes, conflicts, retry and later imports. Physical power loss and cross-device LAN play are outside these checks.
+
+## F05-B terrain comparison
+
+With the worktrees above, run `npm run terrain` independently of `npm run check`. CI uses `.rc2` for the reference. The comparison loads the released and candidate modules separately and checks the original engine digest. The suite also checks that skill, arena, field, save, host and bundled pack sources remain identical to RC2.
+
+- [B0](../tests/terrain/baseline.test.mjs) captures both seats' inputs and compares ordered effects and world state at each scripted tick. An intentional mismatch exercises the diagnostic. Candidate reloads are also read back by the uninterrupted reference's decoder.
+- [B1](../tests/terrain/reads.test.mjs) and [B2](../tests/terrain/movement.test.mjs) compare all three authored grids, both directions of every Reedwater seam, bounds, shortest-path ties, boss placement, packed spawns and retries. Replay seed 42 with Arden, race 0, affinity 0 and Reedwater. Issue 12 travel commands to the fen, 146 east attacks, 146 west attacks and one travel command to Vale. Expect 15 kills, level 4 and (10,10) at tick 305. This uses direct movement. The existing camera replay uses a destination.
+- [B3](../tests/terrain/actors.test.mjs) checks live occupancy, targeting ties, dormant and reclaimed heroes, distant prey and synchronized seat transfers. [B4](../tests/terrain/effects.test.mjs) checks blocked lines, a moving target, owner departure, overlapping occupants, combos, damage timing, clipping, expiry and reloads.
+- [B5](../tests/terrain/pages.test.mjs) compares cold reads, forward and reverse preload, then a single resident page with eviction. Inspect the flood counters and timings printed for each mode. The 1,000-coordinate model has no generated map or global traversal. Both eight-region layouts and a guest travelling during a duel are covered.
+- The [retirement control](../tests/terrain/retirement.test.mjs) runs 24 fresh seeds in each layout for 12,000 ticks per seed, with the new player idle. Check the retiree's location and kills every tick, and the entire world every 600 ticks. These cohorts add 576,000 ticks per engine.
+- Compare five warmed runs of 120 batches × 100 ticks in alternating order. The median per-tick batch cost must stay within 25% of the five-hero v0.4.1 reference. Inspect median, p95 and p99 against v0.5.1 and RC2 separately. The ordinary and day-boundary p95 limits remain 1 ms and 5 ms. Build growth over RC2 is limited to 2,048 bytes for this milestone.

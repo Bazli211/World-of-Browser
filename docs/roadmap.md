@@ -1,6 +1,6 @@
 # Candidate milestones
 
-Each change has an independent branch run. Keep main at [0.5.1](https://github.com/Bazli211/World-of-Browser/commit/b77bdacbe057774e45246cea8ce9d38b62bcc998) pending owner approval. Use Node 24, the three pinned trees and the [verification commands](verification.md). Run the offline game from index.html. Export before changing builds. Stop hosted rooms and copy their files too. Roll back with the prior HTML, matching host and untouched export. F05-A.1 adds automatic backups for political changes within envelope v3.
+F05-B is a review candidate on [ci/wob-f05-b](https://github.com/Bazli211/World-of-Browser/tree/ci/wob-f05-b). Keep main at [0.5.2 RC2](https://github.com/Bazli211/World-of-Browser/commit/f77cda2762687042c23c62124e7ca920f21c0cce) until the owner approves promotion. Use Node 24, the four pinned trees and the [verification commands](verification.md). Run the offline game from index.html. Export before changing builds. Stop hosted rooms and copy their files too. Roll back with the prior HTML, matching host and untouched export. F05-A.1 adds automatic backups for political changes within envelope v3.
 
 ## F04.2 · Personal title bids and gate transitions
 
@@ -45,12 +45,38 @@ In the basic two-region experiment retired Arden visited and hunted in Reedwater
 
 **Budget.** HTML 188,866 bytes (184.44 KiB), up 1,639 bytes for the camera and 2,781 cumulatively. This leaves 15,934 bytes under the cap. Reserve 2 KiB provisionally for F05-B query adapters and remeasure before generation. In five warm matched runs, per-tick batch median / p95 / p99 were 0.01046 / 0.01728 / 0.02272 ms versus 0.01060 / 0.01630 / 0.02003 on 0.5.1. Daily p95 was 0.12497 ms. These CPU timings exclude presentation. Browser logs separately record 60 frames with forced pixel readback. They are diagnostics on headless runners.
 
-### Following stages, outside this candidate
+### After terrain access
 
-F05-B bounded world queries → C generation and edge contracts → D distant autonomy and routing → E sparse persistence and discovery → F hosted large worlds → G playable geography release. Keep rune forging, techniques, teaching, wardrobe and optional story content separate. No changes to blade values, pack APIs, combat balance or production transport in this camera slice.
+F05-C generation and edge contracts → D distant autonomy and routing → E sparse persistence and discovery → F hosted large worlds → G playable geography release. Keep rune forging, techniques, teaching, wardrobe and optional story content separate. No changes to blade values, pack APIs, combat balance or production transport in this camera slice.
 
 ## F05-A.1 · Automatic rollback protection (0.5.2 RC2)
 
 RC1 could rotate away both readable 0.5.1 snapshots after Continue and one more save. A hosted room with a changed political schema kept its envelope version and bypassed the backup. RC2 separates browser write locations and compares both versions for hosted migrations. See [browser recovery](../README.md#returning-to-an-earlier-version), [room recovery](hosting.md#civilizations-and-upgrades) and [failure tests](verification.md#upgrade-and-rollback).
 
 The offline build measures 191,423 bytes, up 2,557 from RC1. It leaves 13,377 bytes under the limit. No balance, AI or simulation code changes. The 24-seed owner review found a river crossing in 0 of 24 single-gate worlds and 24 of 24 through-routes. Preserve the single-gate comparison for F05-D when evaluating exploration goals inside regions.
+
+## F05-B · Bounded terrain access
+
+The approved reference is RC2. [Architecture decisions](architecture.md#f05-b--bounded-terrain-access) and [reproduction steps](verification.md#f05-b-terrain-comparison) describe the query contract. Review each stage independently.
+
+| Stage | Change and acceptance evidence |
+| --- | --- |
+| B0 | Compare RC2 state and ordered effects at each scripted tick. Verify mismatch diagnostics, two 305-tick returns and eight projectile reloads. |
+| B1 | Guard points and keys before reads. Separate walking and sight. An intermediate run measured 38.9% overhead against the matched roster even though the absolute timing checks passed. |
+| B2 | Reuse validated coordinates inside paths and avoid computing both keys for every movement collision. All 352 directed crossings, gate checks, spawn order and retry clocks matched. The next branch run measured 18.8% overhead. |
+| B3 | Share live position and prey queries across actors and click selection. Preserve turn ownership, target ties, dormancy and reclamation. |
+| B4 | Check projectile interception, caster departure, cooldowns, pushes and local fields. Keep the pinned combat definitions and field rules. |
+| B5 | Exercise four page access patterns, cross-read candidate saves in RC2, and enforce the relative timing and build targets in CI. |
+
+The offline file is 192,499 bytes, up 1,076 from RC2. This leaves 12,301 bytes below 200 KiB. The test adapter stores six authored pages for Reedwater. Across all access patterns the complete flood found 3,318 reachable cells in 3,938 reads with a peak queue of 52. With a single resident page, the same pass needed 1,449 loads and 1,448 evictions. This deliberately expensive case tests correctness. Do not use whole-region floods on generated terrain.
+
+Local Node 24.24.0 sample, five warmed runs. Times are milliseconds per tick. Each batch averages 100 ticks. Runner variation matters, so use the final candidate run for the release decision.
+
+| Engine | Batch median | Batch p95 | Batch p99 | Ordinary p95 | Day p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| v0.4.1 matched roster | 0.00984 | 0.01639 | 0.02565 | 0.02535 | 0.02797 |
+| v0.5.1 | 0.01071 | 0.01875 | 0.02757 | 0.02832 | 0.17980 |
+| RC2 | 0.01065 | 0.02116 | 0.02709 | 0.02850 | 0.16410 |
+| F05-B | 0.01001 | 0.01899 | 0.02634 | 0.02649 | 0.15209 |
+
+The 24-seed comparison reproduced the previous result on both engines. Every retired hero hunted in Reedwater. Single-gate travellers reached x 10 and never crossed. All through-route travellers crossed and reached x 76–78. Revisit this control in F05-D. Generation, persistent large areas and scoped networking remain outside this candidate. To roll back, stop the host and use matching RC2 files and a backed-up world. Keep exports before switching builds.

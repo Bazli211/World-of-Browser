@@ -288,7 +288,7 @@ function neighbours(r     ,p   ){
 if(!inside(r,p))return []
 return [{x:p.x+1,y:p.y},{x:p.x-1,y:p.y},{x:p.x,y:p.y+1},{x:p.x,y:p.y-1}].filter(a=>open(r,a))
 }
-function flood(r     ,start   ,end    ){
+function flood(r     ,start   ,end    ,stats               ){
 const width=r.width,count=width*r.height
 ensure(width<=80&&r.height<=48&&count<=65536&&open(r,start)&&(!end||open(r,end)),'Invalid legacy queue bounds.')
 const origin=key(r,start),target=end?key(r,end):-1
@@ -297,6 +297,7 @@ const offsets=[1,-1,width,-width]
 let head=0,tail=1
 queue[0]=origin;seen[origin]=1
 while(head<tail){
+if(stats)stats.peak=Math.max(stats.peak,tail-head)
 const p=queue[head++]
 for(const delta of offsets){
 const n=p+delta

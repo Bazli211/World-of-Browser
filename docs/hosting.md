@@ -86,3 +86,9 @@ Both seats still receive complete snapshots. The server uses level-one gzip when
 The live host still serves complete snapshots and built-in maps via wob-coop-2. Its input parser uses a coarse 0–79 limit on both axes. Actual movement uses the active grid. Do not raise this bound to enable large maps. The [view prototype](roadmap.md) is separate. It needs capability negotiation, per-seat discovery, validated static definitions and a full resync path before adoption. Older hosts and clients should stay paired.
 
 The F05-A camera follows each seat locally. Zoom, bars and arena layout are presentation state. A tap sends the existing world-space goal, gate destination or prey identity. Reedwater is an offline fixture. No extra map, seat or view protocol is accepted by the live host.
+
+### F05-B · Shared terrain rules
+
+Both seats still submit commands to the host. The server checks the envelope and the simulation resolves movement, prey, range, sight and impacts against the actor's current region. The host continues to send whole snapshots. There is no new coordinate format, transport negotiation, pack installation flow or room schema. Browser zoom and camera offsets never enter a world command.
+
+The [two-seat checks](../tests/terrain/actors.test.mjs) exercise split views, simultaneous gate swaps and resume. The [paged replay](../tests/terrain/pages.test.mjs) covers guest travel during a crown battle. These are engine command streams. Run the separate HTTP, reconnect, LAN-interface and Chrome checks in the [verification guide](verification.md). Physical-device LAN play remains a separate manual check.

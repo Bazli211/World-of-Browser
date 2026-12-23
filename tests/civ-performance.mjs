@@ -1,4 +1,5 @@
 import {reference as old,oldStorage,previous,previousStorage,release,releaseStorage} from './civ-reference.mjs'
+import {old as rc2,storage as rc2Storage} from './terrain/reference.mjs'
 import * as current from '../src/engine.ts'
 import {decode} from '../src/storage.ts'
 import {bundled} from '../src/regions.ts'
@@ -18,12 +19,15 @@ function scenario(engine,seed,extra=false,hosted=false){
   if(extra||hosted)assert.ok(engine.switchHero(w,{id:1},'auto'))
   return w
 }
+const engines={baseline:old,matched:old,previous,release,rc2,candidate:current}
+const loaders=new Map([[old,oldStorage.decode],[previous,previousStorage.decode],
+  [release,releaseStorage.decode],[rc2,rc2Storage.decode],[current,decode]])
 const buckets={}
 for(let round=0;round<=5;round++){
-  const order=['baseline','matched','previous','release','candidate']
+  const order=Object.keys(engines)
   if(round%2)order.reverse()
   for(const key of order){
-    const engine=key==='candidate'?current:key==='release'?release:key==='previous'?previous:old
+    const engine=engines[key]
     const w=scenario(engine,round+1,key==='matched')
     for(let i=0;i<2400;i++)engine.tick(w)
     assert.equal(w.heroes.length,key==='baseline'?3:5)
@@ -37,7 +41,7 @@ for(let round=0;round<=5;round++){
         if(round)(w.tick%600?samples.ordinary:samples.boundary).push(dt)
       }
       const elapsed=(clock()-t)/100
-      const start=clock();(engine===release?releaseStorage.decode:engine===old?oldStorage.decode:engine===previous?previousStorage.decode:decode)(json(w))
+      const start=clock();loaders.get(engine)(json(w))
       const load=clock()-start
       if(round){samples.reload.push(load);samples.batch.push(elapsed);means.push(elapsed)}
     }
@@ -58,7 +62,7 @@ for(const engine of [old,previous,release,current]){
   const latency=raws.map(raw=>{
     const loads=[]
     for(let i=0;i<110;i++){
-      const t=clock();(engine===release?releaseStorage.decode:engine===old?oldStorage.decode:engine===previous?previousStorage.decode:decode)(raw)
+      const t=clock();loaders.get(engine)(raw)
       if(i>=10)loads.push(clock()-t)
     }
     return stats(loads)
@@ -71,3 +75,8 @@ for(const engine of [old,previous,release,current]){
 }
 console.log(process.version,json(result))
 assert.ok(result.candidate.ordinary[1]<1&&result.candidate.boundary[1]<5)
+
+const overhead=key=>100*(result.candidate.batch[0]/result[key].batch[0]-1)
+console.log('Five-run median overhead (%) against matched v0.4.1, v0.5.1 and RC2',
+  ...['matched','release','rc2'].map(k=>overhead(k).toFixed(2)))
+assert.ok(result.candidate.batch[0]<=result.matched.batch[0]*1.25,'Exceeded 25% matched-roster overhead')
