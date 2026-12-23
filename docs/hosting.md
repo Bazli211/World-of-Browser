@@ -66,7 +66,16 @@ Protocol 1 retains its old input subset. A sequence retry cannot buy a second ra
 
 ## Civilizations and upgrades
 
-Use the matching candidate game and host. **Make a manual copy of a 0.5.0 or 0.5.1 room before upgrading.** It already uses save envelope v3, so automatic pre-v3 backup does not apply. The old host cannot read a room resaved with political section v3. Stop the server before copying a room. Before replacing a v1 or v2 file, the host creates a sibling backup with the suffix `.pre-v3`. A conflicting backup stops the save. Keep both files and inspect the conflict before resuming. To revert, stop the server, preserve the v3 room separately and copy the untouched backup back to the original filename for the old build.
+Use matching clients and host. Stop the old host before changing builds. On the first save that upgrades the room, the host creates an exclusive sibling file and checks it against the original. It verifies the staged room before replacing the live file. A current room needs no new copy.
+
+| Prior format | Automatic copy beside hosted.wob.json |
+| --- | --- |
+| Envelope 1 or 2 | `hosted.wob.json.pre-v3` |
+| Envelope 3 with political section 1 or 2 (0.5.0 or 0.5.1) | `hosted.wob.json.pre-civ3` |
+
+An interrupted migration can reuse an identical backup. A different backup or changed source stops the upgrade. Preserve both files and restart with a separate room filename using `WOB_SAVE` if needed. Keep personal backups outside the host directory. A sibling copy cannot recover a lost disk or an upgrade already completed by RC1.
+
+To roll back, stop the host. Keep the newer room and backup intact. Copy the backup to a **new** room filename, set `WOB_SAVE` to the copy and start the corresponding old host with its own matching clients. Keep the backup itself out of use as a live save. Invite both seats again.
 
 The host controls one political clock. Seats 1 and 4 stay reserved, including while idle. New captains have no invitation. A guest sees their own character as active, while the host stores the guest in the original roster position. The council uses public stores for a human ruler and cannot change that player's allegiance. The Journal, Atlas, Crowns and biography views are read-only for political inspection. Refresh a panel to see newer decisions. Shared sessions still disable local handoff and content installation.
 

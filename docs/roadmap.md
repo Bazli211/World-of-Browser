@@ -1,6 +1,6 @@
 # Candidate milestones
 
-Each change has an independent branch run. Keep main at [0.5.1](https://github.com/Bazli211/World-of-Browser/commit/b77bdacbe057774e45246cea8ce9d38b62bcc998) pending owner approval. Use Node 24, the three pinned trees and the [verification commands](verification.md). Run the offline game from index.html. Export before changing builds. Stop hosted rooms and copy their files too. Roll back with the prior HTML, matching host and untouched export. Envelope v3 rooms do not get automatic pre-v3 backups.
+Each change has an independent branch run. Keep main at [0.5.1](https://github.com/Bazli211/World-of-Browser/commit/b77bdacbe057774e45246cea8ce9d38b62bcc998) pending owner approval. Use Node 24, the three pinned trees and the [verification commands](verification.md). Run the offline game from index.html. Export before changing builds. Stop hosted rooms and copy their files too. Roll back with the prior HTML, matching host and untouched export. F05-A.1 adds automatic backups for political changes within envelope v3.
 
 ## F04.2 · Personal title bids and gate transitions
 
@@ -48,3 +48,9 @@ In the basic two-region experiment retired Arden visited and hunted in Reedwater
 ### Following stages, outside this candidate
 
 F05-B bounded world queries → C generation and edge contracts → D distant autonomy and routing → E sparse persistence and discovery → F hosted large worlds → G playable geography release. Keep rune forging, techniques, teaching, wardrobe and optional story content separate. No changes to blade values, pack APIs, combat balance or production transport in this camera slice.
+
+## F05-A.1 · Automatic rollback protection (0.5.2 RC2)
+
+RC1 could rotate away both readable 0.5.1 snapshots after Continue and one more save. A hosted room with a changed political schema kept its envelope version and bypassed the backup. RC2 separates browser write locations and compares both versions for hosted migrations. See [browser recovery](../README.md#returning-to-an-earlier-version), [room recovery](hosting.md#civilizations-and-upgrades) and [failure tests](verification.md#upgrade-and-rollback).
+
+The offline build measures 191,423 bytes, up 2,557 from RC1. It leaves 13,377 bytes under the limit. No balance, AI or simulation code changes. The 24-seed owner review found a river crossing in 0 of 24 single-gate worlds and 24 of 24 through-routes. Preserve the single-gate comparison for F05-D when evaluating exploration goals inside regions.

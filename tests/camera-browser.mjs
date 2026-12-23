@@ -205,6 +205,33 @@ try{
     console.log('PASS · camera fixture',label,'bridge kills',end.kills,'render ms median/p95/max',await js('probe.sample()'))
   }
   console.log('PASS · camera inputs',picks)
+  // Use the unmodified candidate in the same disposable Chrome process. Seed
+  // its storage before boot, then use the real menu and download to disk.
+  const old=readFileSync(new URL('./fixtures/room-051.json',import.meta.url),'utf8')
+  const packed=JSON.stringify({rev:93,world:old})
+  const clean=join(dir,'rollback.html'),out=join(dir,'Vale-42-before-upgrade-1800.wob.json')
+  writeFileSync(clean,html)
+  await send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:dir})
+  await send('Page.enable')
+  await send('Page.addScriptToEvaluateOnNewDocument',{source:
+    "if(location.pathname.endsWith('/rollback.html')){localStorage.clear();localStorage.setItem('wob.world.v3.b',"+JSON.stringify(packed)+")}"})
+  await send('Page.navigate',{url:pathToFileURL(clean).href})
+  for(let i=0;i<150;i++){
+    await sleep(100)
+    try{if(await js(`location.pathname.endsWith('/rollback.html')&&!!document.querySelector('[data-act="resume"]')`))break}catch{}
+  }
+  const click=id=>js(`document.querySelector('[data-act="${id}"]').click()`)
+  await click('resume')
+  await js("dispatchEvent(new Event('blur'))")
+  await click('menu')
+  await js(`document.querySelector('dialog [data-act="previous"]').click()`)
+  assert.equal(await js("document.querySelector('dialog').innerText.includes('0.5.1')"),true)
+  await click('original-0')
+  for(let i=0;i<150&&!existsSync(out);i++)await sleep(100)
+  assert.equal(readFileSync(out,'utf8'),old)
+  assert.equal(await js("localStorage.getItem('wob.world.v3.b')"),packed)
+  assert.equal(await js("modules.storage.slots.every(k=>!!localStorage.getItem(k))"),true)
+  console.log('PASS · original 0.5.1 save downloaded from the upgraded game',Buffer.byteLength(old),'bytes')
 }finally{
   socket?.close()
   if(child.exitCode===null){const closed=once(child,'close');child.kill();await closed}

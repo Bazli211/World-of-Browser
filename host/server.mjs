@@ -84,7 +84,9 @@ export function room({file,cert,key,lanTest}={}){
   ensure(!!cert===!!key&&!(lanTest&&cert),'LAN test mode and TLS are separate options.')
   const prior=file&&existsSync(file)?readFileSync(file,'utf8'):undefined
   const w=prior===undefined?initial():decode(prior)
-  let migrate=prior!==undefined&&JSON.parse(prior).v!==3
+  const original=prior===undefined?null:JSON.parse(prior)
+  let backup=original&&file&&(original.v!==w.v?file+'.pre-v'+w.v:
+    original.civ.v!==w.civ.v?file+'.pre-civ'+w.civ.v:null)
   ensure(w.heroes.length>=4&&w.heroes.length<=6&&w.heroes[3].owned&&w.heroes.slice(4).every(h=>!h.owned)&&
     !w.civ.crises.some(q=>q.id===4)&&player(w).id===1&&w.heroes[3].mode==='auto'&&w.regions.length===2&&w.addons.length===0&&
     JSON.stringify(w.regions[1].pack)===JSON.stringify(bundled),'Incompatible hosted world')
@@ -96,14 +98,16 @@ export function room({file,cert,key,lanTest}={}){
     if(!file||saved===w.tick)return
     const raw=JSON.stringify(w)
     decode(raw)
-    if(migrate){
-      const backup=file+'.pre-v3'
+    // Recheck both originals on every retry, including a failed temp write.
+    if(backup){
+      ensure(readFileSync(file,'utf8')===prior,'Room changed during migration. Restart the host.')
       if(!existsSync(backup))copyFileSync(file,backup,constants.COPYFILE_EXCL)
-      ensure(readFileSync(backup,'utf8')===prior,'Check the existing migration backup.')
-      migrate=false
+      ensure(readFileSync(backup,'utf8')===prior,'Conflicting migration backup. Preserve both files and check '+backup)
     }
-    writeFileSync(file+'.tmp',raw,{mode:0o600})
+    writeFileSync(file+'.tmp',raw,{mode:0o600,flush:true})
+    if(backup)ensure(readFileSync(file+'.tmp','utf8')===raw,'Interrupted migration')
     renameSync(file+'.tmp',file)
+    backup=null
     saved=w.tick
   }
   function step(){

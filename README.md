@@ -12,7 +12,7 @@ Use **Z** or the scale button to change zoom. For a longer trip, download [reedw
 
 Open **Crowns (C)** to see why an established ruler can keep the throne longer. A loyal captain may reconsider after a shortage or a lost campaign. Open **J → Read chronicle → Earlier milestones** to find recruitments and revolts after they leave recent history. Events share the same day as personal memories. A sleeping hero keeps their past without carrying yesterday’s work or defeat into the next active day.
 
-**Upgrading from 0.5.0 or 0.5.1** — Export a copy first. The new game reads existing worlds. The older game cannot read the new political archive. Back up hosted rooms separately and update the host and clients together.
+**Upgrading from 0.5.0 or 0.5.1** — RC2 leaves the earlier browser saves untouched. Open **Previous version saves** on the title screen or pause menu to download an original. The [hosting guide](docs/hosting.md) covers automatic room backups. Keep an external export before changing paths or clearing storage.
 
 A ruler can train a captain who later unseats them. Leave the game running with no input for two simulated minutes, then open **J → Read chronicle**. Filter by character, faction or region. Select a name to see that hero’s history. Each day takes 60 seconds of play. An idle hero can still be attacked.
 
@@ -69,7 +69,13 @@ Local play keeps one world with up to eight playable heroes and two original riv
 
 ### Moving an older world
 
-Export your existing world from the old HTML before changing files. Open the new HTML and use **Import save**. If the browser has the earlier save at the same path, choose **Continue journey**. The original Vale is preserved. Use **M → Add Ember Reach** to add the expansion. New worlds start with both regions. Keep a backup for the old build. Version 0.5 writes v3 saves. It reads v1 and v2 without overwriting the old slots. If both v3 snapshots are damaged, **Recover older save** offers the earlier version when available. Export immediately after recovery. Older builds cannot read v3.
+Export your existing world from the old HTML before changing files. Open the new HTML and use **Import save**. If the browser has the earlier save at the same path, choose **Continue journey**. The original Vale is preserved. Use **M → Add Ember Reach** to add the expansion. New worlds start with both regions. Keep a backup for the old build. Version 0.5 writes v3 saves. It reads v1 and v2 without overwriting the old slots. If both v3 snapshots are damaged, **Recover older save** offers the earlier version when available. Export immediately after recovery. The 0.5.0 and 0.5.1 readers cannot load worlds resaved with political section 3.
+
+### Returning to an earlier version
+
+Select **Previous version saves**, check the hero, seed and tick, then download the matching version. Open the older HTML and choose **Import save**. With the original browser profile and path, the older build can also continue its original slots directly. Keep the newer export separately. Progress after the upgrade stays in the newer game.
+
+RC2 preserves the first validated pre-upgrade world it saves in this browser storage area. Later imports keep that backup, even for worlds with the same seed. Keep their source files. When the old and new builds have different browser storage, move the file using export and import. If both original slots were already overwritten in RC1, recovery requires a separate old copy. If saving fails, export your running world before closing and keep the original.
 
 ### Optional ways to play
 

@@ -4,7 +4,7 @@ Run with Node.js 24 from the repository root. No npm install is required. Run `n
 
 | Command | Scope | Local result |
 | --- | --- | --- |
-| `npm run check` | Regenerate HTML in memory, compare exactly and run engine, UI, migration, pack, arena, economy, pet and server tests | 115 passed, zero failed, one LAN interface skip locally. Check the CI logs for the private IPv4 run |
+| `npm run check` | Regenerate HTML in memory, compare exactly and run engine, UI, migration, pack, arena, economy, pet and server tests | 124 passed, zero failed, one LAN interface skip locally. Check the CI logs for the private IPv4 run |
 | `npm run matchups` | Eight starting builds across the same 16 seeds | 128 of 128 reached a title |
 | `npm run balance` | Two policies, two camps, two races, four elements, 16 seeds | 512 of 512 reached level 3 |
 | `npm run succession` | Start with an incumbent human ruler and let the former player challenge them | 16 of 16 displaced the ruler by tick 3,837 |
@@ -46,7 +46,7 @@ The natural cohort uses only creation, optional setup of Ember Reach, and empty 
 
 ## Release checks
 
-The standalone HTML measures 188,866 bytes. See [candidate notes](roadmap.md) for changes. It remains below 204,800 bytes and has no runtime network dependency.
+The standalone HTML measures 191,423 bytes. See [candidate notes](roadmap.md) for changes. It remains below 204,800 bytes and has no runtime network dependency.
 
 The Wayfarer run is separate from the original soak. Both simulate 960,000 world ticks. The [expansion test](../tests/expansion.mjs) observes skill ranks, checks the equipped slots and requires a recorded cooldown from a successful cast. It includes 960 periodic reloads and 16 side-by-side replays starting while a prerequisite has been learned. The [short tests](../tests/progression.test.mjs) also cover early spending, late installation, forward references, path conflicts, dependency ranks, dormancy and reclamation.
 
@@ -120,3 +120,9 @@ The F04.3 suite runs in npm test. To isolate it run `node --test tests/contracts
 ### Camera checks
 
 Run `node --test tests/camera.test.mjs tests/game.test.mjs` for the replay, traveller, hosted transition and offline regressions. Run `npm run browser` with Chrome and Node 24. The [camera harness](../tests/camera-browser.mjs) launches a disposable profile with a loopback DevTools port, drives trusted Chrome mouse and emulated touch events, checks emitted commands and removes the profile. The Windows job repeats it on the launcher's verified HTML. Legacy gate tests check the source layer and picked route independently of viewport size. See [the playable scenario and remaining limits](roadmap.md).
+
+### Upgrade and rollback
+
+Run `node --test tests/rollback.test.mjs tests/host.test.mjs` for the storage failures and file conflicts. With the historical checkouts above, run `node tests/rollback.mjs` or `npm run civ:extended`. The pinned 0.5.1 engine regenerates the two-seat seed 42 fixture at tick 1,800, including both commissioned captains. The 0.5.0 and 0.5.1 HTML readers each import their exact original JSON after Continue plus autosave, pause and blur. Each old host restarts on a copy of its backup and advances an identical tick.
+
+The Chrome suite starts a fresh copy of the candidate HTML in the disposable profile, seeds the old pair before boot and compares the downloaded file with the pinned original, including trailing whitespace. Windows runs it on the extracted build. The simulated faults cover blocked reads, full storage, truncation, interruption between writes, corrupt slots, concurrent file changes, conflicts, retry and later imports. Physical power loss and cross-device LAN play are outside these checks.

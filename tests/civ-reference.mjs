@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 export const base=resolve(process.env.WOB_BASELINE||'.reference')
 export const reference=await import(pathToFileURL(resolve(base,'src/engine.ts')))
 export const oldStorage=await import(pathToFileURL(resolve(base,'src/storage.ts')))
-const prior=resolve(process.env.WOB_PREVIOUS||'.previous')
+export const prior=resolve(process.env.WOB_PREVIOUS||'.previous')
 export const previous=await import(pathToFileURL(resolve(prior,'src/engine.ts')))
 export const previousStorage=await import(pathToFileURL(resolve(prior,'src/storage.ts')))
 export const pin=resolve(process.env.WOB_PIN||'.pinned')

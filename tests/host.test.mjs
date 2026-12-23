@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import {runInNewContext} from 'node:vm'
 import {createWorld,install,switchHero,trial,tick} from '../src/engine.ts'
-import {mkdtempSync,rmSync,readFileSync,writeFileSync} from 'node:fs'
+import {mkdirSync,readdirSync,mkdtempSync,rmSync,readFileSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {once} from 'node:events'
@@ -308,4 +308,54 @@ test('gzip and identity deliver the same authoritative bytes and never consume a
   }
   assert.ok(compressed<raw/2)
   console.log('Two seat snapshot bytes',raw,'gzip',compressed)
+})
+
+const previousRoom=readFileSync(new URL('./fixtures/room-051.json',import.meta.url),'utf8')
+function upgradeRoom(t){
+  const dir=mkdtempSync(join(tmpdir(),'wob-upgrade-')),file=join(dir,'room.wob.json')
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  writeFileSync(file,previousRoom)
+  const game=room({file})
+  game.seats[0].last=Date.now()
+  game.step()
+  return {game,dir,file,backup:file+'.pre-civ3'}
+}
+test('the first political upgrade preserves exact bytes, and a normal restart never rewrites the backup',t=>{
+  const {game,dir,file,backup}=upgradeRoom(t)
+  assert.deepEqual(readdirSync(dir),['room.wob.json'])
+  game.persist()
+  assert.equal(readFileSync(backup,'utf8'),previousRoom)
+  assert.equal(JSON.parse(readFileSync(file,'utf8')).civ.v,3)
+  const again=room({file})
+  again.seats[1].last=Date.now();again.step();again.persist()
+  assert.equal(decode(readFileSync(file,'utf8')).tick,1802)
+  assert.equal(readFileSync(backup,'utf8'),previousRoom)
+})
+test('an interrupted hosted upgrade rechecks the original and backup before a retry',t=>{
+  const {game,file,backup}=upgradeRoom(t)
+  mkdirSync(file+'.tmp')
+  assert.throws(()=>game.persist())
+  assert.equal(readFileSync(file,'utf8'),previousRoom)
+  assert.equal(readFileSync(backup,'utf8'),previousRoom)
+  rmSync(file+'.tmp',{recursive:true})
+  writeFileSync(backup,'different')
+  assert.throws(()=>game.persist(),/Conflicting/)
+  assert.equal(readFileSync(backup,'utf8'),'different')
+  assert.equal(readFileSync(file,'utf8'),previousRoom)
+  writeFileSync(backup,previousRoom)
+  const retry=room({file})
+  retry.seats[0].last=Date.now();retry.step();retry.persist()
+  assert.equal(readFileSync(backup,'utf8'),previousRoom)
+  assert.equal(decode(readFileSync(file,'utf8')).tick,1801)
+})
+test('a changed source or a different same-ID rollback file cannot be replaced',t=>{
+  const {game,file,backup}=upgradeRoom(t)
+  const other=previousRoom.replace('Rowan','Ronan')
+  writeFileSync(file,other)
+  assert.throws(()=>game.persist(),/Room changed/)
+  assert.equal(readFileSync(file,'utf8'),other)
+  writeFileSync(file,previousRoom);writeFileSync(backup,other)
+  assert.throws(()=>game.persist(),/Conflicting/)
+  assert.equal(readFileSync(backup,'utf8'),other)
+  assert.equal(readFileSync(file,'utf8'),previousRoom)
 })

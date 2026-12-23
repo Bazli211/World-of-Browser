@@ -11,7 +11,7 @@ import { data, gates, dist, open, spec, bundled } from './regions.ts'
 import type { Pack } from './regions.ts'
 import type { XY } from './regions.ts'
 import type { World, Action } from './engine.ts'
-import { stagePack, load, save, decode, SAVE_LIMIT } from './storage.ts'
+import { stagePack, load, save, decode, originals, upgrading, SAVE_LIMIT } from './storage.ts'
 import { logo, icon, champion, vista } from './art.ts'
 import { camera, pick } from './camera.ts'
 import type { Frame } from './camera.ts'
@@ -33,6 +33,8 @@ function icons(root:Element=document.body){
     if(!c.dataset.drawn){icon(c.getContext('2d')!,c.dataset.icon!);c.dataset.drawn='1'}
   })
 }
+let pending:string|undefined,resumeSource:string|undefined
+let copies:string[]=[]
 let world:World|undefined, cached:World|undefined, shifted=false,recovery=false,older=false
 let race=0,affinity=0,draft='Rowan',leave:'auto'|'dormant'='auto'
 let ascii=false,music=false,audio:AudioContext|undefined
@@ -74,6 +76,7 @@ function animateHero(t:number){
   champion(ctx,a.width,t,race,affinity,(elements[affinity]??elementsIn(cached!)[affinity]).color)
 }
 const owner=()=>world?player(world):undefined
+const recoveryLink=()=>copies.length?btn('previous','Previous version saves','link'):''
 function showTitle(creating=false){
   if(modal.open)modal.close()
   screenTitle.hidden=false;el('play').hidden=true
@@ -83,7 +86,7 @@ function showTitle(creating=false){
     race=h.race;affinity=h.affinity
     panel.innerHTML=heading('Continue in '+html(spec(region(cached)).name))+'<h3>'+html(h.name)+' · Lv. '+h.level+'</h3><p>'+html(factionsIn(cached)[h.faction].name)+' · '+html(affinityOf(cached,h).name)+' · Day '+day(cached)+'</p>'+
       (older?'<p role="status">The new snapshots are unreadable. Recover this older world from before the upgrade?</p>':recovery?'<p role="status">One snapshot was unreadable. Recovered a valid save. Export a backup after continuing.</p>':'')+
-      btn('resume',(older?'Recover older save ':'Continue journey ')+pic('arrow'),'primary')+'<div class="sub">'+btn('replace','New world','link')+' · '+btn('import','Import save','link')+'</div>'
+      btn('resume',(older?'Recover older save ':'Continue journey ')+pic('arrow'),'primary')+'<div class="sub">'+btn('replace','New world','link')+' · '+btn('import','Import save','link')+'</div>'+recoveryLink()
   }else{
     const choice=(items:{name:string}[],act:string,selected:number)=>items.map((n,i)=>
       '<button type="button" data-act="'+act+i+'"'+pressed(i===selected)+'>'+pic(n.name)+n.name+'</button>').join('')
@@ -93,7 +96,7 @@ function showTitle(creating=false){
       '<div class="label">Race</div><div class="choices" id="races">'+choice(factions,'race',race)+'</div><p id="raceInfo" class="desc"></p>'+
       '<div class="label">Element</div><div class="choices elements" id="elements">'+choice(elements,'elem',affinity)+'</div><p id="elemInfo" class="desc"></p>'+
       '<p id="error" class="error" role="alert"></p><button class="primary" type="submit">'+(shifted?'Switch hero':'Enter the Vale')+' '+pic('arrow')+'</button></form>'+
-      '<div class="sub">'+(shifted?btn('cancel','Cancel switch','link'):cached?btn('back','Keep current world','link'):btn('import','Import save','link'))+'</div>'
+      '<div class="sub">'+(shifted?btn('cancel','Cancel switch','link'):cached?btn('back','Keep current world','link'):btn('import','Import save','link'))+'</div>'+recoveryLink()
     ;(el('heroName') as HTMLInputElement).oninput=e=>{draft=(e.target as HTMLInputElement).value}
     el('creator').onsubmit=e=>{
       e.preventDefault()
@@ -158,14 +161,16 @@ function clearInput(){
 function persist(){
   if(session||!world||!screenTitle.hidden)return
   try{
-    save(localStorage,world)
+    save(localStorage,world,pending)
+    if(pending){copies=originals(localStorage);pending=undefined}
     el('saved').textContent='Saved locally';el('saved').style.color=''
   }catch{
+    if(pending){try{copies=originals(localStorage)}catch{}}
     el('saved').textContent='Unsaved · Export';el('saved').style.color='#ffa686'
   }
 }
 function start(w:World,terrain=background(w,ascii)){
-  if(!session){cached=w;recovery=false;older=false}
+  if(!session){cached=w;resumeSource=undefined;recovery=false;older=false}
   world=w;shifted=false
   el('legacy').hidden=!!session
   if(modal.open)modal.close()
@@ -315,8 +320,8 @@ function menu(){
   }
   dialog('Paused','<p style="text-align:center">Day '+day(world!)+' · World '+world!.seed+'</p><div class="stack">'+
     btn('close','Resume','primary')+btn('guide','Field guide')+btn('pets','Companions')+btn('view',ascii?'Switch to pixel art':'Switch to ASCII')+
-    btn('sound',music?'Mute sounds':'Enable sounds')+btn('export','Export world')+btn('import','Import world')+
-    btn('home','Save and return to title')+'</div><p>'+el('saved').textContent+'. Export a copy before moving the HTML file or clearing browser data.</p>')
+    btn('sound',music?'Mute sounds':'Enable sounds')+btn('export','Export world')+btn('import','Import world')+recoveryLink()+
+    btn('home','Save and return to title')+'</div><p>'+el('saved').textContent+'. '+(pending?'Upgrade save incomplete. Keep the original and export this world before closing.':'Export a copy before moving the HTML file or clearing browser data.')+'</p>')
 }
 function chronicle(filter=''){
   const w=world!,groups=factionsIn(w),{log,archive}=w.civ
@@ -449,14 +454,21 @@ function legacy(){
     (leave==='auto'?'Your hero can hunt, spend points, change allegiance, rebel and win or lose a crown.':'Your hero stops acting and gives up any title. Their skills, stats and history stay intact.')+'</p>'+
     (w.heroes.filter(a=>a.owned).length<MAX?btn('newhero','Create another hero','primary'):'<p>This world holds eight playable heroes.</p>'))
 }
-function exportWorld(){
-  if(!world)return
-  const url=URL.createObjectURL(new Blob([JSON.stringify(world)],{type:'application/json'}))
+function previous(){
+  dialog('Previous version saves','<p>Download the original, then use Import save in the older game. Your current world stays here. Progress after the upgrade is separate.</p>'+
+    copies.map((raw,i)=>{
+      const w=decode(raw),v=JSON.parse(raw)
+      const version=v.v===3?(v.civ.v===2?'0.5.1':'0.5.0'):'legacy v'+v.v
+      return '<p>'+html(player(w).name)+' · World '+w.seed+' · Tick '+w.tick+'</p>'+btn('original-'+i,'Download for '+version)
+    }).join(''),false)
+}
+function download(raw:string,name:string){
+  const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}))
   const a=document.createElement('a')
-  a.href=url;a.download='Vale-'+world.seed+'-day-'+day(world)+'.wob.json'
+  a.href=url;a.download=name+'.wob.json'
   a.click();setTimeout(()=>URL.revokeObjectURL(url),10000)
 }
-let imported:{world:World,terrain:HTMLCanvasElement}|undefined
+let imported:{world:World,terrain:HTMLCanvasElement,source:string}|undefined
 const picker=el('import') as HTMLInputElement
 picker.onchange=async()=>{
   const file=picker.files?.[0]
@@ -464,10 +476,10 @@ picker.onchange=async()=>{
   picker.value=''
   try{
     if(file.size>SAVE_LIMIT)throw Error()
-    const candidate=decode(await file.text())
+    const source=await file.text(),candidate=decode(source)
     // Prepare the map before offering to switch. Neither preview nor rejection rotates saves.
-    imported={world:candidate,terrain:background(candidate,ascii)}
-    dialog('Import world','<p>'+html(player(candidate).name)+' · Day '+day(candidate)+'</p><p>This replaces the current local world. Export any world you want to keep before importing.</p>'+btn('confirmImport','Use imported world','primary'),false)
+    imported={world:candidate,terrain:background(candidate,ascii),source}
+    dialog('Import world','<p>'+html(player(candidate).name)+' · Day '+day(candidate)+'</p><p>This replaces the current local world. Export any world you want to keep before importing.</p>'+(upgrading(source)?'<p>Keep the original file. An existing upgrade backup will stay unchanged.</p>':'')+btn('confirmImport','Use imported world','primary'),false)
   }catch(error){
     imported=undefined
     const reason=error instanceof Error&&error.message==='Isolated walkable cell.'?'The map has an unreachable area. Try another export.':'The save could not be loaded or drawn.'
@@ -552,6 +564,11 @@ function action(id:string){
       return
     }
   }
+  if(!session&&id.startsWith('original-')){
+    const raw=copies[Number(id.slice(9))]
+    if(raw){const w=decode(raw);download(raw,'Vale-'+w.seed+'-before-upgrade-'+w.tick)}
+    return
+  }
   if(world&&duelFor(world,player(world))&&['journal','skills','travel','crowns','legacy','trial','drink','zoom'].includes(id))return
   if(id.startsWith('do-')&&world){
     const cmd=id.slice(3)
@@ -589,14 +606,18 @@ function action(id:string){
     case 'sound':music=!music;tone(640,.2);setSound();if(modal.open)menu();break
     case 'guide':guide();break
     case 'close':modal.close();break
-    case 'resume':if(cached)start(cached);break
+    case 'resume':if(cached){pending=resumeSource??pending;start(cached)}break
     case 'home':persist();showTitle();break
     case 'replace':dialog('New world','<p>Entering a new world will replace this local save. Continue your current journey and use Menu to export it first if you want to keep a copy.</p>'+btn('create','Create a new world','primary'));break
     case 'create':race=0;affinity=0;draft=randomName();showTitle(true);break
     case 'back':showTitle();break
     case 'import':picker.click();break
-    case 'confirmImport':if(imported){start(imported.world,imported.terrain);imported=undefined}break
-    case 'export':exportWorld();break
+    case 'confirmImport':if(imported){
+      pending=upgrading(imported.source)?imported.source:undefined
+      start(imported.world,imported.terrain);imported=undefined
+    }break
+    case 'previous':if(!session)previous();break
+    case 'export':if(world)download(JSON.stringify(world),'Vale-'+world.seed+'-day-'+day(world));break
     case 'pets':pets();break
     case 'moth':case 'none':pets(selectPet(id==='moth'?'Moon moth':'none')?'':'Using for this session. Storage unavailable.');break
     case 'custom':petInput.click();break
@@ -684,7 +705,12 @@ if(session){
   panel.textContent='Joining shared world…';resize()
   session.start(receive,status)
 }else{
-  try{const previous=load(localStorage);cached=previous?.w;older=previous?.fallback??false;recovery=previous?.recovered??false}catch{ /* The export button still works without storage. */ }
+  try{
+    const prior=load(localStorage)
+    cached=prior?.w;older=prior?.fallback??false;recovery=prior?.recovered??false
+    if(prior&&upgrading(prior.source))resumeSource=prior.source
+    copies=originals(localStorage)
+  }catch{ /* The export button still works without storage. */ }
   showTitle()
 }
 icons();requestAnimationFrame(frame)

@@ -12,7 +12,10 @@ import { validateDuels } from './arena.ts'
 import type { World, Region } from './engine.ts'
 import type { XY } from './regions.ts'
 
-export const slots=['wob.world.v3.a','wob.world.v3.b']
+// RC1 shared the old pair with 0.5.1. Leave it read-only, including mixed pairs.
+export const slots=['wob.world.v3.civ3.a','wob.world.v3.civ3.b']
+export const priorSlots=['wob.world.v3.a','wob.world.v3.b']
+export const rollbackKey='wob.world.before-civ3'
 export const oldSlots=['wob.world.v2.a','wob.world.v2.b']
 export const legacySlots=['wob.vale.v1.a','wob.vale.v1.b']
 export const SAVE_LIMIT=512000
@@ -135,14 +138,21 @@ export function decode(raw:string):World{
   return w
 }
 type Store=Pick<Storage,'getItem'|'setItem'>
-function latest(store:Store,keys:string[],onError=()=>{}){
+function latest(store:Store,keys:string[],onError=()=>{},mode:'load'|'write'|'previous'='load'){
   const values=keys.map((key,i)=>{
+    let raw
+    try{raw=store.getItem(key)}catch(error){
+      // A temporarily unreadable slot might still be the last good copy.
+      if(mode==='write')throw error
+      onError();return
+    }
+    if(!raw)return
     try{
-      const raw=store.getItem(key)
-      if(!raw)return
       const {rev,world}=JSON.parse(raw)
       ensure(uint(rev))
-      return {rev,w:decode(world),i}
+      const w=decode(world)
+      if(mode==='previous'&&!upgrading(world))return
+      return {rev,w,i,source:world as string}
     }catch{onError()}
   })
   return values.sort((a,b)=>(b?.rev||0)-(a?.rev||0))[0]
@@ -151,14 +161,38 @@ export function load(store:Store){
   let recovered=false
   const warn=()=>{recovered=true}
   const current=latest(store,slots,warn)
+  const previous=current??latest(store,priorSlots,warn)
   const fallback=!current&&recovered
-  const found=current??latest(store,oldSlots,warn)??latest(store,legacySlots,warn)
+  const found=previous??latest(store,oldSlots,warn)??latest(store,legacySlots,warn)
   return found&&{...found,recovered,fallback}
 }
-export function save(store:Store,w:World){
+// Only inspect already validated input. Keep the exact source text, never
+// a serialization of the migrated object. No recovery writes during preview.
+export function upgrading(source:string){
+  const data=JSON.parse(source)
+  return data.v!==3||data.civ.v!==3
+}
+export function originals(store:Store){
+  const result:string[]=[]
+  try{
+    const first=store.getItem(rollbackKey)
+    if(first){decode(first);if(upgrading(first))result.push(first)}
+  }catch{}
+  const prior=latest(store,priorSlots,undefined,'previous')?.source
+  if(prior&&!result.includes(prior))result.push(prior)
+  return result
+}
+export function save(store:Store,w:World,source?:string){
   const world=JSON.stringify(w)
   decode(world)
-  const last=latest(store,slots)
+  if(source&&upgrading(source)){
+    decode(source)
+    const first=store.getItem(rollbackKey)
+    if(first==null)store.setItem(rollbackKey,source)
+    else{decode(first);ensure(upgrading(first))}
+    ensure(store.getItem(rollbackKey)===(first??source),'Backup interrupted')
+  }
+  const last=latest(store,slots,undefined,'write')
   const raw=JSON.stringify({rev:(last?.rev||0)+1,world})
   const slot=slots[last?.i===0?1:0]
   store.setItem(slot,raw)

@@ -3,6 +3,8 @@ node_modules/
 .DS_Store
 *.wob.json
 *.wob.json.tmp
+*.pre-v[0-9]*
+*.pre-civ[0-9]*
 *.pem
 *.key
 desktop/out/
