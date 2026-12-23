@@ -29,7 +29,7 @@ run(prior,sleepy,4199)
 assert.equal(sleepy.civ.members[0].beaten,1)
 const fixed=convert(sleepy)
 assert.deepEqual(fixed.heroes,sleepy.heroes)
-assert.deepEqual(fixed.civ.members[0],{...sleepy.civ.members[0],days:0,work:0,shared:0,beaten:0})
+assert.deepEqual(fixed.civ.members[0],{...sleepy.civ.members[0],days:0,work:0,shared:0,beaten:0,since:595,bout:595,bid:true})
 assert.deepEqual(decode(json(fixed)),fixed)
 
 const vale=prior.createWorld(10,'Idle',0,2)
@@ -55,7 +55,9 @@ for(const two of [false,true])for(let seed=17;seed<=24;seed++){
   if(two)prior.install(w,bundled)
   run(prior,w,60000)
   const next=convert(w),copy=decode(json(next))
-  assert.deepEqual(next,{...w,civ:{...w.civ,v:2,archive:[]}})
+  const pre=structuredClone(next)
+  for(const m of pre.civ.members){delete m.since;delete m.bout;delete m.bid}
+  assert.deepEqual(pre,{...w,civ:{...w.civ,v:3,archive:[]}})
   for(let i=0;i<1200;i++){tick(next,{});tick(copy,{})}
   assert.deepEqual(next,copy)
   restored++

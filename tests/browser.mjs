@@ -180,6 +180,26 @@ async function smoke(){
     click('close');key('l');click('bio-2')
     check(q('dialog').textContent.includes('Earlier'),'Undated reign')
     click('close')
+    for(const clock of [300,301])for(const ascii of [0,1]){
+      const w=engine.createWorld(42,'Rowan',0,0),pack=modules.regions.bundled
+      engine.install(w,pack)
+      for(const h of w.heroes.slice(0,2))Object.assign(h,{level:3,points:2})
+      Object.assign(w.heroes[0],pack.link.exit)
+      engine.trial(w,w.heroes[0])
+      w.tick=w.regions[0].clock=clock
+      key('Escape');await chooseSave(w);click('confirmImport')
+      if(ascii){key('Escape');click('view')}
+      key('m');click('gate-'+pack.region.id);run(1)
+      check((q('#place').textContent==='Crown trial')===(clock===301),'Crossing did not match setup')
+      if(clock===301&&ascii){key('Escape');click('home');click('resume')}
+      let limit=245
+      while(q('#place').textContent==='Crown trial'&&limit-->0)run(1)
+      const map=q('#map'),box=map.getBoundingClientRect(),entry=pack.link.entry
+      check(q('#place').textContent==='Ember Reach'&&map.width===464&&map.height===272,'Stale Vale terrain')
+      map.dispatchEvent(new MouseEvent('click',{clientX:box.left+(entry.x+.5)*box.width/29,clientY:box.top+(entry.y+.5)*box.height/17}))
+      run(5)
+      check(q('#place').textContent==='The Vale','Return gate picked on wrong layer')
+    }
     const trial=engine.createWorld(70,'Sora',0,0)
     for(const h of trial.heroes.slice(0,2))Object.assign(h,{level:3,points:2,mastery:12})
     engine.trial(trial,trial.heroes[1])

@@ -1,10 +1,10 @@
-# Verification · World of Browser 0.5.1
+# Verification · World of Browser candidate
 
 Run with Node.js 24 from the repository root. No npm install is required. Run `npm run check` for regressions and `npm run test:simulation` for the longer scenarios.
 
 | Command | Scope | Local result |
 | --- | --- | --- |
-| `npm run check` | Regenerate HTML in memory, compare exactly and run engine, UI, migration, pack, arena, economy, pet and server tests | 97 passed, zero failed, one LAN interface skip locally. Check the CI logs for the private IPv4 run |
+| `npm run check` | Regenerate HTML in memory, compare exactly and run engine, UI, migration, pack, arena, economy, pet and server tests | 103 passed, zero failed, one LAN interface skip locally. Check the CI logs for the private IPv4 run |
 | `npm run matchups` | Eight starting builds across the same 16 seeds | 128 of 128 reached a title |
 | `npm run balance` | Two policies, two camps, two races, four elements, 16 seeds | 512 of 512 reached level 3 |
 | `npm run succession` | Start with an incumbent human ruler and let the former player challenge them | 16 of 16 displaced the ruler by tick 3,837 |
@@ -16,15 +16,17 @@ Run with Node.js 24 from the repository root. No npm install is required. Run `n
 | `npm run browser` | Real Chrome at 1366 × 768 and 390 × 844, then two hosted browser sessions and a fresh guest profile | See the Actions run for the tested commit |
 | `./desktop/build.ps1` | Build Windows launcher | The Windows job extracts and compares the embedded HTML, then runs the headless Chrome checks |
 
-The long run recorded 21,315 former-hero kills. The new hero stayed idle at level 1. First titles occurred 15.3–60.0 simulated seconds into each world. The largest observed save was 29,106 JSON characters. These are deterministic scenarios with a small roster.
+The long run recorded 21,228 former-hero kills. The new hero stayed idle at level 1. First titles occurred 15.3–60.0 simulated seconds into each world. The largest observed save was 29,314 JSON characters. These are deterministic scenarios with a small roster.
 
 ## Reproducing WOB-F04.1
 
-Read [the evidence, limitations and seed tables](civilizations.md). Use separate v0.4.1 and v0.5.0 worktrees to generate authentic saves and compare the runtimes. CI pins both revisions and compares the output of the fresh cohort byte for byte. From the repository root run the following in a POSIX shell.
+Read [the evidence, limitations and seed tables](civilizations.md). Use separate v0.4.1, v0.5.0 and v0.5.1 worktrees to generate authentic saves and compare the runtimes. CI pins all three revisions and compares the output of the fresh cohort byte for byte. From the repository root run the following in a POSIX shell.
 
 ```sh
 git worktree add --detach ../wob-041 0c00c9b000f6cf9e342e476c73b9a56c3e3b31f3
 git worktree add --detach ../wob-050 020f9a8c018d529bcc8249bcc50911caea7591ff
+git worktree add --detach ../wob-051 b77bdacbe057774e45246cea8ce9d38b62bcc998
+export WOB_PIN=../wob-051
 export WOB_BASELINE=../wob-041
 export WOB_PREVIOUS=../wob-050
 npm run check
@@ -44,7 +46,7 @@ The natural cohort uses only creation, optional setup of Ember Reach, and empty 
 
 ## Release checks
 
-The standalone HTML measures 186,085 bytes (181.7 KiB). Build-time compaction and the stabilization changes together save 12,550 bytes against 0.5.0. It remains below 204,800 bytes and has no runtime network dependency.
+The standalone HTML measures 187,139 bytes. See [candidate notes](roadmap.md) for changes. It remains below 204,800 bytes and has no runtime network dependency.
 
 The Wayfarer run is separate from the original soak. Both simulate 960,000 world ticks. The [expansion test](../tests/expansion.mjs) observes skill ranks, checks the equipped slots and requires a recorded cooldown from a successful cast. It includes 960 periodic reloads and 16 side-by-side replays starting while a prerequisite has been learned. The [short tests](../tests/progression.test.mjs) also cover early spending, late installation, forward references, path conflicts, dependency ranks, dormancy and reclamation.
 

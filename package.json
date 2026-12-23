@@ -1,6 +1,6 @@
 {
   "name": "world-of-browser",
-  "version": "0.5.1",
+  "version": "0.5.2-rc.1",
   "private": true,
   "type": "module",
   "engines": { "node": ">=24" },
@@ -10,7 +10,7 @@
     "check": "node build.mjs --check && npm test",
     "test:simulation": "npm run matchups && npm run balance && npm run duels && npm run succession && npm run expansion && npm run exploration && node tests/soak.mjs 60000 && npm run pack -- content/packs/ember.json content/packs/moonrise.json content/packs/wayfarer.json",
     "civilizations": "node tests/civilizations.mjs",
-    "civ:extended": "node tests/civ-legacy.mjs && node tests/civ-upgrade.mjs && node tests/civ-stress.mjs && node tests/civ-performance.mjs",
+    "civ:extended": "node tests/civ-legacy.mjs && node tests/civ-upgrade.mjs && node tests/pinned.mjs && node tests/civ-stress.mjs && node tests/civ-performance.mjs",
     "matchups": "node tests/matchups.mjs",
     "browser": "node tests/browser.mjs && node tests/host-browser.mjs",
     "host": "node host/server.mjs",

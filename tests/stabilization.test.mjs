@@ -48,6 +48,7 @@ test('legitimacy, loyalty and recovery govern repeat NPC bids without locking ou
   w.tick=300
   assert.ok(willing(w,h,king))
   for(const b of [king,h])b.life.battles.push({opponent:b===king?h.id:king.id,faction:0,tick:300,outcome:b===king?'defended':'lost'})
+  for(const m of w.civ.members)Object.assign(m,{bid:true,bout:300})
   const m=w.civ.members[1],a=w.civ.realms[0]
   assert.equal(nextContest(w,king),1500)
   Object.assign(m,{loyal:30,anger:70})
@@ -84,7 +85,11 @@ test('important events leave the recent feed exactly once and outlive ordinary t
   }
   const old=structuredClone(w)
   delete old.civ.archive;old.civ.v=1
-  assert.deepEqual(reload(old),{...w,civ:{...w.civ,archive:[]}})
+  for(const m of old.civ.members){delete m.since;delete m.bout;delete m.bid}
+  const upgraded=reload(old)
+  assert.deepEqual(upgraded.civ.archive,[])
+  for(const m of upgraded.civ.members){delete m.since;delete m.bout;delete m.bid}
+  assert.deepEqual(upgraded,{...old,civ:{...old.civ,v:3,archive:[]}})
   const broken=structuredClone(w)
   delete broken.civ.archive;assert.throws(()=>reload(broken))
 })
@@ -97,6 +102,7 @@ test('a third contender retains their own wait through a rival’s later challen
   Object.assign(m,{loyal:100,anger:0})
   h.life.battles.push({opponent:3,faction:1,tick:600,outcome:'lost'})
   king.life.battles.push({opponent:4,faction:1,tick:6600,outcome:'defended'})
+  Object.assign(m,{bid:true,bout:600});w.civ.members[2].bout=6600
   king.trial=6900
   w.tick=7799;assert.ok(!willing(w,h,king),'the reigning side keeps its protection')
   w.tick=7800;assert.ok(willing(w,h,king),'only the contender’s last own bid determines accumulated wait')

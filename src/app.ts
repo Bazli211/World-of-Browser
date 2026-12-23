@@ -240,6 +240,8 @@ function advance(t:number){
   if(session){session.input(input);return}
   const fx=tick(w,input)
   const current=duelFor(w,h)
+  // A later NPC can challenge the lead on the same tick as a crossing.
+  if(h.regionId!==priorRegion){start(w);notify(current?w.news[0].msg:'Entered '+spec(region(w)).name);return}
   if(current||duel){
     if(!current||!duel){
       clearInput();effects=[];notify(w.news[0].msg);persist()
@@ -247,7 +249,6 @@ function advance(t:number){
     if(w.tick%50===0)persist()
     update();return
   }
-  if(h.regionId!==priorRegion){start(w);notify('Entered '+spec(region(w)).name);return}
   if(prey!==undefined&&region(w).beasts[prey].spawn)prey=undefined
   if(goal&&dist(goal,h)===0)goal=undefined
   if(h.falls!==fall){clearInput();notify('Recovered at camp. Your progress is safe.')}

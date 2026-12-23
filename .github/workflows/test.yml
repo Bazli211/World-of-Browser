@@ -20,6 +20,11 @@ jobs:
           ref: 020f9a8c018d529bcc8249bcc50911caea7591ff
           path: .previous
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: b77bdacbe057774e45246cea8ce9d38b62bcc998
+          path: .pinned
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24

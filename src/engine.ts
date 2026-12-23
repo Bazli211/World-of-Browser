@@ -173,7 +173,7 @@ function commission(w:World,f:number){
   const captain=hero(home,id,name,race,affinity,false)
   Object.assign(captain,{faction:f,x:tile.x,y:tile.y,persona,life:newLife(persona),nextTrip:w.tick+300})
   captain.exploration.stays[0].at=w.tick
-  w.heroes.push(captain);w.civ.members.push(newMember(f))
+  w.heroes.push(captain);w.civ.members.push(newMember(f,w.tick))
   return id
 }
 function pledge(w:World,h:Hero,f:number,why:string,actor:number){
@@ -182,7 +182,7 @@ function pledge(w:World,h:Hero,f:number,why:string,actor:number){
   if(m.changed>=0&&Math.floor(m.changed/DAY)===Math.floor(w.tick/DAY))return false
   friction(w,old,f)
   h.faction=f
-  Object.assign(m,{changed:w.tick,loyal:55,days:0,anger:0})
+  Object.assign(m,{changed:w.tick,since:w.tick,bout:-1,loyal:55,days:0,anger:0})
   remember(h,'Joined '+factionsIn(w)[f].name+' on day '+day(w))
   h.life.goal=aim(w,h)
   record(w,why==='safety'?'defect':'join',f,why,actor,h.id,-1,old)
@@ -202,7 +202,7 @@ export function switchHero(w:World,choice:{id:number}|{name:string,race:number,a
     if(!validName(name)||!factions[race]||!elements[affinity]||w.heroes.filter(h=>h.owned).length>=MAX||w.heroes.some(h=>h.name.toLowerCase()===name.toLowerCase()))return false
     next=hero(w.regions[0],w.heroes.length+1,name,race,affinity)
     w.heroes.push(next)
-    w.civ.members.push(newMember())
+    w.civ.members.push(newMember(-1,w.tick))
   }
   old.mode=leave
   if(leave==='dormant'){
@@ -237,6 +237,7 @@ export function upgrade(h:Hero,skill:'power'|'guard'){
 }
 export function trial(w:World,h:Hero) {
   if(!w.heroes.includes(h)||!ready(w,h)||w.crowns[h.faction]===h.id||w.duels.some(d=>d.faction===h.faction))return ''
+  w.civ.members[h.id-1].bid=true
   const rival=w.heroes.find(a=>a.id===w.crowns[h.faction])
   const title=factionsIn(w)[h.faction].title
   if(rival){
@@ -258,6 +259,7 @@ function settle(w:World,d:Duel,id:number,humanControlled:boolean){
   if(!defended)victor.wins++
   w.crowns[d.faction]=id
   battle(w,victor,loser,defended)
+  for(const h of [victor,loser])Object.assign(w.civ.members[h.id-1],{bout:w.tick,bid:true})
   w.civ.members[loser.id-1].beaten=1
   const q=w.civ.crises.find(q=>q.f===d.faction)
   if(q?.phase==='trial')finish(w,d.faction,defended?'repel':'revolt','trial')

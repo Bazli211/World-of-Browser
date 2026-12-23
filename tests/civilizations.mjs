@@ -22,7 +22,10 @@ function cohort(seed,two){
   if(two)install(w,bundled)
   const c=w.civ,log=[],pairs=new Set(),name=(two?'E':'V')+seed
   let prev,pre,multi=0,longest=0,civil=0,away=0,returns=0
-  const lost=new Set(),served=new Set()
+  const lost=new Set(),sites=new Set(),served=new Set()
+  const offers={open:0,eligible:0,proposed:0,selected:0}
+  let recaptured=0,refuge=0,pledges=0
+  audit.offer=(stage,n=1)=>{offers[stage]+=n}
   let income=0,kills=0
   const accountsForDay=books=>{
     accounts++
@@ -46,7 +49,12 @@ function cohort(seed,two){
         log.push(e)
         const [t,k,f,g,a,b,r]=e
         if(k==='crown')served.add(f)
-        if(k==='capture'){lost.add(g);if(lost.has(f))returns++}
+        if(k==='capture'){
+          lost.add(g);if(lost.has(f))returns++
+          sites.add(g+'/'+r)
+          if(sites.delete(f+'/'+r))recaptured++
+        }
+        if(k==='join')e[7]==='refuge'?refuge++:pledges++
         if(['capture','hold','peace'].includes(k)&&r===1)away++
         if(k==='succession'&&c.members[a-1].origin!==-1)pairs.add(a)
         if(k==='defect')fork('defection',pre)
@@ -86,7 +94,13 @@ function cohort(seed,two){
   assert.equal(retained.filter(e=>e[1]==='commission').length,2)
   for(const event of log.filter(e=>e[1]==='revolt'||e[1]==='repel'))assert.ok(retained.includes(event))
   for(const event of c.archive)assert.ok(log.includes(event)&&!c.log.includes(event))
-  const row={name,...counts,ordinary,records:log.length,archived:c.archive.length,multi,away,returns,captain:pairs.size,claims:c.realms.filter(a=>a.claim>=0).length,pending,crises:c.crises.length,longest,civil}
+  delete audit.offer
+  const superseded=offers.proposed-counts.refuse-counts.defect
+  assert.ok(offers.eligible>=offers.proposed&&offers.proposed>=offers.selected&&offers.selected>=counts.refuse+counts.defect)
+  assert.equal(counts.join,refuge+pledges)
+  assert.equal(counts.war,counts.capture+counts.hold+counts.peace+pending)
+  assert.ok(recaptured<=returns)
+  const row={name,...counts,...offers,superseded,recaptured,refuge,pledges,ordinary,records:log.length,archived:c.archive.length,multi,away,returns,captain:pairs.size,claims:c.realms.filter(a=>a.claim>=0).length,pending,crises:c.crises.length,longest,civil}
   rows.push(row)
   for(const k of Object.keys(row).slice(1))if(row[k])totals[k]=(totals[k]||0)+1
   console.log(name,counts.war,counts.capture,counts.hold,counts.alliance,counts.revolt,counts.repel)
@@ -106,7 +120,8 @@ const before=sum(baseline.rows,'defend')+sum(baseline.rows,'succession')-sum(bas
 const after=sum(initial,'ordinary')
 assert.ok(after<before/2&&initial.every(r=>r.captain>0))
 console.log('Ordinary contests on the original 32 worlds',before,'to',after)
-const data={before,after,accounts,checks,peak,snapshot,added,proof,replays,totals,rows,chronicle:traces[0]}
+const eventTotals=Object.fromEntries(Object.keys(rows[0]).slice(1).map(k=>[k,sum(rows,k)]))
+const data={eventTotals,before,after,accounts,checks,peak,snapshot,added,proof,replays,totals,rows,chronicle:traces[0]}
 if(process.argv[2])writeFileSync(process.argv[2],json(data)+'\n')
 console.log({accounts,checks,peak,snapshot,added,replays,totals})
 for(const k of ['war','rise','succession','alliance','captain'])assert.ok(rows.slice(0,16).filter(r=>r[k]).length>=2,k)

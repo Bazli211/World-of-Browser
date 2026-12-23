@@ -12,11 +12,20 @@ type Entry=[number,string,number,number,number,number,number,string,number]
 export const events=['crown','defend','succession','vacate','commission','join','defect','refuse','found','build','shortage','recover','decline','abandon','claim','aid','alliance','renew','expire','war','capture','hold','peace','petition','concede','rise','standdown','revolt','repel','pact','mobilize']
 export const reasons=['vacancy','trial','rest','charter','pledge','refuge','safety','loyalty','service','growth','hunger','harvest','deserted','frontier','surplus','trust','interests','dispute','supplied','defense','deadline','exhaustion','withdrawal','unrest','defeat','grievance','support','protection','succession','relief','mobilization','peace']
 export const newRealm=()=>({food:0,wood:0,fatigue:0,loss:0,idle:0,next:0,policy:'gather',why:'service',claim:-1,streak:0,absent:0,short:0,cool:0})
-export const newMember=(origin=-1)=>({origin,loyal:60,changed:-3000,anger:0,days:0,work:0,shared:0,beaten:0})
+export const newMember=(origin=-1,since=0)=>({origin,since,bout:-1,bid:false,loyal:60,changed:-3000,anger:0,days:0,work:0,shared:0,beaten:0})
 export const newSite=(n:number)=>({tier:0,homes:0,unrest:0,fed:0,hungry:0,empty:0,protected:0,pressure:Array<number>(n).fill(0),service:Array<number>(n).fill(0)})
 export function initialize(w:World){
-  w.civ={v:2,archive:[],day:Math.floor(w.tick/DAY),realms:w.crowns.map(newRealm),members:w.heroes.map(()=>newMember()),
+  w.civ={v:3,archive:[],day:Math.floor(w.tick/DAY),realms:w.crowns.map(newRealm),members:w.heroes.map(h=>({...newMember(),...membership(w,h)})),
     sites:w.regions.map(()=>newSite(w.crowns.length)),pairs:[],crises:[],log:[],counts:events.map(()=>0)}
+}
+// First bids are a lifetime privilege. Recruitment uses its own cooldown.
+function membership(w:World,h:Hero,changed=-1){
+  const m=newMember()
+  const own=h.life.battles.filter(b=>b.faction===h.faction&&b.tick>=changed)
+  m.bout=Math.max(-1,...own.map(b=>b.tick))
+  m.since=changed>=0?changed:m.bout>=0?m.bout:w.tick
+  m.bid=!!(h.wins||h.life.battles.length||h.life.titles.length||w.duels.some(d=>d.fighters.some(a=>a.id===h.id)))
+  return {since:m.since,bout:m.bout,bid:m.bid}
 }
 export type Civ={v:number,day:number,realms:ReturnType<typeof newRealm>[],members:ReturnType<typeof newMember>[],
   sites:ReturnType<typeof newSite>[],pairs:Pair[],crises:Crisis[],archive:Entry[],log:Entry[],counts:number[]}
@@ -59,18 +68,15 @@ export function legitimacy(w:World,king:Hero){
     (a.food>=5?5:0)-(a.short?25:0)-(a.loss?20:0)-Math.floor(a.fatigue/5))
 }
 export function nextContest(w:World,king:Hero){
-  const last=king.life.battles[0]
-  if(!last||last.faction!==king.faction||last.tick<(king.life.titles[0]?.start??0))return king.trial
-  return Math.max(king.trial,last.tick+2*DAY)
+  const last=w.civ.members[king.id-1].bout
+  return last<(king.life.titles[0]?.start??0)?king.trial:Math.max(king.trial,last+2*DAY)
 }
 export function willing(w:World,h:Hero,king:Hero){
   const m=w.civ.members[h.id-1],a=w.civ.realms[h.faction]
   if(h===king||nextContest(w,king)>w.tick||m.days||w.civ.crises.some(q=>q.f===h.faction))return false
   // A first bid to prove oneself, a stronger record, public failures or a long wait.
-  const prior=h.life.battles.find(b=>b.faction===h.faction)
-  if(!prior&&!h.wins)return true
-  // Another contender's duel must not reset this hero's accumulated case.
-  const wait=Math.floor((w.tick-(prior?.tick??king.life.battles[0]?.tick??0))/DAY)
+  if(!m.bid)return true
+  const wait=Math.floor((w.tick-Math.max(m.since,m.bout))/DAY)
   const merit=Math.min(20,Math.max(0,h.level-king.level)*3+Math.min(8,h.renown)+m.work)
   return merit+Math.min(120,wait*10)+m.anger+(a.short?10:0)>=legitimacy(w,king)+Math.floor(m.loyal/4)
 }
@@ -114,7 +120,7 @@ function transfer(w:World,r:number,f:number){
 }
 // Only test observers consume the transient daily accounts. The simulation never reads them back.
 type Ledger={open:number[],earned:number[],overflow:number[],paid:number[],received:number,sent:number,unpaid:number}
-export const audit:{close?:(books:Ledger[])=>void}={}
+export const audit:{offer?:(stage:string,count?:number)=>void,close?:(books:Ledger[])=>void}={}
 export function finish(w:World,f:number,kind:string,why:string){
   const c=w.civ,q=c.crises.find(q=>q.f===f)
   if(!q)return
@@ -432,14 +438,17 @@ export function daily(w:World,guests:Map<number,unknown>,act:Actions){
     }
     const refuge=empty&&f>=2&&day>=5
     if((refuge||!empty&&afford(f,2))&&t>=a.next&&!war(f)&&!crisis(f)){
+      if(!refuge)audit.offer?.('open')
       const targets=live.filter(h=>h.faction!==f&&movable(h)&&
         (refuge||on(f,w.regions.findIndex(r=>r.id===h.regionId))||P.some(p=>involves(p,f)&&involves(p,h.faction))))
+      if(!refuge&&targets.length)audit.offer?.('eligible',targets.length)
       targets.sort((x,y)=>M[x.id-1].loyal-M[y.id-1].loyal||priority(x.id,M.length)-priority(y.id,M.length))
       const h=targets[0]
       if(h){
         const g=h.faction,m=M[h.id-1]
         const welcome=refuge||a.food>F[g].food||people.some(b=>h.life.ties.some(k=>k.id===b.id&&k.hunts))
         const accepts=m.loyal<40&&welcome&&subjects(g).length>1
+        if(!refuge)audit.offer?.('proposed')
         if(!refuge||accepts)offer(accepts?74:18,2,()=>{
           if(!movable(h)||h.faction!==g||war(f)||crisis(f)||(!refuge&&!afford(f,2)))return false
           a.next=t+3000
@@ -451,6 +460,7 @@ export function daily(w:World,guests:Map<number,unknown>,act:Actions){
       }
     }
     ideas.sort((x,y)=>y.score-x.score||x.order-y.order)
+    if(!refuge&&ideas[0]?.order===2&&ideas[0].g>=0)audit.offer?.('selected')
     if(ideas.length)pending.push(ideas[0])
   }
   const used=new Set<number>()
@@ -472,7 +482,8 @@ export function validateCiv(w:World){
     c.v=2;c.archive=[]
   }
   only(c,keys+' archive')
-  ensure(c.v===2&&c.day===Math.floor(w.tick/DAY)&&N<=26)
+  const legacy=c.v===2
+  ensure((legacy||c.v===3)&&c.day===Math.floor(w.tick/DAY)&&N<=26)
   const list=(v:unknown[],n:number)=>Array.isArray(v)&&v.length===n
   ensure(list(c.realms,N)&&list(c.members,H)&&list(c.sites,R)&&list(c.counts,events.length)&&c.counts.every(v=>range(v,1e9)))
   const faction=(i:number)=>range(i,N-1),hero=(i:number)=>bounded(i,1,H),site=(i:number)=>range(i,R-1)
@@ -485,13 +496,18 @@ export function validateCiv(w:World){
   }
   const issued=new Set<number>()
   for(const [i,m] of c.members.entries()){
-    only(m,'origin loyal changed anger days work shared beaten')
+    const fields='origin loyal changed anger days work shared beaten'
+    only(m,legacy?fields:fields+' since bout bid')
+    if(legacy)Object.assign(m,membership(w,w.heroes[i],m.changed))
+    ensure(range(m.since,w.tick)&&(m.changed<0||m.since===m.changed)&&typeof m.bid==='boolean')
+    ensure(m.bout===-1||m.bid&&bounded(m.bout,m.since,w.tick))
     if(m.origin!==-1){
       ensure(i>=3&&faction(m.origin)&&!issued.has(m.origin)&&issued.size<2&&!w.heroes[i].owned&&w.heroes[i].mode==='auto')
       issued.add(m.origin)
     }
     ensure(bounded(m.changed,-3000,w.tick)&&[m.loyal,m.anger,m.days].every(n=>range(n,100))&&range(m.work,24)&&range(m.shared,1)&&range(m.beaten,1))
   }
+  c.v=3
   c.sites.forEach((s,i)=>{
     only(s,'tier homes unrest fed hungry empty protected pressure service')
     ensure(range(s.tier,3)&&bounded(s.homes,+!!s.tier,2*s.tier)&&(!s.tier||faction(w.regions[i].controller)))

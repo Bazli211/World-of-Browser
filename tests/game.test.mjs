@@ -4,12 +4,12 @@ import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { decode,load,slots } from '../src/storage.ts'
-import { createWorld,player } from '../src/engine.ts'
+import { decode,load,slots,save } from '../src/storage.ts'
+import { createWorld,player,tick,install,trial } from '../src/engine.ts'
 
 const page=readFileSync(new URL('../index.html',import.meta.url),'utf8')
 const script=page.split('<script>')[1].split('</script>')[0]
-function harness(memory=new Map(),width=1280) {
+function harness(memory=new Map(),width=1280,wobSession) {
   const events={},nodes={},draws=[]
   const context={createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}}),
     fillRect(){},clearRect(){},beginPath(){},stroke(){},strokeRect(){},arc(){},fillText(){},
@@ -24,7 +24,7 @@ function harness(memory=new Map(),width=1280) {
   }
   const el=id=>nodes[id]??=node(id)
   const document={...node('document'),getElementById:el,body:node(),createElement:()=>node()}
-  const window={...node('window'),innerWidth:width,scrollTo(){}}
+  const window={...node('window'),wobSession,innerWidth:width,scrollTo(){}}
   const localStorage={getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v)}
   let raf,now=0
   const math=Object.create(Math)
@@ -197,4 +197,61 @@ test('the shipped tree separates unlocking from equipment and the hotbar survive
   assert.match(other.el('hot3').innerHTML,/Iron Skin/)
   other.advance(45);other.click('cast:0');other.advance(1)
   assert.ok(player(other.snapshot()).build.block>h.build.block)
+})
+import {bundled} from '../src/regions.ts'
+function crossing(before){
+  const w=createWorld(42,'Rowan',0,0)
+  install(w,bundled)
+  for(const h of w.heroes.slice(0,2))Object.assign(h,{level:3,points:2})
+  Object.assign(player(w),bundled.link.exit)
+  trial(w,player(w))
+  w.tick=w.regions[0].clock=before
+  return decode(JSON.stringify(w))
+}
+function resume(w){
+  const memory=new Map()
+  save({getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v)},w)
+  const ui=harness(memory)
+  ui.click('resume')
+  return ui
+}
+function arrived(ui,original){
+  assert.equal(ui.el('place').innerHTML,'Ember Reach')
+  const layer=ui.draws.at(-1)
+  assert.notEqual(layer,original)
+  assert.deepEqual([layer.width,layer.height],[464,272])
+}
+test('seed 42 refreshes Ember terrain on the first frame after an ordinary crossing or a simultaneous challenge',()=>{
+  for(const before of [300,301])for(const ascii of [false,true]){
+    let ui=resume(crossing(before))
+    if(ascii)ui.click('view')
+    const original=ui.draws.at(-1)
+    ui.key('m');ui.click('gate-'+bundled.region.id);ui.advance(1)
+    const mid=ui.snapshot()
+    assert.equal(player(mid).regionId,bundled.region.id)
+    assert.equal(mid.duels.length,before-300)
+    if(before===300)arrived(ui,original)
+    else for(const a of [ui,resume(mid)]){
+      let remaining=242
+      while(a.el('place').innerHTML==='Crown trial'&&remaining-->0)a.advance(1)
+      arrived(a,original)
+      assert.equal(player(a.snapshot()).regionId,bundled.region.id)
+    }
+  }
+})
+test('hosted UI restores the destination when a snapshot changes region and battle at once',()=>{
+  for(const ascii of [false,true]){
+    let receive
+    const ui=harness(new Map(),1280,{start:fn=>receive=fn,input(){},command(){}})
+    const w=crossing(301)
+    receive(JSON.stringify(w));ui.advance(1)
+    if(ascii)ui.click('view')
+    const original=ui.draws.at(-1)
+    tick(w,{travel:bundled.region.id})
+    receive(JSON.stringify(w));ui.advance(1)
+    assert.equal(ui.el('place').innerHTML,'Crown trial')
+    while(w.duels.length)tick(w)
+    receive(JSON.stringify(w));ui.advance(1)
+    arrived(ui,original)
+  }
 })

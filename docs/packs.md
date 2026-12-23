@@ -1,5 +1,7 @@
 # Authoring content packs
 
+[Candidate changes](roadmap.md) preserve API 1–3 and integer versions. No pack conversion is required.
+
 ## API 1 · Regions
 
 Start with [Ember Reach](../content/packs/ember.json). Copy the JSON, replace every occurrence of `wob.ember` with a namespace you own, and give the region and its local creatures new names. Keep the file under 32,000 bytes. Only data is accepted.

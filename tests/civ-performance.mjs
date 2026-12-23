@@ -1,4 +1,4 @@
-import {reference as old,oldStorage,previous,previousStorage} from './civ-reference.mjs'
+import {reference as old,oldStorage,previous,previousStorage,release,releaseStorage} from './civ-reference.mjs'
 import * as current from '../src/engine.ts'
 import {decode} from '../src/storage.ts'
 import {bundled} from '../src/regions.ts'
@@ -7,7 +7,7 @@ import {gzipSync} from 'node:zlib'
 const clock=()=>performance.now(),json=JSON.stringify,bytes=w=>Buffer.byteLength(json(w))
 function stats(v){
   const sorted=v.slice().sort((a,b)=>a-b)
-  return [.5,.95,1].map(n=>+sorted[Math.ceil(v.length*n)-1].toFixed(5))
+  return [.5,.95,.99,1].map(n=>+sorted[Math.ceil(v.length*n)-1].toFixed(5))
 }
 function scenario(engine,seed,extra=false,hosted=false){
   const w=engine.createWorld(seed,'Rowan',0,0)
@@ -20,10 +20,10 @@ function scenario(engine,seed,extra=false,hosted=false){
 }
 const buckets={}
 for(let round=0;round<=5;round++){
-  const order=['baseline','matched','previous','candidate']
+  const order=['baseline','matched','previous','release','candidate']
   if(round%2)order.reverse()
   for(const key of order){
-    const engine=key==='candidate'?current:key==='previous'?previous:old
+    const engine=key==='candidate'?current:key==='release'?release:key==='previous'?previous:old
     const w=scenario(engine,round+1,key==='matched')
     for(let i=0;i<2400;i++)engine.tick(w)
     assert.equal(w.heroes.length,key==='baseline'?3:5)
@@ -37,7 +37,7 @@ for(let round=0;round<=5;round++){
         if(round)(w.tick%600?samples.ordinary:samples.boundary).push(dt)
       }
       const elapsed=(clock()-t)/100
-      const start=clock();(engine===old?oldStorage.decode:engine===previous?previousStorage.decode:decode)(json(w))
+      const start=clock();(engine===release?releaseStorage.decode:engine===old?oldStorage.decode:engine===previous?previousStorage.decode:decode)(json(w))
       const load=clock()-start
       if(round){samples.reload.push(load);samples.batch.push(elapsed);means.push(elapsed)}
     }
@@ -49,7 +49,7 @@ for(const [key,values] of Object.entries(buckets)){
   const {runs,...v}=values
   result[key]={runs,...Object.fromEntries(Object.entries(v).map(([k,x])=>[k,stats(x)]))}
 }
-for(const engine of [old,previous,current]){
+for(const engine of [old,previous,release,current]){
   const w=scenario(engine,7,false,true),guests=new Map([[4,{}]])
   for(let i=0;i<12000;i++)engine.tick(w,{},guests)
   const guest=structuredClone(w)
@@ -58,16 +58,16 @@ for(const engine of [old,previous,current]){
   const latency=raws.map(raw=>{
     const loads=[]
     for(let i=0;i<110;i++){
-      const t=clock();(engine===old?oldStorage.decode:engine===previous?previousStorage.decode:decode)(raw)
+      const t=clock();(engine===release?releaseStorage.decode:engine===old?oldStorage.decode:engine===previous?previousStorage.decode:decode)(raw)
       if(i>=10)loads.push(clock()-t)
     }
     return stats(loads)
   })
   const gzip=raws.map(raw=>gzipSync(raw,{level:1}).length)
-  result[engine===old?'hostBefore':engine===previous?'hostPrevious':'hostAfter']={heroes:w.heroes.length,chars:raws[0].length,bytes:bytes(w),
+  result[engine===release?'hostRelease':engine===old?'hostBefore':engine===previous?'hostPrevious':'hostAfter']={heroes:w.heroes.length,chars:raws[0].length,bytes:bytes(w),
     political:w.civ?bytes(w.civ):0,captains:w.civ?bytes(w.heroes.slice(4)):0,
     uncompressedPerSecond:Math.ceil((bytes(w)+bytes(guest))/.095),
-    payloadPerSecond:Math.ceil((engine===current?gzip[0]+gzip[1]:bytes(w)+bytes(guest))/.095),latency}
+    payloadPerSecond:Math.ceil((engine===current||engine===release?gzip[0]+gzip[1]:bytes(w)+bytes(guest))/.095),latency}
 }
 console.log(process.version,json(result))
 assert.ok(result.candidate.ordinary[1]<1&&result.candidate.boundary[1]<5)
