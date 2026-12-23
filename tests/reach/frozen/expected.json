@@ -1,0 +1,198 @@
+[
+  {
+    "n": 64,
+    "seed": 7,
+    "requiredSites": 8,
+    "walkable": 3287,
+    "reachable": 3285,
+    "isolated": 2,
+    "pockets": 1,
+    "largest": 2
+  },
+  {
+    "n": 64,
+    "seed": 21,
+    "requiredSites": 8,
+    "walkable": 3302,
+    "reachable": 3300,
+    "isolated": 2,
+    "pockets": 2,
+    "largest": 1
+  },
+  {
+    "n": 64,
+    "seed": 42,
+    "requiredSites": 8,
+    "walkable": 3287,
+    "reachable": 3278,
+    "isolated": 9,
+    "pockets": 2,
+    "largest": 8
+  },
+  {
+    "n": 256,
+    "seed": 7,
+    "requiredSites": 8,
+    "walkable": 55330,
+    "reachable": 55299,
+    "isolated": 31,
+    "pockets": 29,
+    "largest": 2
+  },
+  {
+    "n": 256,
+    "seed": 21,
+    "requiredSites": 8,
+    "walkable": 55434,
+    "reachable": 55408,
+    "isolated": 26,
+    "pockets": 24,
+    "largest": 2
+  },
+  {
+    "n": 256,
+    "seed": 42,
+    "requiredSites": 8,
+    "walkable": 55364,
+    "reachable": 55336,
+    "isolated": 28,
+    "pockets": 25,
+    "largest": 2
+  },
+  {
+    "n": 1000,
+    "seed": 7,
+    "requiredSites": 8,
+    "walkable": 856352,
+    "reachable": 855967,
+    "isolated": 385,
+    "pockets": 355,
+    "largest": 18,
+    "forcedRespawns": {
+      "placements": 9584,
+      "disconnected": 2,
+      "examples": [
+        {
+          "tick": 216,
+          "id": 13,
+          "x": 54,
+          "y": 511,
+          "tile": ",",
+          "north": "O",
+          "east": "#",
+          "south": "#",
+          "west": "#"
+        },
+        {
+          "tick": 418,
+          "id": 6,
+          "x": 876,
+          "y": 765,
+          "tile": ",",
+          "north": "O",
+          "east": "#",
+          "south": "#",
+          "west": "#"
+        }
+      ]
+    }
+  },
+  {
+    "n": 1000,
+    "seed": 21,
+    "requiredSites": 8,
+    "walkable": 856075,
+    "reachable": 855662,
+    "isolated": 413,
+    "pockets": 373,
+    "largest": 7,
+    "forcedRespawns": {
+      "placements": 9584,
+      "disconnected": 4,
+      "examples": [
+        {
+          "tick": 86,
+          "id": 0,
+          "x": 16,
+          "y": 830,
+          "tile": ".",
+          "north": ",",
+          "east": "#",
+          "south": "O",
+          "west": "#"
+        },
+        {
+          "tick": 206,
+          "id": 15,
+          "x": 60,
+          "y": 45,
+          "tile": ",",
+          "north": "#",
+          "east": "#",
+          "south": "#",
+          "west": "#"
+        },
+        {
+          "tick": 274,
+          "id": 9,
+          "x": 499,
+          "y": 410,
+          "tile": ".",
+          "north": "#",
+          "east": "~",
+          "south": "O",
+          "west": "#"
+        },
+        {
+          "tick": 494,
+          "id": 13,
+          "x": 523,
+          "y": 471,
+          "tile": ",",
+          "north": "O",
+          "east": "#",
+          "south": ",",
+          "west": "."
+        }
+      ]
+    }
+  },
+  {
+    "n": 1000,
+    "seed": 42,
+    "requiredSites": 8,
+    "walkable": 855996,
+    "reachable": 855591,
+    "isolated": 405,
+    "pockets": 378,
+    "largest": 4,
+    "forcedRespawns": {
+      "placements": 9584,
+      "disconnected": 2,
+      "examples": [
+        {
+          "tick": 208,
+          "id": 8,
+          "x": 501,
+          "y": 936,
+          "tile": ",",
+          "north": "#",
+          "east": "#",
+          "south": ",",
+          "west": "~"
+        },
+        {
+          "tick": 388,
+          "id": 12,
+          "x": 322,
+          "y": 399,
+          "tile": ".",
+          "north": "#",
+          "east": "O",
+          "south": ",",
+          "west": "#"
+        }
+      ]
+    }
+  }
+]

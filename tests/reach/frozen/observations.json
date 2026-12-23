@@ -1,0 +1,161 @@
+{
+  "cells": [
+    {
+      "seed": 7,
+      "isolated": 385,
+      "withOpenNeighbour": 43,
+      "cases": [
+        {
+          "x": 54,
+          "y": 511,
+          "tick": 216,
+          "id": 13,
+          "openNeighbours": 0
+        },
+        {
+          "x": 876,
+          "y": 765,
+          "tick": 418,
+          "id": 6,
+          "openNeighbours": 0
+        }
+      ]
+    },
+    {
+      "seed": 21,
+      "isolated": 413,
+      "withOpenNeighbour": 70,
+      "cases": [
+        {
+          "x": 16,
+          "y": 830,
+          "tick": 86,
+          "id": 0,
+          "openNeighbours": 1
+        },
+        {
+          "x": 60,
+          "y": 45,
+          "tick": 206,
+          "id": 15,
+          "openNeighbours": 0
+        },
+        {
+          "x": 499,
+          "y": 410,
+          "tick": 274,
+          "id": 9,
+          "openNeighbours": 0
+        },
+        {
+          "x": 523,
+          "y": 471,
+          "tick": 494,
+          "id": 13,
+          "openNeighbours": 2
+        }
+      ]
+    },
+    {
+      "seed": 42,
+      "isolated": 405,
+      "withOpenNeighbour": 50,
+      "cases": [
+        {
+          "x": 501,
+          "y": 936,
+          "tick": 208,
+          "id": 8,
+          "openNeighbours": 1
+        },
+        {
+          "x": 322,
+          "y": 399,
+          "tick": 388,
+          "id": 12,
+          "openNeighbours": 1
+        }
+      ]
+    }
+  ],
+  "push": [
+    {
+      "limit": 1,
+      "before": {
+        "at": [
+          59,
+          46
+        ],
+        "hp": 32
+      },
+      "firstHit": {
+        "tick": 1,
+        "at": [
+          60,
+          45
+        ],
+        "hp": 20
+      },
+      "secondHit": {
+        "tick": 8,
+        "at": [
+          61,
+          44
+        ],
+        "hp": 8
+      }
+    },
+    {
+      "limit": 2,
+      "before": {
+        "at": [
+          59,
+          46
+        ],
+        "hp": 32
+      },
+      "firstHit": {
+        "tick": 1,
+        "at": [
+          60,
+          45
+        ],
+        "hp": 20
+      },
+      "secondHit": {
+        "tick": 8,
+        "at": [
+          61,
+          44
+        ],
+        "hp": 8
+      }
+    },
+    {
+      "limit": 32,
+      "before": {
+        "at": [
+          59,
+          46
+        ],
+        "hp": 32
+      },
+      "firstHit": {
+        "tick": 1,
+        "at": [
+          60,
+          45
+        ],
+        "hp": 20
+      },
+      "secondHit": {
+        "tick": 8,
+        "at": [
+          61,
+          44
+        ],
+        "hp": 8
+      }
+    }
+  ]
+}

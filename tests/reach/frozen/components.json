@@ -1,0 +1,92 @@
+[
+  {
+    "seed": 7,
+    "n": 64,
+    "localComponents": 6,
+    "reachable": 3285,
+    "excluded": 2,
+    "bitsetBytes": 512,
+    "maskHash": "e0ee06d73e305d304280a2e2460bd9d0a21e39e8ee6bd2c3dce40bb9e5931d3e",
+    "orders": 3
+  },
+  {
+    "seed": 21,
+    "n": 64,
+    "localComponents": 7,
+    "reachable": 3300,
+    "excluded": 2,
+    "bitsetBytes": 512,
+    "maskHash": "5979cc6c064ee2ce7bbe94f5cfb132376aedd9363764a3e190cb348767af90c1",
+    "orders": 3
+  },
+  {
+    "seed": 42,
+    "n": 64,
+    "localComponents": 7,
+    "reachable": 3278,
+    "excluded": 9,
+    "bitsetBytes": 512,
+    "maskHash": "ca9b8bf93825cf5a89aadf8168fb8c3790d48c984d052e0541e97554d8dc522a",
+    "orders": 3
+  },
+  {
+    "seed": 7,
+    "n": 256,
+    "localComponents": 122,
+    "reachable": 55299,
+    "excluded": 31,
+    "bitsetBytes": 8192,
+    "maskHash": "e19a5d93798a78c639d1c515fae894c76acca758f921c33ccc2568a0767e89db",
+    "orders": 3
+  },
+  {
+    "seed": 21,
+    "n": 256,
+    "localComponents": 109,
+    "reachable": 55408,
+    "excluded": 26,
+    "bitsetBytes": 8192,
+    "maskHash": "730204c2a2a371b27b5f21f81a37814fad6780b98a899ec964cacd2ad64e74ee",
+    "orders": 3
+  },
+  {
+    "seed": 42,
+    "n": 256,
+    "localComponents": 106,
+    "reachable": 55336,
+    "excluded": 28,
+    "bitsetBytes": 8192,
+    "maskHash": "62484017e866c61846c658ae637318317302eb6c23ed284b75c25243e0bd3ff2",
+    "orders": 3
+  },
+  {
+    "seed": 7,
+    "n": 1000,
+    "localComponents": 1800,
+    "reachable": 855967,
+    "excluded": 385,
+    "bitsetBytes": 125000,
+    "maskHash": "06afb30995739ca1cd8a1ab6e92152282b698ffcbafc9861002c6a7272b5eab6",
+    "orders": 3
+  },
+  {
+    "seed": 21,
+    "n": 1000,
+    "localComponents": 1812,
+    "reachable": 855662,
+    "excluded": 413,
+    "bitsetBytes": 125000,
+    "maskHash": "439c03792939789e5f52c7644d695065193c7a127f1c55e8036e58b729f9fabf",
+    "orders": 3
+  },
+  {
+    "seed": 42,
+    "n": 1000,
+    "localComponents": 1834,
+    "reachable": 855591,
+    "excluded": 405,
+    "bitsetBytes": 125000,
+    "maskHash": "a4894803043d619d4c98f79c36cd4ffe81780687a2b4a239a1d6994f3b14638e",
+    "orders": 3
+  }
+]
