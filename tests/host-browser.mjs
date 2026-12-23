@@ -1,7 +1,9 @@
 // Run the hosted build with a live ephemeral room and disposable invitations.
 import {room} from '../host/server.mjs'
 import {lanInterfaces} from '../host/lan.mjs'
-import {mkdtempSync,rmSync} from 'node:fs'
+import {createWorld,install,switchHero} from '../src/engine.ts'
+import {bundled} from '../src/regions.ts'
+import {mkdtempSync,rmSync,writeFileSync} from 'node:fs'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {tmpdir} from 'node:os'
@@ -17,7 +19,15 @@ if(process.argv.includes('--lan-test')){
     process.exit(0)
   }
 }
-const game=room({lanTest}),s=game.server
+// A fixed seed makes the two commissions and guest route reproducible.
+// Keep the real server, private invitations and profile handoff.
+const dir=mkdtempSync(join(tmpdir(),'wob-seats-')),file=join(dir,'room.json')
+const world=createWorld(7,'Rowan',0,0)
+install(world,bundled)
+switchHero(world,{name:'Mira',race:1,affinity:1},'auto')
+switchHero(world,{id:1},'auto')
+writeFileSync(file,JSON.stringify(world))
+const game=room({lanTest,file}),s=game.server
 // Prime the authoritative room with both seats idle. Each reconnect receives both captains.
 for(let i=0;i<1800;i++){game.seats[0].last=Date.now();game.step()}
 const address=lanTest?.address??'127.0.0.1'
@@ -93,4 +103,4 @@ try{
   handoff=true
   await visit(seat)
   assert.equal((await send()).heroes[3].contract.place,'wob.ember:reach')
-}finally{clearInterval(timer);s.close()}
+}finally{clearInterval(timer);s.close();rmSync(dir,{recursive:true,force:true,maxRetries:3})}
