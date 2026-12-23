@@ -107,11 +107,12 @@ function spawn(w:World,r:Region,b:Beast,first=false){
   }
   let p:XY|undefined
   if(first&&!r.pack&&b.id<4)p=[{x:a.x+4,y:a.y},{x:z.x-4,y:z.y},{x:a.x,y:a.y-4},{x:z.x,y:z.y+4}][b.id]
-  const free=(v:XY,gap:number)=>landing(r,v)&&d.camps.every(c=>dist(v,c)>=3)&&
+  const index=ground(r)
+  const free=(v:XY,gap:number)=>landing(r,v)&&!index?.reserved?.has(v.y*r.width+v.x)&&
+    d.camps.every(c=>dist(v,c)>=3)&&
     (!r.pack||dist(v,r.pack.link.entry)>=2)&&
     !w.heroes.some(h=>h.regionId===r.id&&h.mode!=='dormant'&&dist(v,h)<gap)&&
     !occupant(r,v,b,gap>1?1:0)
-  const index=ground(r)
   if(index&&p&&!free(p,1))p=undefined
   for(let n=0;!p&&n<100;n++){
     const v={x:1+random(r,r.width-2),y:1+random(r,r.height-2)}

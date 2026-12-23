@@ -92,6 +92,10 @@ export function definitions(w:World){
   }
   return index
 }
+export function newBoss(boss:Boss,id:number,clock:number):Beast{
+  return {id,boss:boss.id,kind:0,hp:boss.hp,x:boss.x,y:boss.y,move:clock+15,
+    strike:0,spawn:0,rooted:0,chilled:0,burned:0,source:0}
+}
 export function registerAddon(w:World,p:Addon){
   const i=w.addons.findIndex(a=>a.id===p.id)
   const previous=w.addons[i]
@@ -122,8 +126,7 @@ export function registerAddon(w:World,p:Addon){
     }
     for(const boss of p.bosses){
       const r=w.regions.find(r=>r.id===boss.region)!
-      r.beasts.push({id:r.beasts.length,boss:boss.id,kind:0,hp:boss.hp,x:boss.x,y:boss.y,move:r.clock+15,
-        strike:0,spawn:0,rooted:0,chilled:0,burned:0,source:0})
+      r.beasts.push(newBoss(boss,r.beasts.length,r.clock))
     }
   }
   w.content=pinned(w)

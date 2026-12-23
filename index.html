@@ -1254,6 +1254,10 @@ ensure(frame.some(row=>/[0-7]/.test(row)))
 }
 return index
 }
+function newBoss(boss ,id ,clock ) {
+return {id,boss:boss.id,kind:0,hp:boss.hp,x:boss.x,y:boss.y,move:clock+15,
+strike:0,spawn:0,rooted:0,chilled:0,burned:0,source:0}
+}
 function registerAddon(w ,p ){
 const i=w.addons.findIndex(a=>a.id===p.id)
 const previous=w.addons[i]
@@ -1282,14 +1286,13 @@ for(const r of w.regions)r.influence.push(0)
 }
 for(const boss of p.bosses){
 const r=w.regions.find(r=>r.id===boss.region)
-r.beasts.push({id:r.beasts.length,boss:boss.id,kind:0,hp:boss.hp,x:boss.x,y:boss.y,move:r.clock+15,
-strike:0,spawn:0,rooted:0,chilled:0,burned:0,source:0})
+r.beasts.push(newBoss(boss,r.beasts.length,r.clock))
 }
 }
 w.content=pinned(w)
 }
 
-return {factionsIn,elementsIn,affinityOf,equipped,bossesIn,bossOf,creature,pinned,definitions,registerAddon}
+return {factionsIn,elementsIn,affinityOf,equipped,bossesIn,bossOf,creature,pinned,definitions,newBoss,registerAddon}
 })();
 modules.history = (() => {
 
@@ -1610,11 +1613,12 @@ return
 }
 let p
 if(first&&!r.pack&&b.id<4)p=[{x:a.x+4,y:a.y},{x:z.x-4,y:z.y},{x:a.x,y:a.y-4},{x:z.x,y:z.y+4}][b.id]
-const free=(v ,gap )=>landing(r,v)&&d.camps.every(c=>dist(v,c)>=3)&&
+const index=ground(r)
+const free=(v ,gap )=>landing(r,v)&&!index?.reserved?.has(v.y*r.width+v.x)&&
+d.camps.every(c=>dist(v,c)>=3)&&
 (!r.pack||dist(v,r.pack.link.entry)>=2)&&
 !w.heroes.some(h=>h.regionId===r.id&&h.mode!=='dormant'&&dist(v,h)<gap)&&
 !occupant(r,v,b,gap>1?1:0)
-const index=ground(r)
 if(index&&p&&!free(p,1))p=undefined
 for(let n=0;!p&&n<100;n++){
 const v={x:1+random(r,r.width-2),y:1+random(r,r.height-2)}
