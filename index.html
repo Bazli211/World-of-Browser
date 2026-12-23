@@ -246,19 +246,33 @@ const bundled=ember
 const VALE=base.region.id
 const BASE=base.id+'@'+base.version
 const MAX_REGIONS=8
+const reader=Symbol()
 const spec=(r          )=>r.pack?.region??base.region
 const species=(r          ,i       )=>i<base.beasts.length?base.beasts[i]:spec(r).species[i-base.beasts.length]
 const camp=(r          ,i       )=>spec(r).camps[i]
 const dist=(a   ,b   )=>Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))
-const key=(r     ,p   )=>p.y*r.width+p.x
-const tile=(r     ,p   )=>r.terrain[p.y]?.[p.x]||'#'
-const open=(r     ,p   )=>Number.isInteger(p.x)&&Number.isInteger(p.y)&&!'#~O'.includes(tile(r,p))
+const inside=(r     ,p   )=>Number.isInteger(p.x)&&Number.isInteger(p.y)&&p.x>=0&&p.y>=0&&p.x<r.width&&p.y<r.height
+function key(r     ,p   ){
+ensure(inside(r,p))
+return p.y*r.width+p.x
+}
+function tile(r     ,p   ){
+if(!inside(r,p))return '#'
+const read=r[reader]
+const t=read?read(p.x,p.y):r.terrain[p.y][p.x]
+ensure(typeof t==='string'&&t.length===1&&'#O~.,:='.includes(t))
+return t
+}
+const open=(r     ,p   )=>!'#~O'.includes(tile(r,p))
+const clear=(r     ,p   )=>!'#O'.includes(tile(r,p))
 function neighbours(r     ,p   ){
+if(!inside(r,p))return []
 return [{x:p.x+1,y:p.y},{x:p.x-1,y:p.y},{x:p.x,y:p.y+1},{x:p.x,y:p.y-1}].filter(a=>open(r,a))
 }
 function flood(r     ,start   ,end    ){
-const width=r.width,count=width*r.height,origin=key(r,start),target=end?key(r,end):-1
+const width=r.width,count=width*r.height
 ensure(count<=65536&&open(r,start)&&(!end||open(r,end)),'Invalid legacy queue bounds.')
+const origin=key(r,start),target=end?key(r,end):-1
 const seen=new Uint8Array(count),queue=new Uint16Array(count),first=new Uint16Array(count)
 const offsets=[1,-1,width,-width]
 let head=0,tail=1
@@ -380,7 +394,7 @@ const allowed=new Set([...base.beasts,...d.species].map(b=>b.id))
 ensure(d.pool.every(id=>allowed.has(id)),'Missing creature definition.')
 }
 
-return {data,bundled,VALE,BASE,MAX_REGIONS,spec,species,camp,dist,key,tile,open,neighbours,flood,nextStep,gates,ensure,validateTerrain,connected,only,bounded,label,namespace,catalogue,validatePack}
+return {data,bundled,VALE,BASE,MAX_REGIONS,reader,spec,species,camp,dist,inside,key,tile,open,clear,neighbours,flood,nextStep,gates,ensure,validateTerrain,connected,only,bounded,label,namespace,catalogue,validatePack}
 })();
 modules.skills = (() => {
 
@@ -1490,7 +1504,7 @@ return {routes,plan,arrive}
 })();
 modules.engine = (() => {
 
-const { data, BASE, VALE, spec, species, camp, gates, dist, key, tile, open, nextStep, neighbours, flood, validatePack, ensure } = modules.regions
+const { data, BASE, VALE, spec, species, camp, gates, dist, key, tile, open, clear, nextStep, neighbours, flood, validatePack, ensure } = modules.regions
 const { factionsIn, elementsIn, affinityOf, bossOf, creature, equipped, pinned } = modules.extensions
 const { freshBuild, skillVersion, learn, put, trainingGoal, lookup, available, reach, offensive, bonus, incoming, cast, tactic } = modules.skills
 const { willing, dayAt, restPolitics, initialize, newSite, newMember, record, daily, DAY, service, treaty, friction, reconcile, contests, finish } = modules.civ
@@ -1797,7 +1811,7 @@ function line(r       ,a   ,b   ) {
 const steps=dist(a,b),path     =[]
 for(let i=1;i<=steps;i++){
 const p={x:Math.round(a.x+(b.x-a.x)*i/steps),y:Math.round(a.y+(b.y-a.y)*i/steps)}
-if('#O'.includes(tile(r,p)))return []
+if(!clear(r,p))return []
 path.push(p)
 }
 return steps?path:[{x:a.x,y:a.y}]

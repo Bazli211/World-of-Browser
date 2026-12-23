@@ -8,24 +8,40 @@ export const BASE=base.id+'@'+base.version
 export const MAX_REGIONS=8
 export type XY={x:number,y:number}
 export type Pack=Omit<typeof ember,'api'> & {api:1}
-export type Grid={width:number,height:number,terrain:string[]}
+// Only trusted engine code can attach a reader. JSON maps and saves contain rows.
+export const reader=Symbol()
+export type Grid={width:number,height:number,terrain:string[],[reader]?:(x:number,y:number)=>string}
 export type RegionMap=Grid & {id:string,pack:Pack|null}
 export const spec=(r:RegionMap)=>r.pack?.region??base.region
 export const species=(r:RegionMap,i:number)=>i<base.beasts.length?base.beasts[i]:spec(r).species[i-base.beasts.length]
 export const camp=(r:RegionMap,i:number)=>spec(r).camps[i]
 export const dist=(a:XY,b:XY)=>Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))
-export const key=(r:Grid,p:XY)=>p.y*r.width+p.x
-export const tile=(r:Grid,p:XY)=>r.terrain[p.y]?.[p.x]||'#'
-export const open=(r:Grid,p:XY)=>Number.isInteger(p.x)&&Number.isInteger(p.y)&&!'#~O'.includes(tile(r,p))
+export const inside=(r:Grid,p:XY)=>Number.isInteger(p.x)&&Number.isInteger(p.y)&&p.x>=0&&p.y>=0&&p.x<r.width&&p.y<r.height
+export function key(r:Grid,p:XY){
+  ensure(inside(r,p))
+  return p.y*r.width+p.x
+}
+// Invalid coordinates are walls. A missing cell inside the map is a data error.
+export function tile(r:Grid,p:XY){
+  if(!inside(r,p))return '#'
+  const read=r[reader]
+  const t=read?read(p.x,p.y):r.terrain[p.y][p.x]
+  ensure(typeof t==='string'&&t.length===1&&'#O~.,:='.includes(t))
+  return t
+}
+export const open=(r:Grid,p:XY)=>!'#~O'.includes(tile(r,p))
+export const clear=(r:Grid,p:XY)=>!'#O'.includes(tile(r,p))
 export function neighbours(r:Grid,p:XY){
+  if(!inside(r,p))return []
   return [{x:p.x+1,y:p.y},{x:p.x-1,y:p.y},{x:p.x,y:p.y+1},{x:p.x,y:p.y-1}].filter(a=>open(r,a))
 }
 // Each pass visits at most width × height cells. The same flood fill validates pack connectivity.
 export function flood(r:Grid,start:XY,end?:XY){
   // Grid dimensions are bounded at import. Queue cell numbers instead of
   // constructing four coordinate objects for every visited tile.
-  const width=r.width,count=width*r.height,origin=key(r,start),target=end?key(r,end):-1
+  const width=r.width,count=width*r.height
   ensure(count<=65536&&open(r,start)&&(!end||open(r,end)),'Invalid legacy queue bounds.')
+  const origin=key(r,start),target=end?key(r,end):-1
   const seen=new Uint8Array(count),queue=new Uint16Array(count),first=new Uint16Array(count)
   const offsets=[1,-1,width,-width]
   let head=0,tail=1
