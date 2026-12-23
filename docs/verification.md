@@ -146,3 +146,25 @@ With the worktrees above, run `npm run terrain` independently of `npm run check`
 With the RC2 checkout above, run `node --test tests/terrain/interrupted.test.mjs` alone or `npm run terrain` for the full suite. Seed 42 places an Air hero at (29,24) and a one-HP target at (31,24). Withhold the page starting at (32,0). Wave, Lance, Burst and a previously launched bolt must all stop at (32,24). The live world must serialize exactly as it did before that tick, including the paid launch cooldown and the last bolt step. Both decoders must accept the save.
 
 Restore the reader and retry the same commands. Compare the effects and full state against uninterrupted RC2, then repeat from the saved interruption point. Check a late target, sequential interceptions, two seats in different regions, a missing intermediate path step, a second reaction read and repeated exceptions. A separate sweep interrupts each terrain read of a combined attack for all four affinities. Keep the original missing-mark case in the suite.
+
+## F05-C1.1 · Reachability
+
+Use Node 24 and LF line endings. Keep two detached reference checkouts beside the candidate and point the environment at them.
+
+```sh
+git worktree add --detach ../wob-rc2 f77cda2762687042c23c62124e7ca920f21c0cce
+git worktree add --detach ../wob-b1 978458e9ffc7e635607a3f2ee196062155b1a15e
+export WOB_RC2="$PWD/../wob-rc2" WOB_B1="$PWD/../wob-b1"
+npm run reach:baseline
+npm run check
+npm run terrain
+npm run reach:profile
+```
+
+The frozen runner copies only the required B.1 source and original generator into a disposable directory. A strict exit of 1 is expected **only** there, together with byte-identical observations. The original fixture exposes eight disconnected placements and the seed-21 Air landing. The candidate tests require zero disconnected placements with no skips. `npm run terrain` runs the original 39 terrain tests and then `npm run reach`. CI already checks out RC2. The negative controls and isolated profiler additionally need B.1.
+
+The six seeds are 7, 21, 42, 31, 47 and 83. The first three are the original fixtures. Exercise 64, 256 and 1,000 cells per side, component minima, clipped seams, forced population, occupancy, gates, hunters, disabled routes, missing data and live and restored retries. Compare every placement against an independent full-grid oracle. Match each corrected trace against its cold-cache counterpart. Every placement run forces 16 respawns on 599 successive ticks. Generated restoration is a test snapshot with a rebuilt index. Only authored replay uses real save decoders.
+
+The 24-seed eastern control retires Arden into a one-gate world. A generated reader over Reedwater offers an optional goal at (76, 24). The sealed control closes the four cardinal neighbours in the test reader only. Count entry, crossing, arrival, return, deaths, eligible approach ticks without movement and stationary ticks beyond 24. Each trip ends on first return or at 2,400 ticks. The original 12,000-tick one-gate and through-route comparisons remain separate.
+
+Run the profiler without competing tests. It compares B.1 and candidate reader transactions on matching eight-region authored snapshots. It also times million-cell preparation and forced placement with unavailable reads. Its heap estimates combine post-collection heap deltas and explicit typed storage. They omit provider caches and native overhead and may count small inline buffers twice. Compare distributions across machines before setting performance thresholds.
