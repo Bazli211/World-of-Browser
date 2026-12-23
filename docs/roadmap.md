@@ -32,3 +32,19 @@ Twelve in-memory rotations, including validation and compaction, took 63.89 ms l
 | Distant | 196,520 / 59,390 | 458 / 327 | 6.69 ms | 3,443 |
 
 These are synthetic tile payloads. They omit actors, effects, discovery filtering and headers. The current 101 KB/s full-world estimate includes much more data. No live bandwidth reduction is claimed. Profile the complete protocol before F05-F.
+
+## F05-A · Follow camera and playable route
+
+Open the candidate HTML in a separate folder or profile. Start a hero, press **M**, choose **Import or update a pack**, select [reedwater.json](../content/packs/reedwater.json), and confirm. Travel to Reedwater from the Vale. Use **Z** or the scale button to cycle the view. Follow the road east from (3,24), hunt by clicking a foe, and cross the three bridge tiles at x 39–41 on row 24. Reach level 3, wait for a ruler in your faction, open **C** and issue a challenge. Check the spot you return to. The west gate leads home.
+
+There is no new save or protocol revision. The normal API 1 pack is optional, 5,030 bytes outside the HTML. Older F04.2 and F04.3 candidates can read the same map but will draw it at full size. Restore an earlier export to remove the map. See F04.2 above for rollback to 0.5.1. Hosted rooms still use Vale and Ember Reach only.
+
+**Evidence.** Seed 42 reaches x 76 with eight kills at tick 167 in the scripted walk. The independent camera replay compares all 200 steps including four reloads. Its final SHA-256 is `c00c27a5f3d05d47c011c653786c42d20eb394f6fa86f023b089c135051a9c7b`. Different draw schedules, camera origins, zoom, pixel and ASCII layers never change the world.
+
+In the basic two-region experiment retired Arden visited and hunted in Reedwater but reached only x 10 in seeds 7, 21 and 42 over 60,000 ticks each. With no onward destination the current AI takes few steps between return trips. To demonstrate autonomous through-travel, the [test](../tests/camera.test.mjs) attaches the existing Ember layout at (76,24) for a fresh three-region world. After retirement the player stays idle. In 12,000 ticks each, all three Ardens hunted in Reedwater, crossed its river and visited Ember. Final levels were 16, 17 and 20, with 21, 22 and 28 gate crossings. This measures route following, without claiming complete roaming coverage. The distributed pack leaves Ember untouched.
+
+**Budget.** HTML 188,866 bytes (184.44 KiB), up 1,639 bytes for the camera and 2,781 cumulatively. This leaves 15,934 bytes under the cap. Reserve 2 KiB provisionally for F05-B query adapters and remeasure before generation. In five warm matched runs, per-tick batch median / p95 / p99 were 0.01046 / 0.01728 / 0.02272 ms versus 0.01060 / 0.01630 / 0.02003 on 0.5.1. Daily p95 was 0.12497 ms. These CPU timings exclude presentation. Browser logs separately record 60 frames with forced pixel readback. They are diagnostics on headless runners.
+
+### Following stages, outside this candidate
+
+F05-B bounded world queries → C generation and edge contracts → D distant autonomy and routing → E sparse persistence and discovery → F hosted large worlds → G playable geography release. Keep rune forging, techniques, teaching, wardrobe and optional story content separate. No changes to blade values, pack APIs, combat balance or production transport in this camera slice.

@@ -75,3 +75,7 @@ Keep definition IDs and their order on revision. Renaming a compatible faction u
 ### Future record ownership
 
 F04.3 reserves no new API number. The [prototype](../tools/geography.mjs) pairs a habitat, recipe, rune or creator with its owning pack, exact integer version (1–9999) and permanent ID such as `wob.sample:hill`. Reject collisions and malformed records before swapping registries. Never recycle names or silently remap missing references. Retain a referenced revision or pause dependent play until restored. Authors supply explicit old-to-new record mappings. The engine owns application and validation. Keep using the existing readers for playable packs.
+
+### Reedwater camera fixture
+
+[Reedwater](../content/packs/reedwater.json) is a standalone 80 × 48 API 1 example. It needs only wob.base version 1. The Vale exit is (10,10), distinct from Ember Reach. The destination gate is (3,24). Three road crossings link both banks. All positions use zero-based region coordinates, including pointer targets. Camera dimensions never restrict pack geometry. Run `node tools/pack.mjs content/packs/ember.json content/packs/reedwater.json` to validate coexistence.

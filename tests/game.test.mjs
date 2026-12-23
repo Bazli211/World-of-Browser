@@ -13,7 +13,7 @@ function harness(memory=new Map(),width=1280,wobSession) {
   const events={},nodes={},draws=[]
   const context={createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}}),
     fillRect(){},clearRect(){},beginPath(){},stroke(){},strokeRect(){},arc(){},fillText(){},
-    drawImage(image){draws.push(image)}}
+    save(){},restore(){},translate(){},clip(){},rect(){},drawImage(image){draws.push(image)}}
   function node(id=''){
     const n={id,style:{},dataset:{},classList:{toggle(){}},value:'',textContent:'',innerHTML:'',
       clientWidth:id==='map'||id==='field'?840:width,clientHeight:720,
@@ -39,7 +39,11 @@ function harness(memory=new Map(),width=1280,wobSession) {
     el('creator').onsubmit({preventDefault(){}})
   }
   const snapshot=()=>{events['window:blur']();return load(localStorage).w}
-  return {el,advance,key,release,click,create,snapshot,memory,draws,document}
+  function point(x,y){
+    el('map').getBoundingClientRect=()=>({width:767.5,height:460.5,left:1.25,top:32.5})
+    events['map:click']({clientX:1.25+x*767.5,clientY:32.5+y*460.5})
+  }
+  return {el,advance,key,release,click,create,snapshot,memory,draws,document,point}
 }
 test('single-file build has no external scripts, styles or runtime requests',()=>{
   assert.doesNotMatch(page,/<script[^>]+src=|<link[^>]+href=|\bfetch\(|XMLHttpRequest|WebSocket|https?:\/\//i)
@@ -241,8 +245,8 @@ test('seed 42 refreshes Ember terrain on the first frame after an ordinary cross
 })
 test('hosted UI restores the destination when a snapshot changes region and battle at once',()=>{
   for(const ascii of [false,true]){
-    let receive
-    const ui=harness(new Map(),1280,{start:fn=>receive=fn,input(){},command(){}})
+    let receive,intent
+    const ui=harness(new Map(),1280,{start:fn=>receive=fn,input:a=>intent=a,command(){}})
     const w=crossing(301)
     receive(JSON.stringify(w));ui.advance(1)
     if(ascii)ui.click('view')
@@ -253,5 +257,9 @@ test('hosted UI restores the destination when a snapshot changes region and batt
     while(w.duels.length)tick(w)
     receive(JSON.stringify(w));ui.advance(1)
     arrived(ui,original)
+    ui.point(.5,.5);ui.advance(1)
+    assert.equal(intent.travel,bundled.link.from)
+    ui.key('z');ui.point(.5,.5);ui.advance(1)
+    assert.equal(intent.travel,bundled.link.from)
   }
 })

@@ -75,3 +75,5 @@ Both seats still receive complete snapshots. The server uses level-one gzip when
 ### F04.3 protocol decision
 
 The live host still serves complete snapshots and built-in maps via wob-coop-2. Its input parser uses a coarse 0–79 limit on both axes. Actual movement uses the active grid. Do not raise this bound to enable large maps. The [view prototype](roadmap.md) is separate. It needs capability negotiation, per-seat discovery, validated static definitions and a full resync path before adoption. Older hosts and clients should stay paired.
+
+The F05-A camera follows each seat locally. Zoom, bars and arena layout are presentation state. A tap sends the existing world-space goal, gate destination or prey identity. Reedwater is an offline fixture. No extra map, seat or view protocol is accepted by the live host.

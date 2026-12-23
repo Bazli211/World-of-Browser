@@ -4,7 +4,7 @@ Run with Node.js 24 from the repository root. No npm install is required. Run `n
 
 | Command | Scope | Local result |
 | --- | --- | --- |
-| `npm run check` | Regenerate HTML in memory, compare exactly and run engine, UI, migration, pack, arena, economy, pet and server tests | 112 passed, zero failed, one LAN interface skip locally. Check the CI logs for the private IPv4 run |
+| `npm run check` | Regenerate HTML in memory, compare exactly and run engine, UI, migration, pack, arena, economy, pet and server tests | 115 passed, zero failed, one LAN interface skip locally. Check the CI logs for the private IPv4 run |
 | `npm run matchups` | Eight starting builds across the same 16 seeds | 128 of 128 reached a title |
 | `npm run balance` | Two policies, two camps, two races, four elements, 16 seeds | 512 of 512 reached level 3 |
 | `npm run succession` | Start with an incumbent human ruler and let the former player challenge them | 16 of 16 displaced the ruler by tick 3,837 |
@@ -12,7 +12,7 @@ Run with Node.js 24 from the repository root. No npm install is required. Run `n
 | `node tests/soak.mjs 60000` | Two regions and 100 in-game days per seed | 960,000 ticks, 9,600 checked restores and 16 of 16 former heroes crowned |
 | `npm run duels` | Both bot assignments and title roles, 259 arena start times | 198,912 arena results, 3,072 full-world cross-checks, 722 replay matches |
 | `npm run expansion` | Wayfarer installed from a fresh start in each of 16 worlds | All 48 autonomous heroes learned Quickening, maxed Crosswind, equipped it and cast it |
-| `npm run pack` | Validate and embed the bundled pack on a fresh Vale | Two regions, 28 creatures |
+| `npm run pack` | Validate and embed the bundled pack on a fresh Vale | Three regions, including the optional 80 × 48 fixture |
 | `npm run browser` | Real Chrome at 1366 × 768 and 390 × 844, then two hosted browser sessions and a fresh guest profile | See the Actions run for the tested commit |
 | `./desktop/build.ps1` | Build Windows launcher | The Windows job extracts and compares the embedded HTML, then runs the headless Chrome checks |
 
@@ -46,7 +46,7 @@ The natural cohort uses only creation, optional setup of Ember Reach, and empty 
 
 ## Release checks
 
-The standalone HTML measures 187,227 bytes. See [candidate notes](roadmap.md) for changes. It remains below 204,800 bytes and has no runtime network dependency.
+The standalone HTML measures 188,866 bytes. See [candidate notes](roadmap.md) for changes. It remains below 204,800 bytes and has no runtime network dependency.
 
 The Wayfarer run is separate from the original soak. Both simulate 960,000 world ticks. The [expansion test](../tests/expansion.mjs) observes skill ranks, checks the equipped slots and requires a recorded cooldown from a successful cast. It includes 960 periodic reloads and 16 side-by-side replays starting while a prerequisite has been learned. The [short tests](../tests/progression.test.mjs) also cover early spending, late installation, forward references, path conflicts, dependency ranks, dormancy and reclamation.
 
@@ -116,3 +116,7 @@ On the seed 2026 network, Sora, Liora and Vex each reached all eight regions on 
 4. Test invitations and reconnection on separate devices on a trusted network with TLS configured.
 
 The F04.3 suite runs in npm test. To isolate it run `node --test tests/contracts.test.mjs`. The byte counts include both seats. The recovery test uses an in-memory store with interrupted writes. No browser storage migration or partial transport is enabled. Hosted Chrome starts from seed 7 with a real room file and disposable invitations, then reconnects from a clean profile.
+
+### Camera checks
+
+Run `node --test tests/camera.test.mjs tests/game.test.mjs` for the replay, traveller, hosted transition and offline regressions. Run `npm run browser` with Chrome and Node 24. The [camera harness](../tests/camera-browser.mjs) launches a disposable profile with a loopback DevTools port, drives trusted Chrome mouse and emulated touch events, checks emitted commands and removes the profile. The Windows job repeats it on the launcher's verified HTML. Legacy gate tests check the source layer and picked route independently of viewport size. See [the playable scenario and remaining limits](roadmap.md).

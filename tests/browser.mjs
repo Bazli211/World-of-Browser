@@ -99,13 +99,13 @@ async function smoke(){
     click('close');key('m');click('bundled');click('install')
     const destination=modules.regions.bundled.region.id
     click('gate-'+destination);run(30)
-    check(q('#place').textContent==='Ember Reach'&&q('#map').width===464,'Atlas crossing failed')
+    check(q('#place').textContent==='Ember Reach'&&window.source===modules.regions.bundled.region.id,'Atlas crossing failed')
     fits()
     key('Escape');click('view');run(2)
     key('Escape');click('home');click('resume')
     check(q('#place').textContent==='Ember Reach','Did not resume in expansion')
     key('m');click('gate-'+modules.regions.VALE);run(4)
-    check(q('#place').textContent==='The Vale'&&q('#map').width===560,'Return crossing failed')
+    check(q('#place').textContent==='The Vale'&&window.source===modules.regions.VALE,'Return crossing failed')
     key('j');click('do-contract')
     check(q('dialog').textContent.includes('0 of 3'),'Journal contract failed')
     click('close')
@@ -195,9 +195,10 @@ async function smoke(){
       let limit=245
       while(q('#place').textContent==='Crown trial'&&limit-->0)run(1)
       const map=q('#map'),box=map.getBoundingClientRect(),entry=pack.link.entry
-      check(q('#place').textContent==='Ember Reach'&&map.width===464&&map.height===272,'Stale Vale terrain')
+      check(q('#place').textContent==='Ember Reach'&&window.source===pack.region.id&&window.picture.actor===1&&window.picture.area===pack.region.id,'Stale Vale terrain')
       const back=()=>{
-        map.dispatchEvent(new MouseEvent('click',{clientX:box.left+(entry.x+.5)*box.width/29,clientY:box.top+(entry.y+.5)*box.height/17}))
+        const v=window.picture
+        map.dispatchEvent(new MouseEvent('click',{clientX:box.left+(entry.x+.5-v.x)*box.width/v.cols,clientY:box.top+(entry.y+.5-v.y)*box.height/v.rows}))
         run(1)
         check(window.intent.travel===pack.link.from,'Return gate picked on wrong layer at '+clock)
       }
@@ -240,7 +241,7 @@ async function smoke(){
     fits()
     key('Escape');click('home');click('resume')
     key(' ');run(245);key(' ','keyup')
-    check(q('#place').textContent==='The Vale'&&q('#map').width===560,'Trial did not resolve')
+    check(q('#place').textContent==='The Vale'&&window.source===modules.regions.VALE,'Trial did not resolve')
     key('c')
     check(q('dialog').textContent.includes('defeated'),'Trial result not recorded')
     fits()
@@ -249,6 +250,8 @@ async function smoke(){
 }
 // Only the test copy overrides the frame clock. The game script is unchanged.
 const instrumented=html.replace('<script>', '<script>window.requestAnimationFrame=f=>window.gameFrame=f;Math.random=()=>2026/4294967296</script><script>')
+  .replace('base.width=W*16;', 'base.originId=rmap.id;base.width=W*16;')
+  .replace('view=v\n}', 'view=v;window.source=base.originId;window.picture=v\n}')
   .replace('const fx=tick(w,input)','window.intent=input;const fx=tick(w,input)')
   .replace('</body>',()=>'<script>('+smoke.toString()+')()</script></body>')
 for(const size of ['1366,768','390,844']){
@@ -275,3 +278,5 @@ for(const size of ['1366,768','390,844']){
     console.log('PASS · Chrome '+size+' · creation, civilizations, chronicle, combat, skill graph, hotbar, cooldown resume, menus, handoff, reclaim, resume, pixel/ASCII edges, rejected and valid imports, atlas round trip + reload, journal, pets, crown duel, NPC history, Moonrise pack and reload')
   }finally{rmSync(dir,{recursive:true,force:true,maxRetries:3})}
 }
+
+await import('./camera-browser.mjs')

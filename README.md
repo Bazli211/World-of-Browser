@@ -4,6 +4,10 @@
 
 A lightweight, offline-first sandbox RPG. Start a second hero in the same world and your first can keep fighting, gain levels and become the ruler you have to beat.
 
+## Try the scrolling map
+
+Use **Z** or the scale button to change zoom. For a longer trip, download [reedwater.json](content/packs/reedwater.json), open **M → Import or update a pack**, and travel to Reedwater from the Vale. Follow the central road east over the bridge. Click or tap an enemy to hunt. See [the full route and test notes](docs/roadmap.md). This optional map is for offline play.
+
 ## Living civilizations · [Candidate notes](docs/roadmap.md)
 
 Open **Crowns (C)** to see why an established ruler can keep the throne longer. A loyal captain may reconsider after a shortage or a lost campaign. Open **J → Read chronicle → Earlier milestones** to find recruitments and revolts after they leave recent history. Events share the same day as personal memories. A sleeping hero keeps their past without carrying yesterday’s work or defeat into the next active day.
@@ -53,6 +57,7 @@ For an optional expansion, press **M → Add Moonrise**, then **K → Change ele
 | Invest a skill point or choose a mastery path | K |
 | Cast equipped abilities | 1, 2, 3 or tap a hotbar slot |
 | Travel and map packs | M |
+| Cycle zoom | Z or the scale button |
 | Hunts, trading, crafting and memories | J |
 | Use a healing tonic | H |
 | Equip a moth or import a custom PNG/WebP | Menu → Companions |

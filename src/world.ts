@@ -4,6 +4,7 @@ import { ring } from './arena.ts'
 import type { Duel } from './arena.ts'
 import { player, region } from './engine.ts'
 import { data, camp, tile, spec, gates } from './regions.ts'
+import type { Frame } from './camera.ts'
 import type { XY } from './regions.ts'
 import type { World, Effect } from './engine.ts'
 import { rng, disk, box, glow, sprite } from './art.ts'
@@ -92,9 +93,16 @@ export function background(w:World,ascii:boolean) {
   return base
 }
 export type Visual=Effect & {time:number}
-export function paint(c:C,base:HTMLCanvasElement,w:World,ascii:boolean,now:number,effects:Visual[],goal?:XY){
+export function paint(c:C,base:HTMLCanvasElement,w:World,v:Frame,ascii:boolean,now:number,effects:Visual[],goal?:XY){
   const rmap=region(w)
-  c.drawImage(base,0,0)
+  const left=v.x*16,top=v.y*16,x0=Math.max(0,left),y0=Math.max(0,top)
+  const width=Math.min(c.canvas.width,base.width),height=Math.min(c.canvas.height,base.height)
+  const near=(p:XY)=>p.x>=v.x-2&&p.x<v.x+v.cols+2&&p.y>=v.y-2&&p.y<v.y+v.rows+2
+  c.save()
+  if(left<0||top<0)box(c,0,0,c.canvas.width,c.canvas.height,'#13101c')
+  c.translate(-left,-top)
+  c.beginPath();c.rect(x0,y0,width,height);c.clip()
+  c.drawImage(base,x0,y0,width,height,x0,y0,width,height)
   const step=Math.floor(now/180)
   if(!ascii)for(let i=0;i<data.factions.length;i++){
     const p=camp(rmap,i),x=p.x*16+8,y=p.y*16+8
@@ -137,7 +145,7 @@ export function paint(c:C,base:HTMLCanvasElement,w:World,ascii:boolean,now:numbe
   }
   for(const p of rmap.patches)glyph(c,'*',p.x*16+8,p.y*16+13,'#ff8734')
   for(const b of rmap.beasts){
-    if(b.spawn)continue
+    if(b.spawn||!near(b))continue
     const x=b.x*16,y=b.y*16,type=creature(w,rmap,b)
     if(b.boss&&!ascii)glow(c,x+8,y+8,22,'#ff4b6188')
     if(ascii)glyph(c,type.glyph,x+8,y+13,'#ff8867')
@@ -155,7 +163,7 @@ export function paint(c:C,base:HTMLCanvasElement,w:World,ascii:boolean,now:numbe
     if(b.chilled>rmap.clock||b.rooted>rmap.clock)box(c,x+2,y+13,12,2,b.chilled>rmap.clock?'#7bd9ee':'#ceb268')
   }
   for(const h of [...w.heroes].sort((a,b)=>Number(a.mode==='active')-Number(b.mode==='active'))){
-    if(h.regionId!==rmap.id||h.mode==='dormant')continue
+    if(h.regionId!==rmap.id||h.mode==='dormant'||!near(h))continue
     const x=h.x*16,y=h.y*16,hero=h===player(w),tint=affinityOf(w,h).color
     if(hero){
       follower(c,h,ascii,now,w.tick,w)
@@ -173,9 +181,9 @@ export function paint(c:C,base:HTMLCanvasElement,w:World,ascii:boolean,now:numbe
       box(c,x+(h.face<0?0:14),y+7,2,3,tint)
     }
     const crown=w.crowns.includes(h.id)
-    if(hero||crown||h.owned){
+    if((hero||crown||h.owned)&&x>=x0&&x<x0+width&&y>=y0&&y<y0+height){
       const label=hero?'YOU':h.name.slice(0,9)
-      const lx=Math.max(26,Math.min(c.canvas.width-26,x+8)), ly=y<19?y+26:y-4
+      const lx=Math.max(x0+26,Math.min(x0+width-26,x+8)), ly=y<y0+19?y+26:y-4
       const wid=label.length*5+6
       box(c,lx-wid/2,ly-7,wid,9,'#191422e6')
       glyph(c,label,lx,ly,hero?'#ffe192':'#e0cef1',8)
@@ -194,6 +202,7 @@ export function paint(c:C,base:HTMLCanvasElement,w:World,ascii:boolean,now:numbe
       glyph(c,e.label,x+1,yy+1,'#161321',9);glyph(c,e.label,x,yy,e.tint,9)
     }
   }
+  c.restore()
 }
 
 // The same 15 × 9 arena is used on every map and for both factions.

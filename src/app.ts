@@ -13,6 +13,8 @@ import type { XY } from './regions.ts'
 import type { World, Action } from './engine.ts'
 import { stagePack, load, save, decode, SAVE_LIMIT } from './storage.ts'
 import { logo, icon, champion, vista } from './art.ts'
+import { camera, pick } from './camera.ts'
+import type { Frame } from './camera.ts'
 import { background, paint, paintArena } from './world.ts'
 import type { Visual } from './world.ts'
 
@@ -34,6 +36,7 @@ function icons(root:Element=document.body){
 let world:World|undefined, cached:World|undefined, shifted=false,recovery=false,older=false
 let race=0,affinity=0,draft='Rowan',leave:'auto'|'dormant'='auto'
 let ascii=false,music=false,audio:AudioContext|undefined
+let view:Frame|undefined,zoom=0
 let base:HTMLCanvasElement,effects:Visual[]=[],goal:XY|undefined,prey:number|undefined
 let route:string|undefined
 let next:Action={},held=new Set<string>(),last=0,lag=0,artFrame=0,noticeUntil=0
@@ -133,6 +136,7 @@ function receive(raw:string){
   if(w.tick===prev.tick)return
   const duel=duelFor(w,h),before=duelFor(prev,old)
   if(!!duel!==!!before){
+    effects=[];view=undefined
     if(modal.open)modal.close()
     clearInput();notify(w.news[0].msg)
   }
@@ -168,7 +172,7 @@ function start(w:World,terrain=background(w,ascii)){
   screenTitle.hidden=true;el('play').hidden=false
   window.scrollTo(0,0)
   clearInput();effects=[];base=terrain
-  map.width=terrain.width;map.height=terrain.height
+  view=undefined
   map.setAttribute('aria-label',spec(region(w)).name+'. Tap a gate to travel or a foe to hunt.')
   const h=player(w)
   const face=canvas('face').getContext('2d')!
@@ -188,7 +192,7 @@ function update(){
   const w=world,h=player(w)
   const d=duelFor(w,h),f=d?.fighters.find(a=>a.id===h.id)
   const remaining=Math.max(0,Math.ceil((d&&f?f.pulse-d.age:h.burst-w.tick)/10))
-  for(const id of ['travel','legacy','skills','journal','crowns'])(el(id) as HTMLButtonElement).disabled=!!d
+  for(const id of ['travel','legacy','skills','journal','crowns','zoom'])(el(id) as HTMLButtonElement).disabled=!!d
   change('name',html(h.name)+' · Lv. '+h.level)
   change('info',html(factionsIn(w)[h.faction].name)+' / '+html(affinityOf(w,h).name))
   change('place',d?'Crown trial':html(spec(region(w)).name))
@@ -213,21 +217,17 @@ function update(){
 }
 function draw(t:number){
   if(!world)return
-  const h=player(world),r=region(world),W=r.width
-  const duel=duelFor(world,h)
-  if(duel){
-    if(map.width!==ring.width*24||map.height!==ring.height*24){map.width=ring.width*24;map.height=ring.height*24}
-    map.style.transform='';map.style.width='100%'
-    paintArena(map.getContext('2d')!,world,duel,ascii,t)
-    return
+  const h=player(world),r=region(world),duel=duelFor(world,h)
+  const v:Frame=duel?{area:'arena',actor:h.id,width:ring.width,height:ring.height,x:0,y:0,cols:ring.width,rows:ring.height,size:24}:camera(r,h,window.innerWidth<=600,zoom,view)
+  const width=v.cols*v.size,height=v.rows*v.size
+  if(map.width!==width||map.height!==height){map.width=width;map.height=height}
+  const c=map.getContext('2d')!
+  if(duel)paintArena(c,world,duel,ascii,t)
+  else{
+    effects=effects.filter(f=>t-f.time<600)
+    paint(c,base,world,v,ascii,t,effects,goal||(prey!==undefined?r.beasts[prey]:undefined))
   }
-  map.style.width=''
-  if(map.width!==base.width||map.height!==base.height){map.width=base.width;map.height=base.height}
-  effects=effects.filter(f=>t-f.time<600)
-  paint(map.getContext('2d')!,base,world,ascii,t,effects,goal||(prey!==undefined?r.beasts[prey]:undefined))
-  const max=map.clientWidth-el('field').clientWidth
-  const offset=Math.max(0,Math.min(max,(h.x+.5)*map.clientWidth/W-el('field').clientWidth/2))
-  map.style.transform='translateX(-'+Math.round(offset)+'px)'
+  view=v
 }
 function advance(t:number){
   const w=world!,h=player(w),prior=w.news[0],fall=h.falls,lvl=h.level
@@ -244,7 +244,7 @@ function advance(t:number){
   if(h.regionId!==priorRegion){start(w);notify(current?w.news[0].msg:'Entered '+spec(region(w)).name);return}
   if(current||duel){
     if(!current||!duel){
-      clearInput();effects=[];notify(w.news[0].msg);persist()
+      clearInput();effects=[];view=undefined;notify(w.news[0].msg);persist()
     }else if(goal&&!dist(current.fighters.find(f=>f.id===h.id)!,goal))goal=undefined
     if(w.tick%50===0)persist()
     update();return
@@ -488,7 +488,8 @@ function walkTo(id:string){
 function atlas(){
   const w=world!,r=region(w)
   const exits=gates(w.regions,r.id)
-  dialog('World atlas','<p>Walk to a gate to travel. Move manually to cancel.</p>'+
+  const h=player(w)
+  dialog('World atlas','<p>Tile '+h.x+', '+h.y+' · Z cycles zoom. Move manually to cancel travel.</p><small>My route · '+h.exploration.recent.map(id=>html(spec(w.regions.find(t=>t.id===id)!).name)).join(' → ')+'</small>'+
     w.regions.map(area=>{
       const d=spec(area),here=area===r
       const count=w.heroes.filter(h=>h.regionId===area.id&&h.mode!=='dormant').length
@@ -551,7 +552,7 @@ function action(id:string){
       return
     }
   }
-  if(world&&duelFor(world,player(world))&&['journal','skills','travel','crowns','legacy','trial','drink'].includes(id))return
+  if(world&&duelFor(world,player(world))&&['journal','skills','travel','crowns','legacy','trial','drink','zoom'].includes(id))return
   if(id.startsWith('do-')&&world){
     const cmd=id.slice(3)
     command(world,player(world),cmd);update()
@@ -600,6 +601,7 @@ function action(id:string){
     case 'moth':case 'none':pets(selectPet(id==='moth'?'Moon moth':'none')?'':'Using for this session. Storage unavailable.');break
     case 'custom':petInput.click();break
     case 'menu':menu();break
+    case 'zoom':zoom=(zoom+1)%3;change('zoom',['1×','1.4×','0.8×'][zoom]);draw(performance.now());break
     case 'view':ascii=!ascii;base=background(world!,ascii);draw(performance.now());modal.close();break
     case 'skills':skills();break
     case 'guard':case 'power':command(world!,owner()!,id);update();skills();break
@@ -607,7 +609,7 @@ function action(id:string){
     case 'crowns':crowns();break
     case 'trial':
       command(world!,owner()!,'trial');update()
-      if(duelFor(world!,owner()!)){modal.close();persist();notify('Dodge and fire · Burst within 3 tiles')}
+      if(duelFor(world!,owner()!)){modal.close();clearInput();effects=[];draw(performance.now());persist();notify('Dodge and fire · Burst within 3 tiles')}
       else crowns()
       break
     case 'journal':journal();break
@@ -642,13 +644,12 @@ modal.addEventListener('close',()=>{
   if(screenTitle.hidden)map.focus({preventScroll:true})
 })
 map.addEventListener('click',e=>{
-  if(paused()||!world)return
-  const r=map.getBoundingClientRect(),place=region(world),W=place.width,H=place.height
-  const p={x:Math.floor((e.clientX-r.left)*W/r.width),y:Math.floor((e.clientY-r.top)*H/r.height)}
-  if(duelFor(world,player(world))){
-    goal={x:Math.floor((e.clientX-r.left)*ring.width/r.width),y:Math.floor((e.clientY-r.top)*ring.height/r.height)}
-    return
-  }
+  if(paused()||!world||!view)return
+  const place=region(world),h=player(world),arena=duelFor(world,h)
+  if(view.actor!==h.id||view.area!==(arena?'arena':place.id))return
+  const p=pick(view,map.getBoundingClientRect(),e)
+  if(!p)return
+  if(arena){goal=p;return}
   route=undefined
   const door=gates(world.regions,place.id).find(g=>!dist(g,p))
   if(door){walkTo(door.to);return}
@@ -668,7 +669,7 @@ window.addEventListener('keydown',e=>{
       else{route=undefined;prey=undefined;goal=undefined;[next.dx,next.dy]=moves[k]}
     }
   }else if(!e.repeat){
-    const key:Record<string,string>={1:'cast:0',2:'cast:1',3:'cast:2',q:'burst',k:'skills',c:'crowns',l:'legacy',m:'travel',j:'journal',h:'drink',escape:'menu'}
+    const key:Record<string,string>={1:'cast:0',2:'cast:1',3:'cast:2',q:'burst',z:'zoom',k:'skills',c:'crowns',l:'legacy',m:'travel',j:'journal',h:'drink',escape:'menu'}
     if(key[k]){e.preventDefault();action(key[k])}
   }
 })

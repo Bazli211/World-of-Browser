@@ -124,3 +124,9 @@ These are playable slices. The following areas remain open for later milestones.
 ## F04.3 · Limits before generation
 
 See the [six executable contracts](roadmap.md) and [failure cases](../tests/contracts.test.mjs). The authoritative engine still uses complete API 1 grids with one settlement and one clock per region. Only legacy flood queues get a new runtime precondition. Generated terrain, sparse recovery and partial views are deferred.
+
+## F05-A · Presentation coordinates
+
+[Camera](../src/camera.ts) holds only the last displayed frame. Follow the controlled hero with a two-tile dead zone. The default is 35 × 21 tiles or 21 × 21 on narrow screens. Clamp to each edge independently. A negative origin centres a smaller map, with half tiles resolved as eight backing pixels. A single integer translation positions the terrain, actors, companion, HP, effects and labels inside a clip. The draw path crops the cached legacy layer and culls distant actors. It still prepares one complete static layer on map change or view-mode switch, at most 1,280 × 768 pixels for current packs. Never allocate that layer for generated regions.
+
+Mouse and touch use the same click path. Normalized CSS position times visible tile count is equivalent to scaling into backing pixels and dividing by tile size. Add the displayed origin before flooring once. Reject bars, bounds and stale actor or area. A 15 × 9 arena uses its own 24-pixel frame. Its exit resets field selection. The camera can neither advance time nor reveal new sites. The existing region-level atlas lists recent visits. Tile discovery and navigation overlays belong to later stages.
