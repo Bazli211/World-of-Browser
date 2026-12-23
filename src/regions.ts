@@ -25,6 +25,7 @@ export function flood(r:Grid,start:XY,end?:XY){
   // Grid dimensions are bounded at import. Queue cell numbers instead of
   // constructing four coordinate objects for every visited tile.
   const width=r.width,count=width*r.height,origin=key(r,start),target=end?key(r,end):-1
+  ensure(count<=65536&&open(r,start)&&(!end||open(r,end)),'Invalid legacy queue bounds.')
   const seen=new Uint8Array(count),queue=new Uint16Array(count),first=new Uint16Array(count)
   const offsets=[1,-1,width,-width]
   let head=0,tail=1

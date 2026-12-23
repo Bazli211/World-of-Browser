@@ -120,3 +120,7 @@ These are playable slices. The following areas remain open for later milestones.
 | G11 | Standalone HTML and Windows launcher build | Signing, installation and real Windows gameplay checks |
 | G12 | Two invited seats, authoritative actions, separate saves, reconnect and TLS configuration | Internet hosting, administration, latency and multi-device testing |
 | G13 | Pack checker, profile, mirrored starts, level 24 duels, long soak and succession tests | Visual tools and larger scale benchmarks |
+
+## F04.3 · Limits before generation
+
+See the [six executable contracts](roadmap.md) and [failure cases](../tests/contracts.test.mjs). The authoritative engine still uses complete API 1 grids with one settlement and one clock per region. Only legacy flood queues get a new runtime precondition. Generated terrain, sparse recovery and partial views are deferred.

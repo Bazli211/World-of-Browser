@@ -4,7 +4,7 @@ Run with Node.js 24 from the repository root. No npm install is required. Run `n
 
 | Command | Scope | Local result |
 | --- | --- | --- |
-| `npm run check` | Regenerate HTML in memory, compare exactly and run engine, UI, migration, pack, arena, economy, pet and server tests | 103 passed, zero failed, one LAN interface skip locally. Check the CI logs for the private IPv4 run |
+| `npm run check` | Regenerate HTML in memory, compare exactly and run engine, UI, migration, pack, arena, economy, pet and server tests | 112 passed, zero failed, one LAN interface skip locally. Check the CI logs for the private IPv4 run |
 | `npm run matchups` | Eight starting builds across the same 16 seeds | 128 of 128 reached a title |
 | `npm run balance` | Two policies, two camps, two races, four elements, 16 seeds | 512 of 512 reached level 3 |
 | `npm run succession` | Start with an incumbent human ruler and let the former player challenge them | 16 of 16 displaced the ruler by tick 3,837 |
@@ -46,7 +46,7 @@ The natural cohort uses only creation, optional setup of Ember Reach, and empty 
 
 ## Release checks
 
-The standalone HTML measures 187,139 bytes. See [candidate notes](roadmap.md) for changes. It remains below 204,800 bytes and has no runtime network dependency.
+The standalone HTML measures 187,227 bytes. See [candidate notes](roadmap.md) for changes. It remains below 204,800 bytes and has no runtime network dependency.
 
 The Wayfarer run is separate from the original soak. Both simulate 960,000 world ticks. The [expansion test](../tests/expansion.mjs) observes skill ranks, checks the equipped slots and requires a recorded cooldown from a successful cast. It includes 960 periodic reloads and 16 side-by-side replays starting while a prerequisite has been learned. The [short tests](../tests/progression.test.mjs) also cover early spending, late installation, forward references, path conflicts, dependency ranks, dormancy and reclamation.
 
@@ -114,3 +114,5 @@ On the seed 2026 network, Sora, Liora and Vex each reached all eight regions on 
 2. Try a phone with touch input. Check the HUD and scrolling on both maps. Enter a crown fight and try to dodge.
 3. Run the Windows launcher from the Windows artifact and confirm saves survive reopening.
 4. Test invitations and reconnection on separate devices on a trusted network with TLS configured.
+
+The F04.3 suite runs in npm test. To isolate it run `node --test tests/contracts.test.mjs`. The byte counts include both seats. The recovery test uses an in-memory store with interrupted writes. No browser storage migration or partial transport is enabled. Hosted Chrome starts from seed 7 with a real room file and disposable invitations, then reconnects from a clean profile.

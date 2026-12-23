@@ -71,3 +71,7 @@ Use **Travel → Import or update a pack**. Confirm only after reviewing the pre
 API 1 maps and API 2/3 add-ons need no political fields. A new map gets an empty site and ordinary influence. A faction requires its stable ID, name and title. Installing one extends influence, contribution arrays and empty public stores in the same staged copy. It begins without a ruler, diplomatic obligations or spawned heroes. A willing traveller can pledge to a dormant faction after day five. Government, relief and trials then use the shared rules.
 
 Keep definition IDs and their order on revision. Renaming a compatible faction updates historical labels too. Six add-ons with four factions each support 26 factions including the base pair. The two lifetime commissions apply across the world. No executable policies, removal or automatic transfer of existing territory are supported. The [test pack generator](../tests/faction-pack.mjs) demonstrates a faction-only pack.
+
+### Future record ownership
+
+F04.3 reserves no new API number. The [prototype](../tools/geography.mjs) pairs a habitat, recipe, rune or creator with its owning pack, exact integer version (1–9999) and permanent ID such as `wob.sample:hill`. Reject collisions and malformed records before swapping registries. Never recycle names or silently remap missing references. Retain a referenced revision or pause dependent play until restored. Authors supply explicit old-to-new record mappings. The engine owns application and validation. Keep using the existing readers for playable packs.
