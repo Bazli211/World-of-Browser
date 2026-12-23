@@ -1,5 +1,5 @@
 // API 2 adds definitions to a world without requiring another map or executable scripts.
-import { data, ensure, landing, dist, gates, catalogue, species, spec, label, namespace, bounded, only } from './regions.ts'
+import { data, ensure, landing, dist, gates, live, neighbours, key, catalogue, species, spec, label, namespace, bounded, only } from './regions.ts'
 import { newRealm } from './civ.ts'
 import { registerBase, validateTree, compatible } from './skills.ts'
 import type { Tree } from './skills.ts'
@@ -96,6 +96,31 @@ export function newBoss(boss:Boss,id:number,clock:number):Beast{
   return {id,boss:boss.id,kind:0,hp:boss.hp,x:boss.x,y:boss.y,move:clock+15,
     strike:0,spawn:0,rooted:0,chilled:0,burned:0,source:0}
 }
+// A lair is a passage until its owner arrives. Resolve that instant in slot
+// order. Only occupied or protected cells need expanding, never the whole grid.
+export function clearLair(w:World,r:Region,lair:XY){
+  const visitors=live(r,lair)
+  if(!visitors.length)return true
+  const avoid=new Set([...live(r),...bossesIn(w,r),...gates(w.regions,r.id),
+    ...w.heroes.filter(h=>h.regionId===r.id&&h.mode!=='dormant'),
+    ...r.bolts.flatMap(b=>b.path)].map(p=>key(r,p)))
+  const seen=new Set([key(r,lair)]),queue=[lair],places:XY[]=[]
+  for(const from of queue){
+    for(const p of neighbours(r,from)){
+      const id=key(r,p)
+      if(seen.has(id))continue
+      seen.add(id)
+      queue.push(p)
+      if(avoid.has(id)||spec(r).camps.some(c=>dist(c,p)<=1))continue
+      places.push(p)
+      if(places.length===visitors.length){
+        visitors.forEach((b,i)=>Object.assign(b,places[i]))
+        return true
+      }
+    }
+  }
+  return false
+}
 export function registerAddon(w:World,p:Addon){
   const i=w.addons.findIndex(a=>a.id===p.id)
   const previous=w.addons[i]
@@ -126,6 +151,8 @@ export function registerAddon(w:World,p:Addon){
     }
     for(const boss of p.bosses){
       const r=w.regions.find(r=>r.id===boss.region)!
+      ensure(!r.bolts.some(b=>b.path.some(p=>!dist(p,boss))),'Wait for the shot to pass the lair.')
+      ensure(clearLair(w,r,boss),'No room beside the boss lair.')
       r.beasts.push(newBoss(boss,r.beasts.length,r.clock))
     }
   }

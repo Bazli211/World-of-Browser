@@ -1175,7 +1175,7 @@ return {DAY,dayAt,restPolitics,events,reasons,newRealm,newMember,newSite,initial
 })();
 modules.extensions = (() => {
 
-const { data, ensure, landing, dist, gates, catalogue, species, spec, label, namespace, bounded, only } = modules.regions
+const { data, ensure, landing, dist, gates, live, neighbours, key, catalogue, species, spec, label, namespace, bounded, only } = modules.regions
 const { newRealm } = modules.civ
 const { registerBase, validateTree, compatible } = modules.skills
 const categories=['skills','elements','factions','bosses','companions']
@@ -1258,6 +1258,29 @@ function newBoss(boss ,id ,clock ) {
 return {id,boss:boss.id,kind:0,hp:boss.hp,x:boss.x,y:boss.y,move:clock+15,
 strike:0,spawn:0,rooted:0,chilled:0,burned:0,source:0}
 }
+function clearLair(w ,r ,lair ){
+const visitors=live(r,lair)
+if(!visitors.length)return true
+const avoid=new Set([...live(r),...bossesIn(w,r),...gates(w.regions,r.id),
+...w.heroes.filter(h=>h.regionId===r.id&&h.mode!=='dormant'),
+...r.bolts.flatMap(b=>b.path)].map(p=>key(r,p)))
+const seen=new Set([key(r,lair)]),queue=[lair],places =[]
+for(const from of queue){
+for(const p of neighbours(r,from)){
+const id=key(r,p)
+if(seen.has(id))continue
+seen.add(id)
+queue.push(p)
+if(avoid.has(id)||spec(r).camps.some(c=>dist(c,p)<=1))continue
+places.push(p)
+if(places.length===visitors.length){
+visitors.forEach((b,i)=>Object.assign(b,places[i]))
+return true
+}
+}
+}
+return false
+}
 function registerAddon(w ,p ){
 const i=w.addons.findIndex(a=>a.id===p.id)
 const previous=w.addons[i]
@@ -1286,13 +1309,15 @@ for(const r of w.regions)r.influence.push(0)
 }
 for(const boss of p.bosses){
 const r=w.regions.find(r=>r.id===boss.region)
+ensure(!r.bolts.some(b=>b.path.some(p=>!dist(p,boss))),'Wait for the shot to pass the lair.')
+ensure(clearLair(w,r,boss),'No room beside the boss lair.')
 r.beasts.push(newBoss(boss,r.beasts.length,r.clock))
 }
 }
 w.content=pinned(w)
 }
 
-return {factionsIn,elementsIn,affinityOf,equipped,bossesIn,bossOf,creature,pinned,definitions,newBoss,registerAddon}
+return {factionsIn,elementsIn,affinityOf,equipped,bossesIn,bossOf,creature,pinned,definitions,newBoss,clearLair,registerAddon}
 })();
 modules.history = (() => {
 
@@ -1537,7 +1562,7 @@ return {routes,plan,arrive}
 modules.engine = (() => {
 
 const { data, BASE, VALE, spec, species, camp, gates, dist, live, occupant, quarry, reader, ground, reachable, landing, inside, tile, open, clear, nextStep, neighbours, flood, validatePack, ensure } = modules.regions
-const { factionsIn, elementsIn, affinityOf, bossOf, creature, equipped, pinned } = modules.extensions
+const { factionsIn, elementsIn, affinityOf, bossOf, creature, equipped, pinned, clearLair } = modules.extensions
 const { freshBuild, skillVersion, learn, put, trainingGoal, lookup, available, reach, offensive, bonus, incoming, cast, tactic } = modules.skills
 const { willing, dayAt, restPolitics, initialize, newSite, newMember, record, daily, DAY, service, treaty, friction, reconcile, contests, finish } = modules.civ
 const { inscribe } = modules.fields
@@ -1608,6 +1633,7 @@ const d=spec(r),a=camp(r,0),z=camp(r,1)
 if(b.boss){
 const boss=bossOf(w,b)
 ensure(landing(r,boss))
+if(!clearLair(w,r,boss))return // Fully crowded. Keep the original deadline due.
 Object.assign(b,{x:boss.x,y:boss.y,hp:boss.hp,move:r.clock+15,strike:0,spawn:0,rooted:0,chilled:0,burned:0,source:0})
 return
 }
@@ -2025,6 +2051,7 @@ function impact(w ,r ,b ,h ,fx ,burst=false,origin =h,extra=0){
 h.mastery++
 const effect=affinityOf(w,h).reaction
 const technique=equipped(w,h)
+let rebound
 let combo=extra+bonus(w,h,'edge')*2+(technique?.kind===(burst?'burst':'strike')?technique.power:0)
 const heal=(effect==='drain'?3:0)+(technique?.kind==='mend'&&burst?technique.power:0)
 if(heal)h.hp=Math.min(maxHP(h),h.hp+heal)
@@ -2047,6 +2074,10 @@ if(mud)fx.push({x:b.x,y:b.y,label:'Mud',kind:'mist',tint:'#cecd95'})
 else if(effect==='push'){
 const p={x:b.x+Math.sign(b.x-origin.x),y:b.y+Math.sign(b.y-origin.y)}
 if(open(r,p)&&reachable(r,p,b)){
+const home=b.boss&&bossOf(w,b)
+const nearHome=home&&(!dist(home,b)||!dist(home,p))
+if(r.beasts.some(a=>a!==b&&!a.spawn&&!dist(a,p)&&
+(nearHome||a.boss&&!dist(bossOf(w,a),p))))rebound={x:b.x,y:b.y}
 move(b,p)
 if(b.burned>r.clock&&tile(r,b)===','&&!atPoint(r,b,r.patches))
 r.patches.push({x:b.x,y:b.y,end:r.clock+35,owner:b.source})
@@ -2054,6 +2085,7 @@ r.patches.push({x:b.x,y:b.y,end:r.clock+35,owner:b.source})
 }
 const racial=h.race===0 && dist(origin,b)>=4 || h.race===1 && dist(origin,b)<=2
 damage(w,r,b,h,(burst?20:12)+Math.min(12,h.power*3)+combo+(racial?3:0)+h.blade*2+(h.path==='fury'?5:0),fx)
+if(rebound&&!b.spawn)move(b,rebound)
 }
 function nearestHero(w ,r ,b ,actors ){
 let victim ,nearest=7

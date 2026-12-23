@@ -1,6 +1,6 @@
 // One deterministic 100 ms tick. Positions belong to exactly one local grid.
 import { data, BASE, VALE, spec, species, camp, gates, dist, live, occupant, quarry, reader, ground, reachable, landing, inside, tile, open, clear, nextStep, neighbours, flood, validatePack, ensure } from './regions.ts'
-import { factionsIn, elementsIn, affinityOf, bossOf, creature, equipped, pinned } from './extensions.ts'
+import { factionsIn, elementsIn, affinityOf, bossOf, creature, equipped, pinned, clearLair } from './extensions.ts'
 import { freshBuild, skillVersion, learn, put, trainingGoal, lookup, available, reach, offensive, bonus, incoming, cast, tactic } from './skills.ts'
 import { willing, dayAt, restPolitics, initialize, newSite, newMember, record, daily, DAY, service, treaty, friction, reconcile, contests, finish } from './civ.ts'
 import type { Civ } from './civ.ts'
@@ -102,6 +102,7 @@ function spawn(w:World,r:Region,b:Beast,first=false){
   if(b.boss){
     const boss=bossOf(w,b)
     ensure(landing(r,boss))
+    if(!clearLair(w,r,boss))return // Fully crowded. Keep the original deadline due.
     Object.assign(b,{x:boss.x,y:boss.y,hp:boss.hp,move:r.clock+15,strike:0,spawn:0,rooted:0,chilled:0,burned:0,source:0})
     return
   }
@@ -526,6 +527,7 @@ function impact(w:World,r:Region,b:Beast,h:Hero,fx:Effect[],burst=false,origin:X
   h.mastery++
   const effect=affinityOf(w,h).reaction
   const technique=equipped(w,h)
+  let rebound:XY|undefined
   let combo=extra+bonus(w,h,'edge')*2+(technique?.kind===(burst?'burst':'strike')?technique.power:0)
   const heal=(effect==='drain'?3:0)+(technique?.kind==='mend'&&burst?technique.power:0)
   if(heal)h.hp=Math.min(maxHP(h),h.hp+heal)
@@ -548,6 +550,12 @@ function impact(w:World,r:Region,b:Beast,h:Hero,fx:Effect[],burst=false,origin:X
   else if(effect==='push'){
     const p={x:b.x+Math.sign(b.x-origin.x),y:b.y+Math.sign(b.y-origin.y)}
     if(open(r,p)&&reachable(r,p,b)){
+      // Preserve impact, damage and lethal landing. Only a surviving collision
+      // involving a boss entering, holding or leaving its own lair rebounds.
+      const home=b.boss&&bossOf(w,b)
+      const nearHome=home&&(!dist(home,b)||!dist(home,p))
+      if(r.beasts.some(a=>a!==b&&!a.spawn&&!dist(a,p)&&
+        (nearHome||a.boss&&!dist(bossOf(w,a),p))))rebound={x:b.x,y:b.y}
       move(b,p)
       if(b.burned>r.clock&&tile(r,b)===','&&!atPoint(r,b,r.patches))
         r.patches.push({x:b.x,y:b.y,end:r.clock+35,owner:b.source})
@@ -555,6 +563,7 @@ function impact(w:World,r:Region,b:Beast,h:Hero,fx:Effect[],burst=false,origin:X
   }
   const racial=h.race===0 && dist(origin,b)>=4 || h.race===1 && dist(origin,b)<=2
   damage(w,r,b,h,(burst?20:12)+Math.min(12,h.power*3)+combo+(racial?3:0)+h.blade*2+(h.path==='fury'?5:0),fx)
+  if(rebound&&!b.spawn)move(b,rebound)
 }
 // Freeze membership at tick start, but check live region and combat status.
 // Strict improvement keeps the first eligible actor when distances tie.

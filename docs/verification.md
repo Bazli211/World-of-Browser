@@ -174,3 +174,11 @@ Run the profiler without competing tests. It compares B.1 and candidate reader t
 Run `node --test tests/reach/boss.test.mjs` for the focused checks. The terrain gate includes them. The reviewed [C1.1 candidate](https://github.com/Bazli211/World-of-Browser/commit/c400aaa22e396db03dafa81dfc74e63aa02ee9d1) lost the Howler on all five rebuild controls. Use Vale seeds 1, 7, 21, 42 and 83 with Moonrise installed through the pack loader. Both settings of `initial` must retain one Howler at slot 16, for 17 creatures at commit and after a tick.
 
 Exercise repeated rebuilds with no bosses and multiple bosses, a fresh population, wounded and displaced bosses, delayed respawns, blocked lairs and paid shots. The combat control rebuilds once during a real shot and again after the kill. Expect one reward and one respawn at the original 600-clock deadline. On a rejected proposal compare the serialized world, old region, boss reference and live walking index. These checks cover in-memory generation only.
+
+### F05-C1.1 · Occupied lair checks
+
+Run `node --test tests/reach/lair.test.mjs` with Node 24. The normal terrain job includes this file. The [reviewed parent](https://github.com/Bazli211/World-of-Browser/commit/d9fef69268c3ec4b43bc54adc786a5e48846b5a0) shared the Howler's return tile on authored seeds 4 and 46, retained seed 13 and rebuilt seeds 28 and 55. In each mode, 60 of 64 seeds produced a kill on regional tick 2. The new installer also separates creatures on seeds 20 and 35. Now 62 kills per mode must each return a single Howler at full HP on 602. Seeds 29 and 37 must still intercept the opening shot one tile before the boss.
+
+In rebuilt seed 28, start walking back from camp at tick 533. Move east 16 times and north five times, three ticks per step. At 603 shoot slot 16 from (21,5). The Howler should take 12 damage and creature 1 should take none. Verify a single mastery credit, no extra kill and no overlap after knockback.
+
+Additional controls cover a one-cell passage, multiple visitors, another boss, protected cells and active shots, an exhausted corridor with a later vacancy, a missing read after combat, a quiet-region return and authored save/reload. Preserve the separate RC2 two-seat replay and the previous boss lifetime checks.

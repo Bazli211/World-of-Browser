@@ -23,7 +23,7 @@ To revise an installed pack, retain its namespace and increase the version. The 
 
 ## API 2 · Gameplay and companion packs
 
-Try **Travel → Add Moonrise** on an offline world. This optional pack leaves the map count unchanged. **Skills → Change element, technique or faction** switches elements and techniques or lets you join the Night Watch. Find Pip under **Menu → Companions**. Open Travel while in The Vale to track the Eclipse Howler. It gets stronger below half health and returns to its lair 600 regional ticks after defeat.
+Try **Travel → Add Moonrise** on an offline world. This optional pack leaves the map count unchanged. **Skills → Change element, technique or faction** switches elements and techniques or lets you join the Night Watch. Find Pip under **Menu → Companions**. Open Travel while in The Vale to track the Eclipse Howler. It gets stronger below half health and is due back at its lair 600 regional ticks after defeat. Creatures may cross the empty lair. On return they move aside together. If the entire area lacks enough safe spaces, the boss retries every regional tick until they fit. Wait for shots crossing a new lair to finish before installing a pack.
 
 For your own pack, copy [moonrise.json](../content/packs/moonrise.json). Give your pack a new namespace. Include all five arrays, using an empty array for any unused category. Supply one to four entries in at least one category. Every definition needs a unique name and an ID under the pack namespace. The author, license, pack name and short labels can have up to 24 characters. Keep files under 32,000 bytes. The limit is six gameplay packs per world.
 

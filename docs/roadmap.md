@@ -92,3 +92,7 @@ The [tick boundary](architecture.md#f05-b1--retry-a-failed-terrain-read-at-the-t
 This branch starts at [B.1](https://github.com/Bazli211/World-of-Browser/commit/978458e9ffc7e635607a3f2ee196062155b1a15e). It carries the frozen experiment, incremental walking index, landing checks, autonomous controls and recovery gates. It leaves procedural population out of the playable build. Keep B.1's full transaction until a separate staging study shows a consistent improvement.
 
 The eastern objective is a test option for a single excursion. F05-D still owns long journeys, goal selection and long-term exploration. F05-E owns generated saves and terrain deltas. F05-F owns scoped hosting. Keep the 80 × 48 legacy flood bound and the current pack validator. See [architecture](architecture.md#f05-c11--walking-areas) and [reproduction](verification.md#f05-c11--reachability).
+
+## F05-C1.1 · Lair occupancy follow-up
+
+The [boss preservation repair](https://github.com/Bazli211/World-of-Browser/commit/d9fef69268c3ec4b43bc54adc786a5e48846b5a0) passed independent review. The separate [lair checks](verification.md#f05-c11--occupied-lair-checks) cover installation, respawn and collision handling before experimental geography becomes playable. The standalone candidate measures 191,069 bytes, leaving 13,731 bytes under 200 KiB. Keep the current transaction model. Generated saves and independent destination discovery remain separate milestones.
