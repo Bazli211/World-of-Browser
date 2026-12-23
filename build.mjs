@@ -5,7 +5,11 @@ import { Script } from 'node:vm'
 const read = path => readFileSync(path, 'utf8').replaceAll('\r\n','\n')
 const names = ['regions','skills','fields','civ','extensions','history','arena','exploration','engine','storage','art','pets','camera','world','skillview','chronicle','app']
 const modules = names.map(name => {
-  let js = stripTypeScriptTypes(read('src/' + name + '.ts'))
+  const source = read('src/' + name + '.ts')
+  // Type stripping preserves offsets with spaces. Compact only gaps that
+  // replaced source text, retaining a separator and all literal whitespace.
+  let js = stripTypeScriptTypes(source).replace(/ {2,}/g,
+    (gap,i)=>source.slice(i,i+gap.length)===gap?gap:' ')
   const exports = [...js.matchAll(/^export (?:function|const|class) (\w+)/gm)].map(m => m[1])
   js = js.replace(/^import (\w+) from '(.+?\.json)' with .*$/gm,
     (_,name,path)=>'const '+name+' = '+JSON.stringify(JSON.parse(read('src/'+path))))

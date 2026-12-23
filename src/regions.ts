@@ -11,7 +11,9 @@ export type XY={x:number,y:number}
 export type Pack=Omit<typeof ember,'api'> & {api:1}
 // Only trusted engine code can attach a reader. JSON maps and saves contain rows.
 export const reader=Symbol()
-export type Grid={width:number,height:number,terrain:string[],[reader]?:(x:number,y:number)=>string|undefined}
+export type Ground={readonly ready:boolean,invalidate?:()=>void,same:(to:XY,from?:XY)=>boolean,reserve:readonly number[]}
+export type Provider=((x:number,y:number)=>string|undefined)&{ground?:Ground}
+export type Grid={width:number,height:number,terrain:string[],[reader]?:Provider}
 export type RegionMap=Grid & {id:string,pack:Pack|null}
 export const spec=(r:RegionMap)=>r.pack?.region??base.region
 export const species=(r:RegionMap,i:number)=>i<base.beasts.length?base.beasts[i]:spec(r).species[i-base.beasts.length]
@@ -39,6 +41,11 @@ function cell(r:Grid,x:number,y:number){
 export const tile=(r:Grid,p:XY)=>inside(r,p)?cell(r,p.x,p.y):'#'
 const walk=(r:Grid,x:number,y:number)=>!'#~O'.includes(cell(r,x,y))
 export const open=(r:Grid,p:XY)=>inside(r,p)&&walk(r,p.x,p.y)
+// Authored maps have a single validated walking area. A generated reader
+// carries its own immutable index through the same transaction as tile reads.
+export const ground=(r:Grid)=>r[reader]?.ground
+export const reachable=(r:Grid,to:XY,from?:XY)=>ground(r)?.same(to,from)??true
+export const landing=(r:Grid,to:XY)=>open(r,to)&&reachable(r,to)
 export const clear=(r:Grid,p:XY)=>!'#O'.includes(tile(r,p))
 // Validated rosters are bounded and ordered. Read live positions on each query.
 // An omitted center covers the region for exploration. Combat supplies a radius.

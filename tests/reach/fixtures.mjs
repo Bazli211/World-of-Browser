@@ -7,7 +7,8 @@ export function air(limit){
   for(const h of w.heroes.slice(1))h.mode='dormant'
   const h=w.heroes[0],b=r.beasts[15]
   Object.assign(r,{width:1000,height:1000,terrain:[]})
-  r[reader]=backing(p,limit).read
+  const read=backing(p,limit).read
+  r[reader]=Object.assign(read,{ground:finish(prepare(p,'sparse',undefined,read))})
   Object.assign(h,{x:58,y:47})
   for(const a of r.beasts)if(a!==b)Object.assign(a,{hp:0,spawn:100})
   Object.assign(b,{x:59,y:46,spawn:0,move:50,strike:50})
@@ -43,4 +44,23 @@ export function fromRows(rows,entry={x:1,y:8},required=[],revision=1,mode='spars
     return b
   }
   return finish(prepareGround(p,revision,entry,required,source,read,mode))
+}
+
+// Offline oracle only. Compare the canonical minimum of every island, including
+// islands outside playable land. No seam decisions or labelling code shared.
+export function oracle(p){
+  const n=p.width,ids=new Int32Array(n*n).fill(-2),q=new Uint32Array(n*n)
+  for(let i=0;i<ids.length;i++)if('#~O'.includes(cell(p,i%n,Math.floor(i/n))))ids[i]=-1
+  for(let start=0;start<ids.length;start++)if(ids[start]===-2){
+    let head=0,tail=0
+    const offer=i=>{if(ids[i]===-2){ids[i]=start;q[tail++]=i}}
+    offer(start)
+    while(head<tail){
+      const i=q[head++]
+      if(i%n)offer(i-1)
+      if(i%n<n-1)offer(i+1)
+      offer(i-n);offer(i+n)
+    }
+  }
+  return ids
 }

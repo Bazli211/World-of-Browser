@@ -1,5 +1,5 @@
 // One deterministic 100 ms tick. Positions belong to exactly one local grid.
-import { data, BASE, VALE, spec, species, camp, gates, dist, live, occupant, quarry, reader, inside, tile, open, clear, nextStep, neighbours, flood, validatePack, ensure } from './regions.ts'
+import { data, BASE, VALE, spec, species, camp, gates, dist, live, occupant, quarry, reader, ground, reachable, landing, inside, tile, open, clear, nextStep, neighbours, flood, validatePack, ensure } from './regions.ts'
 import { factionsIn, elementsIn, affinityOf, bossOf, creature, equipped, pinned } from './extensions.ts'
 import { freshBuild, skillVersion, learn, put, trainingGoal, lookup, available, reach, offensive, bonus, incoming, cast, tactic } from './skills.ts'
 import { willing, dayAt, restPolitics, initialize, newSite, newMember, record, daily, DAY, service, treaty, friction, reconcile, contests, finish } from './civ.ts'
@@ -91,6 +91,7 @@ export function legacyFields(id:number){
     mastery:0,path:'',ore:0,gold:0,potions:0,blade:0,renown:0,contract:null,memories:[] as string[]}
 }
 function hero(home:Region,id:number,name:string,race:number,affinity:number,owned=true):Hero {
+  if(ground(home))ensure(landing(home,camp(home,race)))
   const initial=legacyFields(id)
   return {id,name,race,homeCamp:race,faction:race,affinity,owned,mode:owned?'active':'auto',...camp(home,race),
     level:1,xp:0,kills:0,points:0,power:0,guard:0,hp:100,move:0,cooldown:0,burst:0,
@@ -100,21 +101,24 @@ function spawn(w:World,r:Region,b:Beast,first=false){
   const d=spec(r),a=camp(r,0),z=camp(r,1)
   if(b.boss){
     const boss=bossOf(w,b)
-    ensure(open(r,boss))
+    ensure(landing(r,boss))
     Object.assign(b,{x:boss.x,y:boss.y,hp:boss.hp,move:r.clock+15,strike:0,spawn:0,rooted:0,chilled:0,burned:0,source:0})
     return
   }
   let p:XY|undefined
   if(first&&!r.pack&&b.id<4)p=[{x:a.x+4,y:a.y},{x:z.x-4,y:z.y},{x:a.x,y:a.y-4},{x:z.x,y:z.y+4}][b.id]
-  const free=(v:XY,gap:number)=>open(r,v)&&d.camps.every(c=>dist(v,c)>=3)&&
+  const free=(v:XY,gap:number)=>landing(r,v)&&d.camps.every(c=>dist(v,c)>=3)&&
     (!r.pack||dist(v,r.pack.link.entry)>=2)&&
     !w.heroes.some(h=>h.regionId===r.id&&h.mode!=='dormant'&&dist(v,h)<gap)&&
     !occupant(r,v,b,gap>1?1:0)
+  const index=ground(r)
+  if(index&&p&&!free(p,1))p=undefined
   for(let n=0;!p&&n<100;n++){
     const v={x:1+random(r,r.width-2),y:1+random(r,r.height-2)}
     if(free(v,3))p=v
   }
-  if(!p&&first)for(let i=0;!p&&i<r.width*r.height;i++){
+  if(!p&&first)for(let j=0;!p&&j<(index?index.reserve.length:r.width*r.height);j++){
+    const i=index?index.reserve[j]:j
     const v={x:i%r.width,y:Math.floor(i/r.width)}
     if(free(v,1))p=v
   }
@@ -123,7 +127,7 @@ function spawn(w:World,r:Region,b:Beast,first=false){
   const kind=[...data.beasts,...d.species].findIndex(a=>a.id===d.pool[type])
   Object.assign(b,p,{kind,hp:species(r,kind).hp,move:r.clock+10+random(r,20),strike:0,spawn:0,rooted:0,chilled:0,burned:0,source:0})
 }
-function populate(w:World,r:Region){
+export function populate(w:World,r:Region){
   for(let id=0;id<spec(r).capacity;id++){
     const b={id} as Beast
     spawn(w,r,b,true)
@@ -165,7 +169,7 @@ function commission(w:World,f:number){
   const race=bits>>>31,affinity=(bits>>>20)%elements.length
   const persona=['Hunter','Explorer','Warden'][(bits>>>9)%3]
   const start=camp(home,race)
-  const tile=[...neighbours(home,start),start].find(p=>open(home,p)&&
+  const tile=[...neighbours(home,start),start].find(p=>landing(home,p)&&
     !w.heroes.some(h=>h.regionId===home.id&&!dist(h,p))&&!occupant(home,p))
   if(!tile)return 0
   const root=['Ari','Tala','Corin','Bryn','Yara','Juno','Neri','Riven'][bits%8]
@@ -445,7 +449,7 @@ function execute(w:World,r:Region,h:Hero,a:Action,fx:Effect[]){
     }else if(gate){
       if(!dist(h,gate)){
         const dest=w.regions.find(t=>t.id===gate.to)
-        if(!dest||!open(dest,gate.arrival))return
+        if(!dest||!reachable(r,gate,h)||!landing(dest,gate.arrival))return
         move(h,gate.arrival);h.regionId=dest.id;h.visits++;arrive(w,h);h.move=w.tick+2
         h.nextTrip=w.tick+(h.persona==='Warden'?1100:h.persona==='Hunter'?800:500)
         remember(h,'Visited '+spec(dest).name+' on day '+day(w))
@@ -530,7 +534,7 @@ function impact(w:World,r:Region,b:Beast,h:Hero,fx:Effect[],burst=false,origin:X
   }
   else if(effect==='push'){
     const p={x:b.x+Math.sign(b.x-origin.x),y:b.y+Math.sign(b.y-origin.y)}
-    if(open(r,p)){
+    if(open(r,p)&&reachable(r,p,b)){
       move(b,p)
       if(b.burned>r.clock&&tile(r,b)===','&&!atPoint(r,b,r.patches))
         r.patches.push({x:b.x,y:b.y,end:r.clock+35,owner:b.source})
@@ -579,7 +583,9 @@ function monster(w:World,r:Region,b:Beast,fx:Effect[],actors:Hero[]) {
     fx.push({x:victim.x,y:victim.y,label:'−'+n,kind:'wound',tint:'#ff8372'})
     if(victim.hp<=0) {
       victim.falls++;victim.hp=maxHP(victim)
-      move(victim,camp(r,victim.homeCamp))
+      const home=camp(r,victim.homeCamp)
+      if(ground(r))ensure(landing(r,home))
+      move(victim,home)
       announce(w,victim.name+' fell in battle and recovered at camp.')
     }
     return
@@ -600,6 +606,7 @@ function monster(w:World,r:Region,b:Beast,fx:Effect[],actors:Hero[]) {
 // inputs at the unchanged tick. Complete authored maps need no draft.
 export function tick(w:World,input:Action={},guests=new Map<number,Action>()):Effect[]{
   if(!w.regions.some(r=>r[reader]))return advance(w,input,guests)
+  for(const r of w.regions)ensure(ground(r)?.ready!==false,'Connectivity unavailable')
   const originals=new Map<object,object>()
   // The mutable save records form a bounded tree. Share immutable definitions
   // and grids. Map surviving drafts back to the exact objects callers hold,

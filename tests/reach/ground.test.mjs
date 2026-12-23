@@ -6,24 +6,7 @@ import {prepare,finish,shapes,fromRows} from './fixtures.mjs'
 import known from './frozen/observations.json' with {type:'json'}
 import original from './frozen/components.json' with {type:'json'}
 
-// Offline oracle only. Compare the canonical minimum of every island, including
-// islands outside playable land. No seam decisions or labelling code shared.
-export function oracle(p){
-  const n=p.width,ids=new Int32Array(n*n).fill(-2),q=new Uint32Array(n*n)
-  for(let i=0;i<ids.length;i++)if('#~O'.includes(cell(p,i%n,Math.floor(i/n))))ids[i]=-1
-  for(let start=0;start<ids.length;start++)if(ids[start]===-2){
-    let head=0,tail=0
-    const offer=i=>{if(ids[i]===-2){ids[i]=start;q[tail++]=i}}
-    offer(start)
-    while(head<tail){
-      const i=q[head++]
-      if(i%n)offer(i-1)
-      if(i%n<n-1)offer(i+1)
-      offer(i-n);offer(i+n)
-    }
-  }
-  return ids
-}
+import {oracle} from './fixtures.mjs'
 test('all components match cardinal oracle across map orders, sizes and holdouts',()=>{
   let cells=0,sites=0
   for(const seed of [7,21,42,31,47,83])for(const n of [64,256,1000]){

@@ -248,16 +248,16 @@ const VALE=base.region.id
 const BASE=base.id+'@'+base.version
 const MAX_REGIONS=8
 const reader=Symbol()
-const spec=(r          )=>r.pack?.region??base.region
-const species=(r          ,i       )=>i<base.beasts.length?base.beasts[i]:spec(r).species[i-base.beasts.length]
-const camp=(r          ,i       )=>spec(r).camps[i]
-const dist=(a   ,b   )=>Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))
-const inside=(r     ,p   )=>Number.isInteger(p.x)&&Number.isInteger(p.y)&&p.x>=0&&p.y>=0&&p.x<r.width&&p.y<r.height
-function key(r     ,p   ){
+const spec=(r )=>r.pack?.region??base.region
+const species=(r ,i )=>i<base.beasts.length?base.beasts[i]:spec(r).species[i-base.beasts.length]
+const camp=(r ,i )=>spec(r).camps[i]
+const dist=(a ,b )=>Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))
+const inside=(r ,p )=>Number.isInteger(p.x)&&Number.isInteger(p.y)&&p.x>=0&&p.y>=0&&p.x<r.width&&p.y<r.height
+function key(r ,p ){
 ensure(inside(r,p))
 return p.y*r.width+p.x
 }
-function cell(r     ,x       ,y       ){
+function cell(r ,x ,y ){
 const read=r[reader]
 if(!read){
 const t=r.terrain[y][x]
@@ -268,27 +268,30 @@ const t=read(x,y)
 if(typeof t!=='string'||t.length!==1||!'#O~.,:='.includes(t))throw Error('Invalid or unavailable terrain at '+x+','+y)
 return t
 }
-const tile=(r     ,p   )=>inside(r,p)?cell(r,p.x,p.y):'#'
-const walk=(r     ,x       ,y       )=>!'#~O'.includes(cell(r,x,y))
-const open=(r     ,p   )=>inside(r,p)&&walk(r,p.x,p.y)
-const clear=(r     ,p   )=>!'#O'.includes(tile(r,p))
-function live(r       ,p    ,radius=0){
+const tile=(r ,p )=>inside(r,p)?cell(r,p.x,p.y):'#'
+const walk=(r ,x ,y )=>!'#~O'.includes(cell(r,x,y))
+const open=(r ,p )=>inside(r,p)&&walk(r,p.x,p.y)
+const ground=(r )=>r[reader]?.ground
+const reachable=(r ,to ,from )=>ground(r)?.same(to,from)??true
+const landing=(r ,to )=>open(r,to)&&reachable(r,to)
+const clear=(r ,p )=>!'#O'.includes(tile(r,p))
+function live(r ,p ,radius=0){
 if(p&&!inside(r,p))return []
 return r.beasts.filter(b=>!b.spawn&&(!p||dist(p,b)<=radius))
 }
-function occupant(r       ,p   ,except       ,radius=0){
+function occupant(r ,p ,except ,radius=0){
 if(inside(r,p))for(const b of r.beasts)if(!b.spawn&&b!==except&&Math.abs(p.x-b.x)<=radius&&Math.abs(p.y-b.y)<=radius)return b
 }
-function quarry(r       ,id        ){
+function quarry(r ,id ){
 if(id===undefined||!bounded(id,0,r.beasts.length-1))return
 const b=r.beasts[id]
 if(!b.spawn)return b
 }
-function neighbours(r     ,p   ){
+function neighbours(r ,p ){
 if(!inside(r,p))return []
 return [{x:p.x+1,y:p.y},{x:p.x-1,y:p.y},{x:p.x,y:p.y+1},{x:p.x,y:p.y-1}].filter(a=>open(r,a))
 }
-function flood(r     ,start   ,end    ,stats               ){
+function flood(r ,start ,end ,stats ){
 const width=r.width,count=width*r.height
 ensure(width<=80&&r.height<=48&&count<=65536&&open(r,start)&&(!end||open(r,end)),'Invalid legacy queue bounds.')
 const origin=key(r,start),target=end?key(r,end):-1
@@ -311,15 +314,15 @@ queue[tail++]=n
 }
 return {seen,step:undefined}
 }
-function nextStep(r     ,start   ,end   )              {
+function nextStep(r ,start ,end ) {
 if(!open(r,end)||!open(r,start)||!dist(start,end))return
 const dx=Math.sign(end.x-start.x),dy=Math.sign(end.y-start.y)
 for(let x=start.x;x!==end.x;x+=dx)if(!walk(r,x+dx,start.y))return flood(r,start,end).step
 for(let y=start.y;y!==end.y;y+=dy)if(!walk(r,end.x,y+dy))return flood(r,start,end).step
 return dx?{x:start.x+dx,y:start.y}:{x:start.x,y:start.y+dy}
 }
-function gates(regions            ,id       ){
-const out                              =[]
+function gates(regions ,id ){
+const out =[]
 for(const r of regions)if(r.pack){
 const l=r.pack.link
 if(id===l.from)out.push({...l.exit,to:r.id,arrival:l.entry})
@@ -327,34 +330,34 @@ if(r.id===id)out.push({...l.entry,to:l.from,arrival:l.exit})
 }
 return out
 }
-function ensure(ok        ,message='Invalid or incompatible world. No save was changed.')           {
+function ensure(ok ,message='Invalid or incompatible world. No save was changed.') {
 if(!ok)throw Error(message)
 }
-function validateTerrain(r     ){
+function validateTerrain(r ){
 ensure(Array.isArray(r.terrain)&&r.terrain.length===r.height&&r.terrain.every(row=>
 typeof row==='string'&&row.length===r.width&&/^[#O~.,:=]+$/.test(row)))
 for(let x=0;x<r.width;x++)ensure(!open(r,{x,y:0})&&!open(r,{x,y:r.height-1}))
 for(let y=1;y<r.height-1;y++)ensure(!open(r,{x:0,y})&&!open(r,{x:r.width-1,y}))
 }
-function connected(r     ,start   ){
+function connected(r ,start ){
 ensure(open(r,start))
 const seen=flood(r,start).seen
 for(let y=1;y<r.height-1;y++)for(let x=1;x<r.width-1;x++){
 ensure(!open(r,{x,y})||seen[y*r.width+x],'Isolated walkable cell.')
 }
 }
-function only(o       ,props       ){
+function only(o ,props ){
 ensure(o&&typeof o==='object'&&!Array.isArray(o))
 const names=props.split(' ')
 ensure(Object.keys(o).length===names.length&&names.every(n=>Object.hasOwn(o,n)),'Unexpected or missing pack field.')
 }
-const bounded=(v       ,min       ,max       )=>Number.isSafeInteger(v)&&v>=min&&v<=max
-const label=(s       )=>typeof s==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9 .'-]{0,23}$/.test(s)
-const namespace=(s       )=>typeof s==='string'&&s.length<48&&/^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$/.test(s)
-function catalogue(regions            ){
+const bounded=(v ,min ,max )=>Number.isSafeInteger(v)&&v>=min&&v<=max
+const label=(s )=>typeof s==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9 .'-]{0,23}$/.test(s)
+const namespace=(s )=>typeof s==='string'&&s.length<48&&/^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$/.test(s)
+function catalogue(regions ){
 const versions=new Map([[base.id,base.version]])
-const definitions=new Map               ()
-const register=(item            )=>{
+const definitions=new Map ()
+const register=(item )=>{
 ensure(!definitions.has(item.id),'Duplicate content ID.')
 definitions.set(item.id,item)
 }
@@ -368,7 +371,7 @@ for(const beast of p.region.species)register(beast)
 }
 return {versions,definitions}
 }
-function validatePack(regions            ,p     ){
+function validatePack(regions ,p ){
 ensure(regions.length<MAX_REGIONS,'Region limit reached.')
 only(p,'id version api requires author license region link')
 ensure(namespace(p.id)&&p.api===1&&bounded(p.version,1,9999)&&label(p.author)&&label(p.license),'Incompatible map pack.')
@@ -381,7 +384,7 @@ only(d,'id name width height biome capacity camps pool species layout')
 only(l,'from exit entry')
 const parent=regions.find(r=>r.id===l.from)
 ensure(parent&&Object.hasOwn(p.requires,parent.pack?.id??base.id),'Unknown parent region.')
-const claim=(id       )=>{
+const claim=(id )=>{
 ensure(typeof id==='string'&&id.startsWith(p.id+':')&&/^[a-z][a-z0-9-]{0,23}$/.test(id.slice(p.id.length+1))&&!definitions.has(id),'Invalid content ID.')
 definitions.set(id,{id})
 }
@@ -414,21 +417,21 @@ const allowed=new Set([...base.beasts,...d.species].map(b=>b.id))
 ensure(d.pool.every(id=>allowed.has(id)),'Missing creature definition.')
 }
 
-return {data,bundled,VALE,BASE,MAX_REGIONS,reader,spec,species,camp,dist,inside,key,tile,open,clear,live,occupant,quarry,neighbours,flood,nextStep,gates,ensure,validateTerrain,connected,only,bounded,label,namespace,catalogue,validatePack}
+return {data,bundled,VALE,BASE,MAX_REGIONS,reader,spec,species,camp,dist,inside,key,tile,open,ground,reachable,landing,clear,live,occupant,quarry,neighbours,flood,nextStep,gates,ensure,validateTerrain,connected,only,bounded,label,namespace,catalogue,validatePack}
 })();
 modules.skills = (() => {
 
 const core = {"version":1,"nodes":[{"id":"wob.base:lance","name":"Piercing Star","kind":"active","effect":"lance","level":2,"costs":[1,1,2],"requires":{},"path":"","cooldown":34},{"id":"wob.base:wave","name":"Ripple","kind":"active","effect":"wave","level":2,"costs":[1,1,2],"requires":{},"path":"","cooldown":42},{"id":"wob.base:block","name":"Shelter","kind":"active","effect":"block","level":2,"costs":[1,1,2],"requires":{},"path":"","cooldown":38},{"id":"wob.base:edge","name":"Keen Edge","kind":"passive","effect":"edge","level":3,"costs":[1,2],"requires":{"wob.base:lance":1},"path":"","cooldown":0},{"id":"wob.base:echo","name":"Quickening","kind":"passive","effect":"haste","level":3,"costs":[1,2],"requires":{"wob.base:wave":1},"path":"","cooldown":0},{"id":"wob.base:hide","name":"Iron Skin","kind":"passive","effect":"hide","level":3,"costs":[1,2],"requires":{"wob.base:block":1},"path":"","cooldown":0},{"id":"wob.base:storm","name":"Starfall","kind":"active","effect":"storm","level":6,"costs":[2,2],"requires":{"wob.base:edge":1,"wob.base:wave":1},"path":"fury","cooldown":58},{"id":"wob.base:veil","name":"Still Veil","kind":"active","effect":"veil","level":6,"costs":[2,2],"requires":{"wob.base:hide":1,"wob.base:wave":1},"path":"ward","cooldown":54}]}
 const { data, label, bounded, ensure, only } = modules.regions
 const skillVersion=core.version
-const freshBuild=()      =>({ranks:{},slots:['','','',''],ready:{},block:0,veil:0})
-const nodes=(w      )          =>[...core.nodes             ,...w.addons.flatMap(a=>a.tree?.nodes??[])]
-const base=new Map((core.nodes             ).map(n=>[n.id,n]))
-const lookup=(w      ,id       )=>base.get(id)??w.addons.find(a=>id.startsWith(a.id+':'))?.tree?.nodes.find(n=>n.id===id)
-const record=(v        )=>!!v&&typeof v==='object'&&!Array.isArray(v)
+const freshBuild=() =>({ranks:{},slots:['','','',''],ready:{},block:0,veil:0})
+const nodes=(w ) =>[...core.nodes ,...w.addons.flatMap(a=>a.tree?.nodes??[])]
+const base=new Map((core.nodes ).map(n=>[n.id,n]))
+const lookup=(w ,id )=>base.get(id)??w.addons.find(a=>id.startsWith(a.id+':'))?.tree?.nodes.find(n=>n.id===id)
+const record=(v )=>!!v&&typeof v==='object'&&!Array.isArray(v)
 const active=['lance','wave','block','storm','veil']
 const passive=['edge','haste','hide']
-function validateTree(tree     ,owner       ,dependencies                      ,index                   ,all                    ){
+function validateTree(tree ,owner ,dependencies ,index ,all ){
 only(tree,'version nodes')
 ensure(tree.version===skillVersion&&Array.isArray(tree.nodes)&&bounded(tree.nodes.length,1,12),'Unsupported skill tree.')
 for(const n of tree.nodes){
@@ -440,8 +443,8 @@ ensure(bounded(n.level,2,60)&&['','fury','ward'].includes(n.path)&&Array.isArray
 ensure(record(n.requires)&&Object.keys(n.requires).length<=3)
 index.set(n.id,n);all.set(n.id,n)
 }
-const visiting=new Set        (),done=new Map               ()
-function visit(n        )       {
+const visiting=new Set (),done=new Map ()
+function visit(n ) {
 if(done.has(n.id))return done.get(n.id)
 ensure(!visiting.has(n.id),'Circular skill tree.')
 visiting.add(n.id)
@@ -459,7 +462,7 @@ return path
 }
 for(const n of tree.nodes)visit(n)
 }
-function compatible(old     ,next     ){
+function compatible(old ,next ){
 for(const a of old.nodes){
 const b=next?.nodes.find(n=>n.id===a.id)
 ensure(b&&a.kind===b.kind&&a.effect===b.effect&&a.level===b.level&&a.path===b.path&&a.cooldown===b.cooldown&&
@@ -467,18 +470,18 @@ String(a.costs)===String(b.costs)&&Object.keys(a.requires).length===Object.keys(
 Object.entries(a.requires).every(([id,rank])=>b.requires[id]===rank),'Skill revision requires a migration.')
 }
 }
-function eligible(h     ,n        ){
+function eligible(h ,n ){
 return h.level>=n.level&&(!n.path||h.path===n.path)&&
 Object.entries(n.requires).every(([id,rank])=>h.build.ranks[id]>=rank)
 }
-function learn(w      ,h     ,id       ){
+function learn(w ,h ,id ){
 const n=lookup(w,id),rank=h.build.ranks[id]??0
 if(!n||!eligible(h,n)||rank>=n.costs.length||h.points<n.costs[rank])return false
 h.points-=n.costs[rank]
 h.build.ranks[id]=rank+1
 return true
 }
-function put(w      ,h     ,slot       ,id       ){
+function put(w ,h ,slot ,id ){
 const s=h.build.slots
 if(!bounded(slot,0,3)||s[slot]===id)return false
 if(id){
@@ -489,7 +492,7 @@ if(old!==-1)s[old]=s[slot]
 s[slot]=id
 return true
 }
-function validateBuild(w      ,h     ){
+function validateBuild(w ,h ){
 const b=h.build
 only(b,'ranks slots ready block veil')
 ensure(record(b.ranks)&&record(b.ready)&&bounded(b.block,0,w.tick+18)&&bounded(b.veil,0,w.tick+10))
@@ -506,42 +509,42 @@ for(const [id,end] of Object.entries(b.ready)){
 const n=lookup(w,id)
 ensure(n?.kind==='active'&&b.ranks[id]&&bounded(end,1,w.tick+n.cooldown))
 }
-for(const [effect,end] of [['block',b.block],['veil',b.veil]]         )
+for(const [effect,end] of [['block',b.block],['veil',b.veil]] )
 if(end)ensure(Object.keys(b.ready).some(id=>lookup(w,id)?.effect===effect))
 }
-function registerBase(index                   ){
-const all=new Map                ()
-validateTree(core        ,data.id,{},index,all)
+function registerBase(index ){
+const all=new Map ()
+validateTree(core ,data.id,{},index,all)
 return all
 }
-function bonus(w      ,h     ,effect       ){
+function bonus(w ,h ,effect ){
 const id=h.build.slots[3]
 return id&&lookup(w,id)?.effect===effect?h.build.ranks[id]:0
 }
-function incoming(w      ,h     ,n       ){
+function incoming(w ,h ,n ){
 if(h.build.veil>w.tick)return 0
 return Math.max(1,Math.ceil((n-bonus(w,h,'hide')*2)/(h.build.block>w.tick?2:1)))
 }
-const reach=(n        )=>n.effect==='lance'?6:n.effect==='storm'?3:2
-const offensive=(n        )=>n.effect!=='block'&&n.effect!=='veil'
-function available(w      ,h     ,slot       ){
+const reach=(n )=>n.effect==='lance'?6:n.effect==='storm'?3:2
+const offensive=(n )=>n.effect!=='block'&&n.effect!=='veil'
+function available(w ,h ,slot ){
 if(h.mode==='dormant'||!bounded(slot,0,2))return
 const id=h.build.slots[slot]
 if(!id||!h.build.ranks[id]||h.build.ready[id]>w.tick)return
 return lookup(w,id)
 }
-function cast(w      ,h     ,n        ){
+function cast(w ,h ,n ){
 const b=h.build,rank=b.ranks[n.id]
 b.ready[n.id]=w.tick+n.cooldown-3*bonus(w,h,'haste')
 if(n.effect==='block')b.block=w.tick+9+3*rank
 if(n.effect==='veil')b.veil=w.tick+4+2*rank
 return rank
 }
-function expansionGoal(w      ,h     ,firstRank        ){
-const memo=new Map                     ()
-function next(n        )             {
+function expansionGoal(w ,h ,firstRank ){
+const memo=new Map ()
+function next(n ) {
 if(memo.has(n.id))return memo.get(n.id)
-let step             =n
+let step =n
 if(h.level<n.level||n.path&&n.path!==h.path)step=null
 else for(const [id,rank] of Object.entries(n.requires)){
 if(h.build.ranks[id]>=rank)continue
@@ -559,11 +562,11 @@ const step=next(node)
 if(step)return step
 }
 }
-function trainingGoal(w      ,h     ){
+function trainingGoal(w ,h ){
 const ward=h.path?h.path==='ward':h.persona==='Warden'
 const primary=ward?'block':'lance',trait=ward?'hide':'edge',cap=ward?'veil':'storm'
-const target=new Map               ()
-function baseRank(order         ){
+const target=new Map ()
+function baseRank(order ){
 for(const key of order){
 const id=data.id+':'+key,n=base.get(id)
 const rank=(target.get(id)??0)+1
@@ -574,10 +577,10 @@ if((h.build.ranks[id]??0)<rank&&eligible(h,n))return n
 return baseRank([primary,trait,'wave',cap])??expansionGoal(w,h,true)??
 baseRank([primary,cap,trait,primary,'wave','wave'])??expansionGoal(w,h,false)
 }
-function tactic(w      ,h     ,distance       ){
+function tactic(w ,h ,distance ){
 const b=h.build
 const rotate=w.addons.length&&b.slots.some((id,i)=>i<3&&id&&!base.has(id))
-let choice                 ,oldest=Infinity
+let choice ,oldest=Infinity
 for(let i=0;i<3;i++){
 const n=available(w,h,i)
 if(!n||(offensive(n)?distance>reach(n):distance>3||b.block>w.tick||b.veil>w.tick))continue
@@ -595,8 +598,8 @@ modules.fields = (() => {
 const { key, open, only, bounded, ensure } = modules.regions
 const limit=32
 const kinds=['burn','chill','root','push','steam','mud','flare']
-function checkFields(w      ,r       ){
-const seen=new Set        ()
+function checkFields(w ,r ){
+const seen=new Set ()
 ensure(Array.isArray(r.fields)&&r.fields.length<=limit)
 for(const f of r.fields){
 only(f,'kind end owner x y')
@@ -605,7 +608,7 @@ ensure(bounded(f.owner,1,w.heroes.length)&&w.heroes[f.owner-1].mode!=='dormant')
 seen.add(key(r,f))
 }
 }
-function inscribe(r       ,p   ,h     ,kind       ){
+function inscribe(r ,p ,h ,kind ){
 if(!open(r,p)||!kinds.includes(kind))return
 const i=r.fields.findIndex(f=>key(r,p)===key(r,f))
 if(i!==-1){
@@ -625,8 +628,8 @@ modules.civ = (() => {
 
 const { ensure, bounded, only } = modules.regions
 const DAY=600
-const dayAt=(tick       )=>1+Math.floor(tick/DAY)
-function restPolitics(w      ,id       ){
+const dayAt=(tick )=>1+Math.floor(tick/DAY)
+function restPolitics(w ,id ){
 const m=w.civ.members[id-1]
 m.work=m.shared=m.beaten=m.days=0
 }
@@ -634,12 +637,12 @@ const events=['crown','defend','succession','vacate','commission','join','defect
 const reasons=['vacancy','trial','rest','charter','pledge','refuge','safety','loyalty','service','growth','hunger','harvest','deserted','frontier','surplus','trust','interests','dispute','supplied','defense','deadline','exhaustion','withdrawal','unrest','defeat','grievance','support','protection','succession','relief','mobilization','peace']
 const newRealm=()=>({food:0,wood:0,fatigue:0,loss:0,idle:0,next:0,policy:'gather',why:'service',claim:-1,streak:0,absent:0,short:0,cool:0})
 const newMember=(origin=-1,since=0)=>({origin,since,bout:-1,bid:false,loyal:60,changed:-3000,anger:0,days:0,work:0,shared:0,beaten:0})
-const newSite=(n       )=>({tier:0,homes:0,unrest:0,fed:0,hungry:0,empty:0,protected:0,pressure:Array        (n).fill(0),service:Array        (n).fill(0)})
-function initialize(w      ){
+const newSite=(n )=>({tier:0,homes:0,unrest:0,fed:0,hungry:0,empty:0,protected:0,pressure:Array (n).fill(0),service:Array (n).fill(0)})
+function initialize(w ){
 w.civ={v:3,archive:[],day:Math.floor(w.tick/DAY),realms:w.crowns.map(newRealm),members:w.heroes.map(h=>({...newMember(),...membership(w,h)})),
 sites:w.regions.map(()=>newSite(w.crowns.length)),pairs:[],crises:[],log:[],counts:events.map(()=>0)}
 }
-function membership(w      ,h     ,changed=-1){
+function membership(w ,h ,changed=-1){
 const m=newMember()
 const own=h.life.battles.filter(b=>b.faction===h.faction&&b.tick>=changed)
 m.bout=Math.max(-1,...own.map(b=>b.tick))
@@ -647,10 +650,10 @@ m.since=changed>=0?changed:m.bout>=0?m.bout:w.tick
 m.bid=!!(h.wins||h.life.battles.length||h.life.titles.length||w.duels.some(d=>d.fighters.some(a=>a.id===h.id)))
 return {since:m.since,bout:m.bout,bid:m.bid}
 }
-const importance=(kind       )=>kind==='commission'?3:
+const importance=(kind )=>kind==='commission'?3:
 ['revolt','repel','found','crown'].includes(kind)?2:
 +['capture','alliance','defect','join','war','petition','rise','hold','abandon'].includes(kind)
-function record(w      ,kind       ,f       ,reason       ,actor=0,other=0,site=-1,g=-1,value=0){
+function record(w ,kind ,f ,reason ,actor=0,other=0,site=-1,g=-1,value=0){
 const c=w.civ,i=events.indexOf(kind)
 c.counts[i]=Math.min(1e9,c.counts[i]+1)
 c.log.push([w.tick,kind,f,g,actor,other,site,reason,value])
@@ -663,24 +666,24 @@ const ranks=c.archive.map(e=>importance(e[1]))
 c.archive.splice(ranks.indexOf(Math.min(...ranks)),1)
 }
 }
-const clamp=(v       ,lo=0,hi=100)=>Math.min(hi,Math.max(lo,v))
-const rival=(p     ,f       )=>p.a===f?p.b:p.a
-const involves=(p     ,f       )=>p.a===f||p.b===f
-const council=(w      ,f       ,guests                    )=>{
+const clamp=(v ,lo=0,hi=100)=>Math.min(hi,Math.max(lo,v))
+const rival=(p ,f )=>p.a===f?p.b:p.a
+const involves=(p ,f )=>p.a===f||p.b===f
+const council=(w ,f ,guests )=>{
 const id=w.crowns[f]
 return id&&w.heroes[id-1].mode==='auto'&&!guests.has(id)?id:0
 }
-function legitimacy(w      ,king     ){
+function legitimacy(w ,king ){
 const a=w.civ.realms[king.faction],start=king.life.titles[0]?.start??w.tick
 const defenses=king.life.battles.filter(b=>b.tick>=start&&b.faction===king.faction&&b.outcome==='defended').length
 return clamp(45+Math.min(20,Math.floor((w.tick-start)/DAY)*2)+Math.min(20,defenses*8)+
 (a.food>=5?5:0)-(a.short?25:0)-(a.loss?20:0)-Math.floor(a.fatigue/5))
 }
-function nextContest(w      ,king     ){
+function nextContest(w ,king ){
 const last=w.civ.members[king.id-1].bout
 return last<(king.life.titles[0]?.start??0)?king.trial:Math.max(king.trial,last+2*DAY)
 }
-function willing(w      ,h     ,king     ){
+function willing(w ,h ,king ){
 const m=w.civ.members[h.id-1],a=w.civ.realms[h.faction]
 if(h===king||nextContest(w,king)>w.tick||m.days||w.civ.crises.some(q=>q.f===h.faction))return false
 if(!m.bid)return true
@@ -688,7 +691,7 @@ const wait=Math.floor((w.tick-Math.max(m.since,m.bout))/DAY)
 const merit=Math.min(20,Math.max(0,h.level-king.level)*3+Math.min(8,h.renown)+m.work)
 return merit+Math.min(120,wait*10)+m.anger+(a.short?10:0)>=legitimacy(w,king)+Math.floor(m.loyal/4)
 }
-function contact(w      ,x       ,y       ){
+function contact(w ,x ,y ){
 const a=Math.min(x,y),b=Math.max(x,y),pairs=w.civ.pairs
 let p=pairs.find(p=>p.a===a&&p.b===b)
 if(!p){
@@ -698,12 +701,12 @@ pairs.push(p)
 p.last=w.civ.day
 return p
 }
-function friction(w      ,x       ,y       ){
+function friction(w ,x ,y ){
 const p=contact(w,x,y)
 p.score=clamp(p.score-8,-100)
 }
-const treaty=(w      ,a       ,b       )=>a!==b&&w.civ.pairs.some(p=>p.end>w.tick&&p.state!=='war'&&involves(p,a)&&involves(p,b))
-function service(w      ,h     ,r       ){
+const treaty=(w ,a ,b )=>a!==b&&w.civ.pairs.some(p=>p.end>w.tick&&p.state!=='war'&&involves(p,a)&&involves(p,b))
+function service(w ,h ,r ){
 const s=w.civ.sites[r],a=s.service
 if(a[h.faction]<3){
 a[h.faction]++
@@ -715,7 +718,7 @@ if(w.pactUntil>w.tick||owner!==h.faction&&owner>=0&&(s.protected>w.tick||treaty(
 s.pressure[h.faction]=Math.min(3,s.pressure[h.faction]+1)
 return true
 }
-function transfer(w      ,r       ,f       ){
+function transfer(w ,r ,f ){
 const s=w.civ.sites[r],area=w.regions[r]
 area.controller=f;area.influence.fill(0)
 if(f>=0)area.influence[f]=6
@@ -726,8 +729,8 @@ s.fed=s.empty=s.hungry=0
 s.protected=w.tick+1200
 for(const a of w.civ.realms)if(a.claim===r){a.claim=-1;a.streak=a.absent=0}
 }
-const audit                                                                          ={}
-function finish(w      ,f       ,kind       ,why       ){
+const audit ={}
+function finish(w ,f ,kind ,why ){
 const c=w.civ,q=c.crises.find(q=>q.f===f)
 if(!q)return
 c.crises.splice(c.crises.indexOf(q),1)
@@ -742,14 +745,14 @@ if(w.regions[i].controller===f)s.unrest=clamp(s.unrest-20)
 }
 record(w,kind,f,why,q.id,q.king)
 }
-function reconcile(w      ,guests                    ){
+function reconcile(w ,guests ){
 for(const q of [...w.civ.crises]){
 const h=w.heroes[q.id-1]
 if(q.phase!=='trial'&&(h.mode!=='auto'||guests.has(h.id)||h.faction!==q.f||w.crowns[q.f]!==q.king))
 finish(w,q.f,'standdown','succession')
 }
 }
-function contests(w      ,guests                    ,trial                 ){
+function contests(w ,guests ,trial ){
 reconcile(w,guests)
 for(const q of [...w.civ.crises]){
 if(q.phase==='trial')continue
@@ -761,29 +764,29 @@ record(w,'rise',q.f,'support',h.id,king.id,-1,-1,q.back)
 }
 }
 }
-function daily(w      ,guests                    ,act        ){
+function daily(w ,guests ,act ){
 const c=w.civ,t=w.tick
 ensure(t===(c.day+1)*DAY)
 const day=++c.day,{realms:F,members:M,sites:S,pairs:P}=c
 const live=w.heroes.filter(h=>h.mode!=='dormant')
-const npc=(h     )=>h.mode==='auto'&&!guests.has(h.id)
-const busy=(h     )=>w.duels.some(d=>d.fighters.some(a=>a.id===h.id))
-const on=(f       ,r       )=>live.some(h=>h.faction===f&&(npc(h)||M[h.id-1].work)&&h.regionId===w.regions[r].id)
-const war=(f       )=>P.find(p=>p.war&&involves(p,f))
-const crisis=(f       )=>c.crises.find(q=>q.f===f)
+const npc=(h )=>h.mode==='auto'&&!guests.has(h.id)
+const busy=(h )=>w.duels.some(d=>d.fighters.some(a=>a.id===h.id))
+const on=(f ,r )=>live.some(h=>h.faction===f&&(npc(h)||M[h.id-1].work)&&h.regionId===w.regions[r].id)
+const war=(f )=>P.find(p=>p.war&&involves(p,f))
+const crisis=(f )=>c.crises.find(q=>q.f===f)
 const chair=F.map((_,f)=>council(w,f,guests))
 const land=F.map((_,f)=>S.map((s,i)=>s.tier&&w.regions[i].controller===f?i:-1).filter(i=>i>=0))
-const upkeep=(f       )=>land[f].reduce((n,r)=>n+Math.ceil(S[r].homes/2),0)
-const subjects=(f       )=>live.filter(h=>h.faction===f&&npc(h))
-const books         =F.map(a=>({open:[a.food,a.wood],earned:[0,0],overflow:[0,0],paid:[0,0],received:0,sent:0,unpaid:0}))
-function pay(f       ,x       ,y=0){
+const upkeep=(f )=>land[f].reduce((n,r)=>n+Math.ceil(S[r].homes/2),0)
+const subjects=(f )=>live.filter(h=>h.faction===f&&npc(h))
+const books =F.map(a=>({open:[a.food,a.wood],earned:[0,0],overflow:[0,0],paid:[0,0],received:0,sent:0,unpaid:0}))
+function pay(f ,x ,y=0){
 F[f].food-=x;F[f].wood-=y;books[f].paid[0]+=x;books[f].paid[1]+=y
 }
-const afford=(f       ,x       ,y=0)=>F[f].food>=x+upkeep(f)&&F[f].wood>=y
+const afford=(f ,x ,y=0)=>F[f].food>=x+upkeep(f)&&F[f].wood>=y
 const frozen=t<=w.pactUntil
-const siege=(r       )=>P.some(p=>p.war?.site===r)
-const priority=(i       ,n       )=>(i+day)%n
-const supplied=new Set        ()
+const siege=(r )=>P.some(p=>p.war?.site===r)
+const priority=(i ,n )=>(i+day)%n
+const supplied=new Set ()
 const costs=[ [2,3],[4,5],[6,8] ]
 for(const [f,a] of F.entries()){
 const l=land[f],book=books[f],work=S.reduce((n,s)=>n+s.service[f],0)
@@ -835,7 +838,7 @@ if(a.short&&!book.unpaid)record(w,'recover',f,'harvest',chair[f])
 a.short=book.unpaid?clamp(a.short+1):0
 a.loss=Math.max(0,a.loss-1)
 }
-function endWar(p     ,why       ,delta=0){
+function endWar(p ,why ,delta=0){
 const {att,site:r}=p.war ,def=rival(p,att)
 const loser=delta>0?def:delta<0?att:-1
 if(loser>=0){
@@ -854,8 +857,8 @@ for(const p of P){
 if(p.state==='truce'&&t>=p.end){p.end=0;p.state='neutral'}
 if(!p.war||frozen)continue
 const u=p.war,{att,site:r}=u,def=rival(p,att),s=S[r]
-const score=(f       )=>Math.min(s.pressure[f],Math.ceil(w.regions[r].influence[f]/2))+ +on(f,r)+ +supplied.has(f)- +(F[f].fatigue>=50)
-const here=(f       )=>on(f,r)||s.pressure[f]>0
+const score=(f )=>Math.min(s.pressure[f],Math.ceil(w.regions[r].influence[f]/2))+ +on(f,r)+ +supplied.has(f)- +(F[f].fatigue>=50)
+const here=(f )=>on(f,r)||s.pressure[f]>0
 const diff=score(att)-score(def)- +(s.tier===3)
 if(here(att)||here(def))u.progress+=clamp(diff,-2,here(att)?2:0)
 if(w.regions[r].controller!==def||F[att].idle)endWar(p,'withdrawal')
@@ -869,8 +872,8 @@ for(const s of S){
 const active=s.service.flatMap((n,f)=>n?[f]:[])
 for(const [i,f] of active.entries())for(const g of active.slice(i+1))contact(w,f,g)
 }
-const interests=(f       )=>!land[f].length&&F[f].food>=11||w.heroes[chair[f]-1]?.persona==='Hunter'
-const disputed=new Set      (),contested=new Set        ()
+const interests=(f )=>!land[f].length&&F[f].food>=11||w.heroes[chair[f]-1]?.persona==='Hunter'
+const disputed=new Set (),contested=new Set ()
 for(const [f,a] of F.entries()){
 if(war(f)||frozen)continue
 if(a.claim>=0){
@@ -907,12 +910,12 @@ for(const h of live)if(npc(h)){
 const a=F[h.faction],m=M[h.id-1]
 m.loyal=clamp(m.loyal+(a.short?-16:m.loyal<65?3:1)+m.shared-10*m.beaten-17*+(a.loss===3)-3*+(a.fatigue>=50))
 }
-function grievance(h     ){
+function grievance(h ){
 const f=h.faction,a=F[f],l=land[f],m=M[h.id-1]
 const unrest=Math.floor(l.reduce((n,i)=>n+S[i].unrest,0)/(l.length||1))
 return clamp(Math.max(unrest,100-m.loyal)+15*+(a.loss>0)+10*+(a.fatigue>=50))
 }
-const settled=new Set        ()
+const settled=new Set ()
 for(const [f,a] of F.entries()){
 const people=subjects(f),king=w.crowns[f],q=crisis(f)
 for(const h of people){
@@ -945,9 +948,9 @@ record(w,'mobilize',f,'grievance',q.id,king,-1,-1,m.anger)
 }
 continue
 }
-const score=(h     )=>M[h.id-1].anger+M[h.id-1].work+Math.min(5,h.renown)+h.life.ties.filter(v=>v.hunts).length
+const score=(h )=>M[h.id-1].anger+M[h.id-1].work+Math.min(5,h.renown)+h.life.ties.filter(v=>v.hunts).length
 const candidates=people.filter(h=>h.level>=3&&h.trial<=t&&!busy(h)&&(!king||M[h.id-1].days>=2))
-const rank=(h     )=>king?score(h):h.renown*25+M[h.id-1].work
+const rank=(h )=>king?score(h):h.renown*25+M[h.id-1].work
 candidates.sort((h,k)=>rank(k)-rank(h)||priority(h.id,M.length)-priority(k.id,M.length))
 const h=candidates[0]
 if(!h)continue
@@ -957,23 +960,23 @@ c.crises.push({f,king,id:h.id,start:t,due:t+600,phase:'petition',back:1,oppose:1
 record(w,'petition',f,a.short?'hunger':a.loss?'defeat':'grievance',h.id,king,-1,-1,M[h.id-1].anger)
 }
 const origins=()=>M.filter(m=>m.origin>=0).map(m=>m.origin)
-function room(f       ){
+function room(f ){
 const used=origins()
 return !used.includes(f)&&used.length<2&&(f<2||used.length+[0,1].filter(i=>!used.includes(i)&&F[i].idle<5).length<2)
 }
-const movable=(h     )=>npc(h)&&!w.crowns.includes(h.id)&&!busy(h)&&!h.journey&&
+const movable=(h )=>npc(h)&&!w.crowns.includes(h.id)&&!busy(h)&&!h.journey&&
 !crisis(h.faction)&&!war(h.faction)&&t-M[h.id-1].changed>=3000
-const pending        =[]
+const pending =[]
 for(const [f,a] of F.entries()){
 const id=chair[f],people=subjects(f),king=w.heroes[id-1]
 const style=king?.persona??people[0]?.persona
 const empty=a.idle>0&&!land[f].length
-const ideas        =[]
-function offer(score       ,order       ,apply            ,g=-1){
+const ideas =[]
+function offer(score ,order ,apply ,g=-1){
 ideas.push({score,order,apply,f,g})
 }
 if(!empty){
-const policies                         =[
+const policies =[
 ['peace',crisis(f)?99:a.fatigue>=60?85:0,'grievance'],
 ['relief',a.short?90:0,'hunger'],['campaign',war(f)?75:0,'dispute'],
 ['recruit',room(f)?66:0,'charter'],['defend',land[f].length?50+6*+(style==='Warden'):0,'defense'],
@@ -1064,7 +1067,7 @@ ideas.sort((x,y)=>y.score-x.score||x.order-y.order)
 if(!refuge&&ideas[0]?.order===2&&ideas[0].g>=0)audit.offer?.('selected')
 if(ideas.length)pending.push(ideas[0])
 }
-const used=new Set        ()
+const used=new Set ()
 pending.sort((a,b)=>a.order-b.order||b.score-a.score||priority(a.f,F.length)-priority(b.f,F.length))
 for(const p of pending){
 if(p.g>=0&&(used.has(p.f)||used.has(p.g)))continue
@@ -1074,8 +1077,8 @@ audit.close?.(books)
 for(const m of M)m.work=m.shared=m.beaten=0
 for(const s of S){s.service.fill(0);s.pressure.fill(0)}
 }
-const range=(n       ,max       )=>bounded(n,0,max)
-function validateCiv(w      ){
+const range=(n ,max )=>bounded(n,0,max)
+function validateCiv(w ){
 const c=w.civ,N=w.crowns.length,H=w.heroes.length,R=w.regions.length
 const keys='v day realms members sites pairs crises log counts'
 if(c.v===1){
@@ -1085,9 +1088,9 @@ c.v=2;c.archive=[]
 only(c,keys+' archive')
 const legacy=c.v===2
 ensure((legacy||c.v===3)&&c.day===Math.floor(w.tick/DAY)&&N<=26)
-const list=(v          ,n       )=>Array.isArray(v)&&v.length===n
+const list=(v ,n )=>Array.isArray(v)&&v.length===n
 ensure(list(c.realms,N)&&list(c.members,H)&&list(c.sites,R)&&list(c.counts,events.length)&&c.counts.every(v=>range(v,1e9)))
-const faction=(i       )=>range(i,N-1),hero=(i       )=>bounded(i,1,H),site=(i       )=>range(i,R-1)
+const faction=(i )=>range(i,N-1),hero=(i )=>bounded(i,1,H),site=(i )=>range(i,R-1)
 for(const [f,a] of c.realms.entries()){
 only(a,'food wood fatigue loss idle next policy why claim streak absent short cool')
 ensure(range(a.food,99)&&range(a.wood,99)&&range(a.fatigue,100)&&[a.loss,a.idle,a.streak,a.absent,a.short].every(n=>range(n,100)))
@@ -1095,7 +1098,7 @@ ensure(a.claim<0?a.streak===0&&a.absent===0:!!c.sites[a.claim]?.tier&&w.regions[
 ensure(range(a.next,w.tick+3000)&&range(a.cool,w.tick+3000)&&(a.claim===-1||site(a.claim)))
 ensure(['gather','build','defend','relief','peace','campaign','contact','recruit'].includes(a.policy)&&reasons.includes(a.why))
 }
-const issued=new Set        ()
+const issued=new Set ()
 for(const [i,m] of c.members.entries()){
 const fields='origin loyal changed anger days work shared beaten'
 only(m,legacy?fields:fields+' since bout bid')
@@ -1117,7 +1120,7 @@ ensure([s.pressure,s.service].every(arr=>list(arr,N)&&arr.every(n=>range(n,3))))
 })
 ensure(Array.isArray(c.pairs)&&c.pairs.length<=N*(N-1)/2&&Array.isArray(c.crises)&&c.crises.length<=N)
 ensure(issued.size===c.counts[events.indexOf('commission')])
-const fronts=new Set        (),sides=new Set        (),links=new Set        ()
+const fronts=new Set (),sides=new Set (),links=new Set ()
 for(const p of c.pairs){
 only(p,'a b score last state end shared war')
 const {a,b,state,end,war:u}=p,k=a*N+b
@@ -1132,7 +1135,7 @@ ensure(range(u.start,w.tick)&&u.start%DAY===0&&end%DAY===0&&end-u.start>=3000&&b
 ensure(!fronts.has(u.site)&&!sides.has(a)&&!sides.has(b))
 fronts.add(u.site);sides.add(a);sides.add(b)
 }
-const pending=new Set        ()
+const pending=new Set ()
 for(const q of c.crises){
 only(q,'f king id start due phase back oppose')
 const {f,king,id,phase,start,due}=q,h=w.heroes[id-1]
@@ -1170,26 +1173,26 @@ return {DAY,dayAt,restPolitics,events,reasons,newRealm,newMember,newSite,initial
 })();
 modules.extensions = (() => {
 
-const { data, ensure, open, dist, gates, catalogue, species, spec, label, namespace, bounded, only } = modules.regions
+const { data, ensure, landing, dist, gates, catalogue, species, spec, label, namespace, bounded, only } = modules.regions
 const { newRealm } = modules.civ
 const { registerBase, validateTree, compatible } = modules.skills
 const categories=['skills','elements','factions','bosses','companions']
-const color=(s       )=>typeof s==='string'&&/^#[0-9a-fA-F]{6}$/.test(s)
-const indexed=(s       )=>typeof s==='string'&&/^[a-z][a-z0-9-]{0,23}$/.test(s)
-const factionsIn=(w      )          =>[...data.factions,...w.addons.flatMap(a=>a.factions)]
-const elementsIn=(w      )          =>[...data.elements,...w.addons.flatMap(a=>a.elements)]
-const affinityOf=(w      ,h     )        =>data.elements[h.affinity]??elementsIn(w)[h.affinity]
-const equipped=(w      ,h     )=>h.skill?w.addons.flatMap(a=>a.skills).find(s=>s.id===h.skill):undefined
-const bossesIn=(w      ,r       )=>w.addons.flatMap(a=>a.bosses).filter(b=>b.region===r.id)
-const bossOf=(w      ,b      )=>w.addons.flatMap(a=>a.bosses).find(d=>d.id===b.boss)
-const creature=(w      ,r       ,b      )=>b.boss?bossOf(w,b):species(r,b.kind)
-const pinned=(w      )=>[...w.regions.map(r=>r.pack??data),...w.addons].map(p=>p.id+'@'+p.version)
-function definitions(w      ){
+const color=(s )=>typeof s==='string'&&/^#[0-9a-fA-F]{6}$/.test(s)
+const indexed=(s )=>typeof s==='string'&&/^[a-z][a-z0-9-]{0,23}$/.test(s)
+const factionsIn=(w ) =>[...data.factions,...w.addons.flatMap(a=>a.factions)]
+const elementsIn=(w ) =>[...data.elements,...w.addons.flatMap(a=>a.elements)]
+const affinityOf=(w ,h ) =>data.elements[h.affinity]??elementsIn(w)[h.affinity]
+const equipped=(w ,h )=>h.skill?w.addons.flatMap(a=>a.skills).find(s=>s.id===h.skill):undefined
+const bossesIn=(w ,r )=>w.addons.flatMap(a=>a.bosses).filter(b=>b.region===r.id)
+const bossOf=(w ,b )=>w.addons.flatMap(a=>a.bosses).find(d=>d.id===b.boss)
+const creature=(w ,r ,b )=>b.boss?bossOf(w,b):species(r,b.kind)
+const pinned=(w )=>[...w.regions.map(r=>r.pack??data),...w.addons].map(p=>p.id+'@'+p.version)
+function definitions(w ){
 ensure(Array.isArray(w.addons)&&w.addons.length<=6)
 const index=catalogue(w.regions)
-const names=new Set([...index.definitions.values()].map((v    )=>v.name))
+const names=new Set([...index.definitions.values()].map((v )=>v.name))
 const all=registerBase(index.definitions)
-const sites=new Set        ()
+const sites=new Set ()
 for(const a of w.addons){
 only(a,'id name api version requires author license skills elements factions bosses companions'+(a.api===3?' tree':''))
 ensure((a.api===2||a.api===3)&&namespace(a.id)&&!index.versions.has(a.id)&&bounded(a.version,1,9999))
@@ -1229,7 +1232,7 @@ only(f,'id name title');ensure(label(f.title))
 for(const b of a.bosses){
 only(b,'id name region x y hp damage speed xp glyph sprite rage')
 const r=w.regions.find(r=>r.id===b.region)
-ensure(r&&Object.hasOwn(a.requires,r.pack?.id??data.id)&&open(r,b))
+ensure(r&&Object.hasOwn(a.requires,r.pack?.id??data.id)&&landing(r,b))
 ensure(spec(r).camps.every(c=>dist(c,b)>=3)&&!gates(w.regions,r.id).some(g=>dist(g,b)<=1))
 const key=r.id+'@'+b.x+','+b.y
 ensure(!sites.has(key),'Two bosses share a lair.');sites.add(key)
@@ -1249,7 +1252,7 @@ ensure(frame.some(row=>/[0-7]/.test(row)))
 }
 return index
 }
-function registerAddon(w      ,p      ){
+function registerAddon(w ,p ){
 const i=w.addons.findIndex(a=>a.id===p.id)
 const previous=w.addons[i]
 if(i===-1)w.addons.push(structuredClone(p))
@@ -1291,16 +1294,16 @@ modules.history = (() => {
 const { contact } = modules.civ
 const { ensure } = modules.regions
 const aims=['Discover new lands','Defend territory','Finish a hunt','Win a crown','Reclaim a crown','Hold the throne']
-function newLife(persona       )     {
+function newLife(persona ) {
 return {goal:aims[persona==='Warden'?1:persona==='Hunter'?2:0],ties:[],battles:[],titles:[]}
 }
-function aim(w      ,h     ){
+function aim(w ,h ){
 if(w.crowns[h.faction]===h.id)return aims[5]
 if(h.exploration.recent.length<w.regions.length)return aims[0]
 if(h.level>=3&&h.trial<=w.tick)return aims[h.wins?4:3]
 return aims[h.persona==='Warden'?1:2]
 }
-function tie(h     ,other     ,time       ){
+function tie(h ,other ,time ){
 let v=h.life.ties.find(t=>t.id===other.id)
 if(!v){
 v={id:other.id,hunts:0,wins:0,losses:0,last:time}
@@ -1309,7 +1312,7 @@ h.life.ties.push(v)
 v.last=time
 return v
 }
-function sharedHunt(w      ,r       ,b      ,h     ){
+function sharedHunt(w ,r ,b ,h ){
 const a=b.assist,other=a&&w.heroes[a.id-1]
 delete b.assist
 if(!a||!other||other===h||a.until<r.clock||other.regionId!==r.id||other.mode==='dormant')return
@@ -1320,17 +1323,17 @@ w.civ.members[other.id-1].shared=1
 tie(h,other,w.tick).hunts++
 tie(other,h,w.tick).hunts++
 }
-function beginReign(w      ,h     ){
+function beginReign(w ,h ){
 h.life.titles.unshift({faction:h.faction,start:w.tick,end:null})
 h.life.titles.length=Math.min(8,h.life.titles.length)
 h.life.goal=aims[5]
 }
-function endReign(w      ,h     ){
+function endReign(w ,h ){
 const t=h.life.titles[0]
 if(t&&t.end===null)t.end=w.tick
 h.life.goal=aims[4]
 }
-function battle(w      ,winner     ,loser     ,defended        ){
+function battle(w ,winner ,loser ,defended ){
 tie(winner,loser,w.tick).wins++
 tie(loser,winner,w.tick).losses++
 for(const h of [winner,loser]){
@@ -1341,7 +1344,7 @@ if(h.life.battles.length>8)h.life.battles.pop()
 }
 if(!defended){endReign(w,loser);beginReign(w,winner)}
 }
-function validateLife(w      ,h     ){
+function validateLife(w ,h ){
 if(!Object.hasOwn(h,'life')){
 h.life=newLife(h.persona)
 if(w.crowns[h.faction]===h.id||h.wins)h.life.titles.push({
@@ -1349,9 +1352,9 @@ faction:h.faction,start:null,end:w.crowns[h.faction]===h.id?null:-1})
 h.life.goal=aim(w,h)
 }
 const {goal,ties,battles,titles}=h.life
-const id=(n       )=>Number.isInteger(n)&&n>0&&n<=w.heroes.length&&n!==h.id
-const time=(n       )=>Number.isSafeInteger(n)&&n>=0&&n<=w.tick
-const faction=(n       )=>Number.isInteger(n)&&n>=0&&n<w.crowns.length
+const id=(n )=>Number.isInteger(n)&&n>0&&n<=w.heroes.length&&n!==h.id
+const time=(n )=>Number.isSafeInteger(n)&&n>=0&&n<=w.tick
+const faction=(n )=>Number.isInteger(n)&&n>=0&&n<w.crowns.length
 ensure(aims.includes(goal)&&Array.isArray(ties)&&ties.length<w.heroes.length&&new Set(ties.map(t=>t.id)).size===ties.length)
 for(const t of ties){
 ensure(id(t.id)&&time(t.last)&&[t.hunts,t.wins,t.losses].every(n=>Number.isSafeInteger(n)&&n>=0))
@@ -1372,14 +1375,14 @@ const { affinityOf, equipped } = modules.extensions
 const { available, bonus, incoming, reach, cast, offensive, tactic } = modules.skills
 const { dist, ensure } = modules.regions
 const ring={width:15,height:9,duration:240}
-const duelFor=(w      ,h     )=>w.duels.find(d=>d.fighters.some(f=>f.id===h.id))
-function cap(h     ){return 90+Math.min(4,h.guard)*7+(h.path==='ward'?14:0)}
-function challenge(a     ,b     )     {
+const duelFor=(w ,h )=>w.duels.find(d=>d.fighters.some(f=>f.id===h.id))
+function cap(h ){return 90+Math.min(4,h.guard)*7+(h.path==='ward'?14:0)}
+function challenge(a ,b ) {
 const fighters=[a,b].map((h,i)=>({id:h.id,x:i?12:2,y:4,hp:cap(h),cap:cap(h),move:0,cast:0,pulse:0}))
 return {faction:a.faction,age:0,fighters,shots:[]}
 }
-const inside=(p   )=>Number.isInteger(p.x)&&Number.isInteger(p.y)&&p.x>=0&&p.x<ring.width&&p.y>=0&&p.y<ring.height
-function validateDuels(w      ){
+const inside=(p )=>Number.isInteger(p.x)&&Number.isInteger(p.y)&&p.x>=0&&p.x<ring.width&&p.y>=0&&p.y<ring.height
+function validateDuels(w ){
 const seen=new Set()
 ensure(Array.isArray(w.duels)&&w.duels.length<=w.crowns.length)
 for(const d of w.duels){
@@ -1396,14 +1399,14 @@ ensure(f.hp>0&&f.hp<=f.cap&&f.cap===cap(h))
 ensure(Array.isArray(d.shots)&&d.shots.length<=6&&d.shots.every(s=>[0,1].includes(s.side)&&Array.isArray(s.path)&&s.path.length>=1&&s.path.length<=10&&s.path.every(inside)))
 }
 }
-function bot(w      ,d     ,a        ,b        ,h     )       {
+function bot(w ,d ,a ,b ,h ) {
 const goal=dist(a,b)>(h.race?1:4)?b:undefined
 const phase=(w.tick*(a.id%3+1)+a.id*7)%37
 if(!h.race&&dist(a,b)<4&&a.x!==b.x&&phase>=5)return {dx:Math.sign(a.x-b.x),attack:true,slot:tactic(w,h,dist(a,b)),burst:dist(a,b)<=3}
 if(phase<5)return {dy:a.y>=6||a.y>2&&w.tick%7<3?-1:1,attack:true}
 return {goal,attack:true,slot:tactic(w,h,dist(a,b)),burst:dist(a,b)<=3}
 }
-function hit(w      ,d     ,side       ,pulse=false,extra=0){
+function hit(w ,d ,side ,pulse=false,extra=0){
 const a=d.fighters[side],b=d.fighters[1-side],h=w.heroes[a.id-1]
 const racial=h.race?dist(a,b)<=2:dist(a,b)>=3
 let amount=extra+bonus(w,h,'edge')*2+(pulse?16:10)+Math.min(4,h.power)*2+h.blade+(racial?(h.race?2:7):0)+(h.path==='fury'?4:0)
@@ -1423,7 +1426,7 @@ const p={x:b.x+Math.sign(b.x-a.x),y:b.y+Math.sign(b.y-a.y)}
 if(inside(p))Object.assign(b,p)
 }
 }
-function fight(w      ,d     ,inputs                   ){
+function fight(w ,d ,inputs ){
 d.age++
 for(const [i,a] of d.fighters.entries()){
 const h=w.heroes[a.id-1],b=d.fighters[1-i]
@@ -1473,7 +1476,7 @@ modules.exploration = (() => {
 
 const { creature } = modules.extensions
 const { gates, live } = modules.regions
-function routes(w      ,from       ){
+function routes(w ,from ){
 const paths=new Map([[from,{first:'',distance:0}]])
 for(const [id,path] of paths){
 for(const exit of gates(w.regions,id)){
@@ -1482,7 +1485,7 @@ if(!paths.has(exit.to))paths.set(exit.to,{first:path.first||exit.to,distance:pat
 }
 return paths
 }
-function preference(w      ,h     ,r       ,distance       ){
+function preference(w ,h ,r ,distance ){
 const home=r.controller===h.faction
 const work=h.contract?.place===r.id?3:0
 if(h.persona==='Hunter'){
@@ -1492,7 +1495,7 @@ return work+Math.min(4,prey/70)-distance/4
 if(h.persona==='Warden')return work+(home?0:3)-r.influence[h.faction]/5-distance/4
 return work/2+Math.min(distance,3)/2
 }
-function plan(w      ,h     ){
+function plan(w ,h ){
 const memory=h.exploration
 const paths=routes(w,h.regionId)
 let high=-Infinity
@@ -1508,7 +1511,7 @@ if(score>high){high=score;memory.target=r.id}
 }
 h.journey=paths.get(memory.target)?.first??''
 }
-function arrive(w      ,h     ){
+function arrive(w ,h ){
 const memory=h.exploration
 memory.recent=memory.recent.filter(id=>id!==h.regionId)
 memory.recent.push(h.regionId)
@@ -1524,7 +1527,7 @@ return {routes,plan,arrive}
 })();
 modules.engine = (() => {
 
-const { data, BASE, VALE, spec, species, camp, gates, dist, live, occupant, quarry, reader, inside, tile, open, clear, nextStep, neighbours, flood, validatePack, ensure } = modules.regions
+const { data, BASE, VALE, spec, species, camp, gates, dist, live, occupant, quarry, reader, ground, reachable, landing, inside, tile, open, clear, nextStep, neighbours, flood, validatePack, ensure } = modules.regions
 const { factionsIn, elementsIn, affinityOf, bossOf, creature, equipped, pinned } = modules.extensions
 const { freshBuild, skillVersion, learn, put, trainingGoal, lookup, available, reach, offensive, bonus, incoming, cast, tactic } = modules.skills
 const { willing, dayAt, restPolitics, initialize, newSite, newMember, record, daily, DAY, service, treaty, friction, reconcile, contests, finish } = modules.civ
@@ -1535,32 +1538,32 @@ const { challenge, fight, duelFor } = modules.arena
 const HZ=10
 const MAX=8
 const {factions,elements}=data
-const player=(w      )=>w.heroes.find(h=>h.mode==='active')
-const region=(w      ,h=player(w))=>w.regions.find(r=>r.id===h.regionId)
-const maxHP=(h     )=>90+10*h.level+h.guard*20+(h.path==='ward'?35:0)
-const needed=(h     )=>32+12*h.level
-const day=(w      )=>dayAt(w.tick)
-const ready=(w      ,h     )=>h.mode!=='dormant'&&h.level>=3&&h.trial<=w.tick
-const atCamp=(r       ,h     )=>dist(h,camp(r,h.homeCamp))<=1
-const validName=(s       )=>typeof s==='string'&&/^[\p{L}\p{N}][\p{L}\p{N} '\-]{0,15}$/u.test(s)&&s===s.trim()
-const announce=(w      ,msg       )=>{
+const player=(w )=>w.heroes.find(h=>h.mode==='active')
+const region=(w ,h=player(w))=>w.regions.find(r=>r.id===h.regionId)
+const maxHP=(h )=>90+10*h.level+h.guard*20+(h.path==='ward'?35:0)
+const needed=(h )=>32+12*h.level
+const day=(w )=>dayAt(w.tick)
+const ready=(w ,h )=>h.mode!=='dormant'&&h.level>=3&&h.trial<=w.tick
+const atCamp=(r ,h )=>dist(h,camp(r,h.homeCamp))<=1
+const validName=(s )=>typeof s==='string'&&/^[\p{L}\p{N}][\p{L}\p{N} '\-]{0,15}$/u.test(s)&&s===s.trim()
+const announce=(w ,msg )=>{
 w.news.unshift({time:w.tick,msg})
 if(w.news.length>80)w.news.pop()
 }
-function remember(h     ,msg       ){
+function remember(h ,msg ){
 h.memories.unshift(msg)
 if(h.memories.length>6)h.memories.pop()
 }
-function random(r       ,n       ){
+function random(r ,n ){
 r.rng=(Math.imul(1664525,r.rng)+1013904223)>>>0
 return Math.floor(r.rng/4294967296*n)
 }
-function initRegion(seed       ,pack          )       {
+function initRegion(seed ,pack ) {
 const d=pack?.region??data.region
 return {id:d.id,pack,width:d.width,height:d.height,seed,rng:seed,clock:0,
 terrain:pack?[...pack.region.layout]:[],beasts:[],fields:[],bolts:[],patches:[],influence:factions.map(()=>0),controller:-1}
 }
-function makeVale(r       ){
+function makeVale(r ){
 const {width,height}=r
 const midX=Math.floor(width/2),midY=Math.floor(height/2),a=camp(r,0),b=camp(r,1)
 for(let y=0;y<height;y++){
@@ -1580,35 +1583,39 @@ r.terrain.push(row)
 const {seen}=flood(r,a)
 r.terrain=r.terrain.map((row,y)=>[...row].map((v,x)=>open(r,{x,y})&&!seen[y*width+x]?'#':v).join(''))
 }
-function legacyFields(id       ){
+function legacyFields(id ){
 return {skill:'',regionId:VALE,exploration:{recent:[VALE],target:'',stays:[{id:VALE,at:0}]},persona:id===2?'Warden':id===3?'Hunter':'Explorer',journey:'',nextTrip:150+id*30,visits:0,
-mastery:0,path:'',ore:0,gold:0,potions:0,blade:0,renown:0,contract:null,memories:[]            }
+mastery:0,path:'',ore:0,gold:0,potions:0,blade:0,renown:0,contract:null,memories:[] }
 }
-function hero(home       ,id       ,name       ,race       ,affinity       ,owned=true)      {
+function hero(home ,id ,name ,race ,affinity ,owned=true) {
+if(ground(home))ensure(landing(home,camp(home,race)))
 const initial=legacyFields(id)
 return {id,name,race,homeCamp:race,faction:race,affinity,owned,mode:owned?'active':'auto',...camp(home,race),
 level:1,xp:0,kills:0,points:0,power:0,guard:0,hp:100,move:0,cooldown:0,burst:0,
 trial:0,wins:0,falls:0,face:race?-1:1,...initial,build:freshBuild(),life:newLife(initial.persona)}
 }
-function spawn(w      ,r       ,b      ,first=false){
+function spawn(w ,r ,b ,first=false){
 const d=spec(r),a=camp(r,0),z=camp(r,1)
 if(b.boss){
 const boss=bossOf(w,b)
-ensure(open(r,boss))
+ensure(landing(r,boss))
 Object.assign(b,{x:boss.x,y:boss.y,hp:boss.hp,move:r.clock+15,strike:0,spawn:0,rooted:0,chilled:0,burned:0,source:0})
 return
 }
 let p
 if(first&&!r.pack&&b.id<4)p=[{x:a.x+4,y:a.y},{x:z.x-4,y:z.y},{x:a.x,y:a.y-4},{x:z.x,y:z.y+4}][b.id]
-const free=(v   ,gap       )=>open(r,v)&&d.camps.every(c=>dist(v,c)>=3)&&
+const free=(v ,gap )=>landing(r,v)&&d.camps.every(c=>dist(v,c)>=3)&&
 (!r.pack||dist(v,r.pack.link.entry)>=2)&&
 !w.heroes.some(h=>h.regionId===r.id&&h.mode!=='dormant'&&dist(v,h)<gap)&&
 !occupant(r,v,b,gap>1?1:0)
+const index=ground(r)
+if(index&&p&&!free(p,1))p=undefined
 for(let n=0;!p&&n<100;n++){
 const v={x:1+random(r,r.width-2),y:1+random(r,r.height-2)}
 if(free(v,3))p=v
 }
-if(!p&&first)for(let i=0;!p&&i<r.width*r.height;i++){
+if(!p&&first)for(let j=0;!p&&j<(index?index.reserve.length:r.width*r.height);j++){
+const i=index?index.reserve[j]:j
 const v={x:i%r.width,y:Math.floor(i/r.width)}
 if(free(v,1))p=v
 }
@@ -1617,18 +1624,18 @@ const type=first&&!r.pack&&b.id<4?0:random(r,d.pool.length)
 const kind=[...data.beasts,...d.species].findIndex(a=>a.id===d.pool[type])
 Object.assign(b,p,{kind,hp:species(r,kind).hp,move:r.clock+10+random(r,20),strike:0,spawn:0,rooted:0,chilled:0,burned:0,source:0})
 }
-function populate(w      ,r       ){
+function populate(w ,r ){
 for(let id=0;id<spec(r).capacity;id++){
 const b={id}
 spawn(w,r,b,true)
 r.beasts.push(b)
 }
 }
-function createWorld(seed       ,name       ,race       ,affinity       ,worldId='world-'+(seed>>>0))      {
+function createWorld(seed ,name ,race ,affinity ,worldId='world-'+(seed>>>0)) {
 ensure(validName(name)&&factions[race]&&elements[affinity],'Check the character details.')
 const home=initRegion(seed>>>0,null)
 makeVale(home)
-const w      ={v:3,civ:null                  ,skillVersion,worldId,pack:BASE,seed:seed>>>0,tick:0,regions:[home],addons:[],content:[BASE],pactUntil:0,duels:[],
+const w ={v:3,civ:null ,skillVersion,worldId,pack:BASE,seed:seed>>>0,tick:0,regions:[home],addons:[],content:[BASE],pactUntil:0,duels:[],
 heroes:[hero(home,1,name,race,affinity),hero(home,2,name.toLowerCase()==='liora'?'Aster':'Liora',0,1,false),hero(home,3,name.toLowerCase()==='vex'?'Nox':'Vex',1,2,false)],
 crowns:factions.map(()=>0),news:[]}
 Object.assign(w.heroes[1],{x:11,y:5})
@@ -1638,7 +1645,7 @@ populate(w,home)
 announce(w,name+' entered the Vale. Both crowns are unclaimed.')
 return w
 }
-function install(w      ,pack     ){
+function install(w ,pack ){
 validatePack(w.regions,pack)
 ensure(!w.addons.some(a=>a.id===pack.id||a.bosses.some(b=>b.region===pack.link.from&&dist(pack.link.exit,b)<=1)),'Occupied gate or pack ID.')
 let seed=w.seed
@@ -1652,14 +1659,14 @@ w.content=pinned(w)
 announce(w,spec(r).name+' joined the world.')
 return r
 }
-function commission(w      ,f       ){
+function commission(w ,f ){
 const home=w.regions[0],id=w.heroes.length+1
 if(id>MAX+4)return 0
 const bits=Math.imul(w.seed+id*137+f,0x9e3779b1)>>>0
 const race=bits>>>31,affinity=(bits>>>20)%elements.length
 const persona=['Hunter','Explorer','Warden'][(bits>>>9)%3]
 const start=camp(home,race)
-const tile=[...neighbours(home,start),start].find(p=>open(home,p)&&
+const tile=[...neighbours(home,start),start].find(p=>landing(home,p)&&
 !w.heroes.some(h=>h.regionId===home.id&&!dist(h,p))&&!occupant(home,p))
 if(!tile)return 0
 const root=['Ari','Tala','Corin','Bryn','Yara','Juno','Neri','Riven'][bits%8]
@@ -1671,7 +1678,7 @@ captain.exploration.stays[0].at=w.tick
 w.heroes.push(captain);w.civ.members.push(newMember(f,w.tick))
 return id
 }
-function pledge(w      ,h     ,f       ,why       ,actor       ){
+function pledge(w ,h ,f ,why ,actor ){
 if(f<0||f>=w.crowns.length||f===h.faction||w.crowns.includes(h.id)||duelFor(w,h)||h.mode==='dormant')return false
 const old=h.faction,m=w.civ.members[h.id-1]
 if(m.changed>=0&&Math.floor(m.changed/DAY)===Math.floor(w.tick/DAY))return false
@@ -1683,7 +1690,7 @@ h.life.goal=aim(w,h)
 record(w,why==='safety'?'defect':'join',f,why,actor,h.id,-1,old)
 return true
 }
-function switchHero(w      ,choice                                                      ,leave                 ){
+function switchHero(w ,choice ,leave ){
 const old=player(w)
 if(duelFor(w,old))return false
 if(leave!=='auto'&&leave!=='dormant')return false
@@ -1724,13 +1731,13 @@ reconcile(w,new Map())
 announce(w,old.name+(leave==='auto'?' now roams freely. ':' rests in safety. ')+next.name+' takes the lead.')
 return true
 }
-function upgrade(h     ,skill                ){
+function upgrade(h ,skill ){
 if(h.mode==='dormant'||h.points<1||skill==='power'&&h.power>=4||!['power','guard'].includes(skill))return false
 h.points--;h[skill]++
 if(skill==='guard')h.hp+=20
 return true
 }
-function trial(w      ,h     ) {
+function trial(w ,h ) {
 if(!w.heroes.includes(h)||!ready(w,h)||w.crowns[h.faction]===h.id||w.duels.some(d=>d.faction===h.faction))return ''
 w.civ.members[h.id-1].bid=true
 const rival=w.heroes.find(a=>a.id===w.crowns[h.faction])
@@ -1748,7 +1755,7 @@ const msg=h.name+' claimed the '+title+' title!'
 remember(h,msg);announce(w,msg)
 return msg
 }
-function settle(w      ,d     ,id       ,humanControlled        ){
+function settle(w ,d ,id ,humanControlled ){
 const victor=w.heroes[id-1],loser=w.heroes[d.fighters.find(f=>f.id!==id) .id-1]
 const defended=w.crowns[d.faction]===id
 if(!defended)victor.wins++
@@ -1765,7 +1772,7 @@ loser.trial=w.tick+300
 const msg=victor.name+' defeated '+loser.name+' and '+(defended?'kept':'took')+' the '+factionsIn(w)[d.faction].title+' title.'
 remember(victor,msg);remember(loser,msg);announce(w,msg)
 }
-function command(w      ,h     ,cmd       ){
+function command(w ,h ,cmd ){
 if(h.mode==='dormant'||!w.heroes.includes(h)||duelFor(w,h))return false
 if(cmd.startsWith('learn:'))return learn(w,h,cmd.slice(6))
 if(/^slot:[0-3]:/.test(cmd))return put(w,h,Number(cmd[5]),cmd.slice(7))
@@ -1810,7 +1817,7 @@ else if(cmd==='buy'&&h.gold>=6&&h.potions<5){h.gold-=6;h.potions++}
 else return false
 return true
 }
-function reward(w      ,r       ,h     ){
+function reward(w ,r ,h ){
 h.gold+=r.controller===h.faction?3:2
 if(h.kills%2===0)h.ore++
 if(h.contract?.place===r.id&&++h.contract.progress===3){
@@ -1828,8 +1835,8 @@ r.controller=ally
 announce(w,factionsIn(w)[ally].name+' forces now hold '+spec(r).name+'.')
 }
 }
-function line(r       ,a   ,b   ) {
-const steps=dist(a,b),path     =[]
+function line(r ,a ,b ) {
+const steps=dist(a,b),path =[]
 if(steps>6||!inside(r,a)||!inside(r,b))return []
 for(let i=1;i<=steps;i++){
 const p={x:Math.round(a.x+(b.x-a.x)*i/steps),y:Math.round(a.y+(b.y-a.y)*i/steps)}
@@ -1838,13 +1845,13 @@ path.push(p)
 }
 return steps?path:[{x:a.x,y:a.y}]
 }
-function atPoint              (r       ,p   ,list    ){
+function atPoint (r ,p ,list ){
 if(list.length&&inside(r,p))return list.find(q=>q.x===p.x&&q.y===p.y)
 }
-function candidates(r       ,h     ,radius        ){
+function candidates(r ,h ,radius ){
 return live(r,radius===undefined?undefined:h,radius).sort((a,b)=>dist(a,h)-dist(b,h))
 }
-function develop(w      ,h     ){
+function develop(w ,h ){
 const n=trainingGoal(w,h)
 if(!n){
 const guard=h.persona==='Warden'
@@ -1864,7 +1871,7 @@ if(i===-1)i=2
 }
 if(i>=0)command(w,h,'slot:'+i+':'+n.id)
 }
-function brain(w      ,r       ,h     )       {
+function brain(w ,r ,h ) {
 h.life.goal=aim(w,h)
 const guardian=h.persona==='Warden'
 if(!h.path&&h.mastery>=12)command(w,h,guardian?'ward':'fury')
@@ -1892,14 +1899,14 @@ if(h.hp<maxHP(h)*retreat||atCamp(r,h)&&h.hp<maxHP(h)*.85)return {goal:camp(r,h.h
 const enemies=candidates(r,h)
 return {prey:enemies[0]?.id,attack:true,slot:enemies.length?tactic(w,h,dist(h,enemies[0])):undefined,burst:enemies.filter(b=>dist(h,b)<=3).length>=2}
 }
-function move(p   ,target   ){p.x=target.x;p.y=target.y}
-function technique(w      ,r       ,h     ,a       ,fx         ){
+function move(p ,target ){p.x=target.x;p.y=target.y}
+function technique(w ,r ,h ,a ,fx ){
 const n=available(w,h,a.slot )
 if(!n)return
 const area=n.effect!=='lance',radius=reach(n)
 const targets=offensive(n)?candidates(r,h,radius).filter(b=>line(r,h,b).length):[]
 if(offensive(n)&&!targets.length)return
-const marks     =[]
+const marks =[]
 if(targets.length){
 if(area){
 for(let y=Math.max(0,h.y-2);y<=Math.min(r.height-1,h.y+2);y++)
@@ -1918,7 +1925,7 @@ return
 }
 for(const b of targets)impact(w,r,b,h,fx,false,h,rank*3+(n.effect==='storm'?6:0))
 }
-function execute(w      ,r       ,h     ,a       ,fx         ){
+function execute(w ,r ,h ,a ,fx ){
 const npc=h.mode==='auto'
 if(atCamp(r,h)&&r.clock%5===0)h.hp=Math.min(maxHP(h),h.hp+10)
 const prey=quarry(r,a.prey)
@@ -1932,7 +1939,7 @@ if(Number.isInteger(dx)&&Number.isInteger(dy)&&Math.abs(dx)+Math.abs(dy)===1&&op
 }else if(gate){
 if(!dist(h,gate)){
 const dest=w.regions.find(t=>t.id===gate.to)
-if(!dest||!open(dest,gate.arrival))return
+if(!dest||!reachable(r,gate,h)||!landing(dest,gate.arrival))return
 move(h,gate.arrival);h.regionId=dest.id;h.visits++;arrive(w,h);h.move=w.tick+2
 h.nextTrip=w.tick+(h.persona==='Warden'?1100:h.persona==='Hunter'?800:500)
 remember(h,'Visited '+spec(dest).name+' on day '+day(w))
@@ -1968,7 +1975,7 @@ if(!npc)fx.push({x:h.x,y:h.y,label:'',kind:'cast',tint:affinityOf(w,h).color})
 }
 }
 }
-function damage(w      ,r       ,b      ,h     ,n       ,fx         ){
+function damage(w ,r ,b ,h ,n ,fx ){
 if(b.spawn||h.mode==='dormant')return
 b.hp-=n
 fx.push({x:b.x,y:b.y,label:'−'+n,tint:affinityOf(w,h).color,kind:'hit'})
@@ -1992,7 +1999,7 @@ announce(w,h.name+' reached level '+h.level+(h.level===3?' and can claim a crown
 if(r.id===h.regionId)fx.push({x:h.x,y:h.y,label:'Level '+h.level+'!',tint:'#fff1a5',kind:'level'})
 }
 }
-function impact(w      ,r       ,b      ,h     ,fx         ,burst=false,origin   =h,extra=0){
+function impact(w ,r ,b ,h ,fx ,burst=false,origin =h,extra=0){
 h.mastery++
 const effect=affinityOf(w,h).reaction
 const technique=equipped(w,h)
@@ -2017,7 +2024,7 @@ if(mud)fx.push({x:b.x,y:b.y,label:'Mud',kind:'mist',tint:'#cecd95'})
 }
 else if(effect==='push'){
 const p={x:b.x+Math.sign(b.x-origin.x),y:b.y+Math.sign(b.y-origin.y)}
-if(open(r,p)){
+if(open(r,p)&&reachable(r,p,b)){
 move(b,p)
 if(b.burned>r.clock&&tile(r,b)===','&&!atPoint(r,b,r.patches))
 r.patches.push({x:b.x,y:b.y,end:r.clock+35,owner:b.source})
@@ -2026,8 +2033,8 @@ r.patches.push({x:b.x,y:b.y,end:r.clock+35,owner:b.source})
 const racial=h.race===0 && dist(origin,b)>=4 || h.race===1 && dist(origin,b)<=2
 damage(w,r,b,h,(burst?20:12)+Math.min(12,h.power*3)+combo+(racial?3:0)+h.blade*2+(h.path==='fury'?5:0),fx)
 }
-function nearestHero(w      ,r       ,b      ,actors       ){
-let victim               ,nearest=7
+function nearestHero(w ,r ,b ,actors ){
+let victim ,nearest=7
 for(const h of actors){
 const distance=dist(h,b)
 if(distance<nearest&&h.regionId===r.id&&!atCamp(r,h)&&!duelFor(w,h)){
@@ -2036,7 +2043,7 @@ victim=h;nearest=distance
 }
 return victim
 }
-function monster(w      ,r       ,b      ,fx         ,actors       ) {
+function monster(w ,r ,b ,fx ,actors ) {
 if(b.spawn){if(r.clock>=b.spawn)spawn(w,r,b);return}
 if(r.clock%5===0) {
 const f=atPoint(r,b,r.fields)
@@ -2064,7 +2071,9 @@ b.strike=r.clock+11
 fx.push({x:victim.x,y:victim.y,label:'−'+n,kind:'wound',tint:'#ff8372'})
 if(victim.hp<=0) {
 victim.falls++;victim.hp=maxHP(victim)
-move(victim,camp(r,victim.homeCamp))
+const home=camp(r,victim.homeCamp)
+if(ground(r))ensure(landing(r,home))
+move(victim,home)
 announce(w,victim.name+' fell in battle and recovered at camp.')
 }
 return
@@ -2080,10 +2089,11 @@ step=options[random(r,options.length)]
 if(step&&dist(step,camp(r,0))>1&&dist(step,camp(r,1))>1 &&
 !occupant(r,step,b))move(b,step)
 }
-function tick(w      ,input       ={},guests=new Map               ())         {
+function tick(w ,input ={},guests=new Map ()) {
 if(!w.regions.some(r=>r[reader]))return advance(w,input,guests)
-const originals=new Map               ()
-function copy(v    ,commit=false)    {
+for(const r of w.regions)ensure(ground(r)?.ready!==false,'Connectivity unavailable')
+const originals=new Map ()
+function copy(v ,commit=false) {
 if(!v||typeof v!=='object')return v
 const array=Array.isArray(v)
 const out=commit?(originals.get(v)??v):(array?[]:{})
@@ -2103,20 +2113,20 @@ const draft=copy(w),fx=advance(draft,input,guests)
 copy(draft,true)
 return fx
 }
-function advance(w      ,input       ,guests                   )         {
+function advance(w ,input ,guests ) {
 w.tick++
 const lead=player(w),view=lead.regionId
-const groups=new Map               ()
+const groups=new Map ()
 for(const h of w.heroes)if(h.mode!=='dormant'){
 if(!groups.has(h.regionId))groups.set(h.regionId,[])
 groups.get(h.regionId) .push(h)
 }
-const visible         =[]
+const visible =[]
 for(const r of w.regions){
 const actors=groups.get(r.id)??[]
 const live=r.id===view||actors.some(h=>guests.has(h.id))
 if(!live&&w.tick%(actors.length?3:4))continue
-const fx         =r.id===view?visible:[]
+const fx =r.id===view?visible:[]
 r.clock++
 if(r.fields.length)r.fields=r.fields.filter(f=>f.end>r.clock)
 if(r.patches.length)r.patches=r.patches.filter(p=>p.end>r.clock)
@@ -2159,7 +2169,7 @@ if(w.tick%DAY===0)daily(w,guests,{commission,pledge,trial})
 return lead.regionId===view?visible:[]
 }
 
-return {HZ,MAX,player,region,maxHP,needed,day,ready,atCamp,validName,announce,remember,initRegion,legacyFields,createWorld,install,switchHero,upgrade,trial,command,tick}
+return {HZ,MAX,player,region,maxHP,needed,day,ready,atCamp,validName,announce,remember,initRegion,legacyFields,populate,createWorld,install,switchHero,upgrade,trial,command,tick}
 })();
 modules.storage = (() => {
 const { restPolitics, initialize, validateCiv } = modules.civ
@@ -2177,21 +2187,21 @@ const rollbackKey='wob.world.before-civ3'
 const oldSlots=['wob.world.v2.a','wob.world.v2.b']
 const legacySlots=['wob.vale.v1.a','wob.vale.v1.b']
 const SAVE_LIMIT=512000
-const uint=(n       ,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=0&&n<=max
-function migrate(old    ){
+const uint=(n ,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=0&&n<=max
+function migrate(old ){
 ensure(old.pack===BASE&&Array.isArray(old.heroes)&&Array.isArray(old.bolts))
 const r=initRegion(old.seed,null)
 Object.assign(r,{rng:old.rng,terrain:old.terrain,beasts:old.beasts,patches:old.patches,clock:old.tick})
-r.bolts=old.bolts.map((b    )=>{
+r.bolts=old.bolts.map((b )=>{
 const h=old.heroes[b.owner-1]
 ensure(h)
 return {...b,origin:{x:h.x,y:h.y}}
 })
 return {v:2,skillVersion,worldId:'legacy-'+old.seed,pack:BASE,seed:old.seed,tick:old.tick,regions:[r],addons:[],content:[BASE],pactUntil:0,duels:[],
-heroes:old.heroes.map((h    )=>({...h,...legacyFields(h.id),build:freshBuild(),nextTrip:old.tick+150+h.id*30})),
+heroes:old.heroes.map((h )=>({...h,...legacyFields(h.id),build:freshBuild(),nextTrip:old.tick+150+h.id*30})),
 news:old.news,crowns:old.crowns}
 }
-function checkRegion(w      ,r       ,i       ){
+function checkRegion(w ,r ,i ){
 if(!i)ensure(r.id===VALE&&r.pack===null&&r.seed===w.seed)
 else{
 ensure(r.pack)
@@ -2204,8 +2214,8 @@ validateTerrain(r)
 checkFields(w,r)
 if(!i)connected(r,camp(r,0))
 ensure(data.factions.every((_,j)=>open(r,camp(r,j))))
-const xy=(p   )=>uint(p.x,r.width-1)&&uint(p.y,r.height-1)
-const owner=(id       )=>uint(id,w.heroes.length)&&id>0&&w.heroes[id-1].mode!=='dormant'
+const xy=(p )=>uint(p.x,r.width-1)&&uint(p.y,r.height-1)
+const owner=(id )=>uint(id,w.heroes.length)&&id>0&&w.heroes[id-1].mode!=='dormant'
 const count=factionsIn(w).length,bosses=bossesIn(w,r)
 ensure(Array.isArray(r.influence)&&r.influence.length===count&&r.influence.every(n=>uint(n,10))&&(r.controller===-1||uint(r.controller,count-1)))
 ensure(Array.isArray(r.beasts)&&r.beasts.length===d.capacity+bosses.length)
@@ -2221,12 +2231,12 @@ if(b.assist!==undefined)ensure(owner(b.assist.id)&&uint(b.assist.until,r.clock+5
 ensure(Array.isArray(r.bolts)&&r.bolts.length<64&&r.bolts.every(b=>owner(b.owner)&&xy(b.origin)&&uint(b.target,r.beasts.length-1)&&Array.isArray(b.path)&&b.path.length>0&&b.path.length<=6&&b.path.every(xy)))
 ensure(Array.isArray(r.patches)&&r.patches.length<=r.width*r.height&&r.patches.every(p=>xy(p)&&uint(p.end)&&owner(p.owner)))
 }
-function decode(raw       )      {
+function decode(raw ) {
 ensure(typeof raw==='string'&&raw.length<=SAVE_LIMIT)
 const parsed=JSON.parse(raw)
 const old=parsed.v===1||parsed.v===2
 ensure(old?!Object.hasOwn(parsed,'civ'):parsed.v===3&&parsed.civ&&parsed.skillVersion===skillVersion)
-const w      =parsed.v===1?{...migrate(parsed),v:3,civ:undefined       }:parsed
+const w =parsed.v===1?{...migrate(parsed),v:3,civ:undefined }:parsed
 ensure(w.pack===BASE&&uint(w.tick,1e12)&&uint(w.seed,4294967295)&&uint(w.pactUntil,w.tick+600))
 ensure(typeof w.worldId==='string'&&/^[a-zA-Z0-9-]{1,64}$/.test(w.worldId))
 ensure(Array.isArray(w.regions)&&w.regions.length>=1&&w.regions.length<=MAX_REGIONS)
@@ -2291,7 +2301,7 @@ ensure(JSON.stringify(fixed).length+skills<=180000,'Insufficient save space for 
 }
 return w
 }
-function latest(store      ,keys         ,onError=()=>{},mode                          ='load'){
+function latest(store ,keys ,onError=()=>{},mode ='load'){
 const values=keys.map((key,i)=>{
 let raw
 try{raw=store.getItem(key)}catch(error){
@@ -2304,12 +2314,12 @@ const {rev,world}=JSON.parse(raw)
 ensure(uint(rev))
 const w=decode(world)
 if(mode==='previous'&&!upgrading(world))return
-return {rev,w,i,source:world          }
+return {rev,w,i,source:world }
 }catch{onError()}
 })
 return values.sort((a,b)=>(b?.rev||0)-(a?.rev||0))[0]
 }
-function load(store      ){
+function load(store ){
 let recovered=false
 const warn=()=>{recovered=true}
 const current=latest(store,slots,warn)
@@ -2318,12 +2328,12 @@ const fallback=!current&&recovered
 const found=previous??latest(store,oldSlots,warn)??latest(store,legacySlots,warn)
 return found&&{...found,recovered,fallback}
 }
-function upgrading(source       ){
+function upgrading(source ){
 const data=JSON.parse(source)
 return data.v!==3||data.civ.v!==3
 }
-function originals(store      ){
-const result         =[]
+function originals(store ){
+const result =[]
 try{
 const first=store.getItem(rollbackKey)
 if(first){decode(first);if(upgrading(first))result.push(first)}
@@ -2332,7 +2342,7 @@ const prior=latest(store,priorSlots,undefined,'previous')?.source
 if(prior&&!result.includes(prior))result.push(prior)
 return result
 }
-function save(store      ,w      ,source        ){
+function save(store ,w ,source ){
 const world=JSON.stringify(w)
 decode(world)
 if(source&&upgrading(source)){
@@ -2348,11 +2358,11 @@ const slot=slots[last?.i===0?1:0]
 store.setItem(slot,raw)
 if(store.getItem(slot)!==raw)throw Error('Write interrupted')
 }
-function stagePack(current      ,p           ){
+function stagePack(current ,p ){
 const w=structuredClone(current)
 if(p.api===2||p.api===3){
-registerAddon(w,p         )
-announce(w,(p         ).name+' installed at version '+p.version+'.')
+registerAddon(w,p )
+announce(w,(p ).name+' installed at version '+p.version+'.')
 return decode(JSON.stringify(w))
 }
 ensure('region' in p)
@@ -2361,7 +2371,7 @@ if(index===-1)install(w,p)
 else{
 const area=w.regions[index],prior=area.pack
 validatePack(w.regions.slice(0,index),p)
-const geometry=(pack     )=>JSON.stringify([pack.region.id,pack.region.camps.map(c=>[c.x,c.y]),
+const geometry=(pack )=>JSON.stringify([pack.region.id,pack.region.camps.map(c=>[c.x,c.y]),
 pack.link.from,pack.link.entry.x,pack.link.entry.y,pack.link.exit.x,pack.link.exit.y,pack.region.species.map(b=>b.id)])
 ensure(p.version>prior.version&&geometry(prior)===geometry(p),'Incompatible pack revision.')
 area.pack=structuredClone(p)
@@ -2375,24 +2385,24 @@ return {slots,priorSlots,rollbackKey,oldSlots,legacySlots,SAVE_LIMIT,decode,load
 })();
 modules.art = (() => {
 
-function box(c  ,x       ,y       ,w       ,h       ,colour       ){
+function box(c ,x ,y ,w ,h ,colour ){
 c.fillStyle=colour;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))
 }
-function disk(c  ,x       ,y       ,rx       ,ry       ,col       ){
+function disk(c ,x ,y ,rx ,ry ,col ){
 for(let i=-ry;i<=ry;i++){
 const d=Math.round(Math.sqrt(1-i*i/(ry*ry))*rx)
 box(c,x-d,y+i,d*2+1,1,col)
 }
 }
-function glow(c  ,x       ,y       ,r       ,col       ){
+function glow(c ,x ,y ,r ,col ){
 const g=c.createRadialGradient(x,y,0,x,y,r)
 g.addColorStop(0,col);g.addColorStop(1,col.slice(0,7)+'00')
 c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r)
 }
-function rng(seed       ) {
+function rng(seed ) {
 return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
 }
-function sprite(c  ,rows         ,x       ,y       ,palette         ,scale=1,flip=false){
+function sprite(c ,rows ,x ,y ,palette ,scale=1,flip=false){
 for(let j=0;j<rows.length;j++)
 for(let i=0;i<rows[j].length;i++){
 const ch=rows[j][i]
@@ -2400,7 +2410,7 @@ if(ch!=='.'&&ch!==' ') box(c,x+(flip?rows[j].length-i-1:i)*scale,y+j*scale,scale
 }
 }
 const gold=['#27172d','#8e462b','#d0833c','#ffce67','#fff3b2']
-const icons                                   ={
+const icons ={
 crown:[['......4......','.....434.....','4.....3.....4','32...232...23','232.23432.232','.33333233333.','.32432223423.','.22223332222.','..444333333..','..222222222..'],gold],
 die:[['..2222222..','.244444442.','24433333342','24311331132','24311331132','24333333332','24311331132','24311331132','24333333332','.233333332.','..2222222..'],gold],
 Human:[['......44......','....433344....','...43332224...','..4433221224..','.443332211124.','.433322211124.','.544443333334.','.411112211114.','.410012210014.','.430012210024.','.432012210124.','..3201221022..','...21.22.11...','......21......'],['#161427','#43425f','#747599','#a8bbd5','#e0eeff','#fff5b9']],
@@ -2414,11 +2424,11 @@ mute:[['....4......','...44......','..444.3...3','44444..3.3.','44444...3..','44
 book:[['.333..333.','3433333333','3444343343','3434342333','3444343343','3434342333','3444343343','3333333333','....3.....'],gold],
 arrow:[['......3...','.......3..','........3.','3333333333','........3.','.......3..','......3...'],['','','','#41232a']]
 }
-function icon(c  ,id       ) {
+function icon(c ,id ) {
 const [rows,p]=icons[id]
 sprite(c,rows,Math.floor((16-rows[0].length)/2),Math.floor((16-rows.length)/2),p)
 }
-const glyphs                      ={
+const glyphs ={
 W:'f1e/64c/64c/64c/6ec/6ec/6ac/3b8/3b8/318/318',
 O:'1fc/30e/607/e07/e07/e07/e07/e07/706/38c/1f8',
 R:'7fc/306/307/307/306/3fc/338/31c/31c/30e/78f',
@@ -2428,12 +2438,12 @@ B:'3fc/186/187/187/186/1fc/186/187/187/18e/3fc',
 S:'0fe/183/303/380/1e0/07c/01e/007/307/386/1fc',
 E:'1ff/0c3/0c1/0c4/0c4/0fc/0c4/0c4/0c1/0c3/1ff'
 }
-function logo(c  ){
-const text=(s       ,y       )=>{
+function logo(c ){
+const text=(s ,y )=>{
 const lines=s.split('').map(l=>glyphs[l].split('/').map(n=>parseInt(n,16).toString(2)))
 const widths=lines.map(l=>Math.max(...l.map(n=>n.length)))
 const left=Math.round((110-widths.reduce((a,b)=>a+b+1,0)+1)/2)
-const draw=(ox       ,oy       ,col       )=>{
+const draw=(ox ,oy ,col )=>{
 let x=left
 lines.forEach((l,i)=>{
 l.forEach((row,j)=>{
@@ -2455,11 +2465,11 @@ disk(c,i?90:19,17,1,1,'#ffe7a7')
 const of=['.333..3333','3...3.3...','3...3.333.','3...3.3...','.333..3...']
 sprite(c,of,50,16,gold);sprite(c,of,50,15,['','','','#fff4c8'])
 }
-function vista(c  ,w       ,height       ) {
-const rand=rng(777),r=(n       )=>Math.floor(rand()*n)
+function vista(c ,w ,height ) {
+const rand=rng(777),r=(n )=>Math.floor(rand()*n)
 const mid=Math.round(.408*w), horizon=139
 const sky=c.createLinearGradient(0,0,0,height)
-for(const [p,v] of [[0,'#171737'],[.18,'#473264'],[.31,'#a3547a'],[.42,'#fc8470'],[.51,'#ffcd83'],[.62,'#fff2ad'],[1,'#573556']]         )sky.addColorStop(p,v)
+for(const [p,v] of [[0,'#171737'],[.18,'#473264'],[.31,'#a3547a'],[.42,'#fc8470'],[.51,'#ffcd83'],[.62,'#fff2ad'],[1,'#573556']] )sky.addColorStop(p,v)
 c.fillStyle=sky;c.fillRect(0,0,w,height)
 for(let i=0;i<210;i++){
 const x=r(w),y=r(85)
@@ -2478,7 +2488,7 @@ box(c,d-2,k+v,sz+r(9),1,y<83?'#ff987d90':'#ffdf91')
 }
 }
 for(let i=0;i<8;i++)box(c,mid-30+r(37),113+r(21),10+r(22),1,'#ffc579b3')
-function pine(x       ,y       ,size       ,col       ,hilite        ){
+function pine(x ,y ,size ,col ,hilite ){
 box(c,x,y-size,1,size,col)
 for(let k=1;k<size-1;k++){
 const span=Math.floor(k*(.135+.15*((k+2)%5)/5))
@@ -2487,7 +2497,7 @@ box(c,x-l,j,l+span+1,1,col)
 if(hilite&&r(4)===0)box(c,x+span,j,1+r(2),1,hilite)
 }
 }
-const ridge=(y       ,amp       ,col       ,light       ,trees=0)=>{
+const ridge=(y ,amp ,col ,light ,trees=0)=>{
 let last=0
 for(let i=0;i<w;i++){
 last=last*.93+(rand()-.5)*2.5
@@ -2500,9 +2510,9 @@ if(trees&&r(4)===0)pine(i,h+2,4+r(trees),col)
 }
 ridge(145,30,'#d06b79','#fa9874')
 ridge(149,26,'#994e72','#c67083')
-function castle(x       ,y       ,s       ){
+function castle(x ,y ,s ){
 const dark='#53365e',hi='#844363'
-function tower(dx       ,sy       ,wide       ,roof       ){
+function tower(dx ,sy ,wide ,roof ){
 const left=x+dx,top=y-sy
 box(c,left,top,wide,sy,dark);box(c,left,top,2,sy,hi)
 for(let i=1;i<=roof;i++){
@@ -2621,9 +2631,9 @@ const horns=[
 '.......011222210.....',
 '.......00111100......']
 const cloak=['#26162f','#491f39','#89263e','#cf393b','#f96840','#ffb654']
-function champion(c  ,w       ,t       ,race       ,element       ,tint       ) {
+function champion(c ,w ,t ,race ,element ,tint ) {
 const x=Math.round(w*.22),y=132
-const wave=(n       )=>Math.round(Math.sin(n*.15+t*.003)*2)
+const wave=(n )=>Math.round(Math.sin(n*.15+t*.003)*2)
 disk(c,x+1,197,26,2,'#130e20')
 for(let j=0;j<31;j++){
 const left=x-11-j*.87+wave(j),width=x-left-1
@@ -2677,21 +2687,21 @@ const key='wob.pet.1'
 const moth=['.22...22.','2132.2312','213303312','.2204022.','..30103..','.23.0.32.','..2...2..']
 let sheet
 let selected='none',frames=1,rows=1
-const packPet=(w      )=>w.addons.flatMap(a=>a.companions).find(p=>p.id===selected)
-const petName=(w       )=>selected.includes(':')?(w&&packPet(w)?.name||'none'):selected
-function store(value       ){
+const packPet=(w )=>w.addons.flatMap(a=>a.companions).find(p=>p.id===selected)
+const petName=(w )=>selected.includes(':')?(w&&packPet(w)?.name||'none'):selected
+function store(value ){
 try{localStorage.setItem(key,value);return true}catch{return false}
 }
-function selectPet(id       ,w       ){
+function selectPet(id ,w ){
 ensure(['none','Moon moth'].includes(id)||w?.addons.some(a=>a.companions.some(p=>p.id===id)))
 selected=id;sheet=undefined
 return store(JSON.stringify({id}))
 }
-function validGrid(width       ,height       ,cols       ,n       ){
+function validGrid(width ,height ,cols ,n ){
 return Number.isInteger(cols)&&cols>0&&cols<=16&&Number.isInteger(n)&&n>=1&&n<=16&&
 width<=4096&&height<=4096&&width>=cols&&height>=n&&width%cols===0&&height%n===0
 }
-async function useSheet(url       ,cols       ,n       ){
+async function useSheet(url ,cols ,n ){
 ensure(/^data:image\/png;base64,[a-zA-Z0-9+/=]+$/.test(url)&&url.length<600000)
 const image=new Image()
 image.src=url;await image.decode()
@@ -2705,7 +2715,7 @@ if(v?.id==='Moon moth'||typeof v?.id==='string'&&v.id.includes(':'))selected=v.i
 else if(v?.id==='Custom')useSheet(v.url,v.cols,v.n).catch(()=>{})
 }catch{ /* Cosmetics are optional. */ }
 }
-async function loadSheet(file     ,cols       ,n       ){
+async function loadSheet(file ,cols ,n ){
 ensure(file.size<=2*1024*1024&&['image/png','image/webp'].includes(file.type))
 const src=await createImageBitmap(file)
 try{
@@ -2719,7 +2729,7 @@ await useSheet(url,cols,n)
 return store(JSON.stringify({id:'Custom',url,cols,n}))
 }finally{src.close()}
 }
-function follower(c                         ,h     ,ascii        ,now       ,tick       ,w      ){
+function follower(c ,h ,ascii ,now ,tick ,w ){
 if(selected==='none')return
 const pet=selected.includes(':')?packPet(w):null
 if(pet===undefined)return
@@ -2738,18 +2748,18 @@ return {petName,selectPet,validGrid,restorePet,follower,importPet}
 })();
 modules.camera = (() => {
 
-function camera(r                   ,h                 ,mobile        ,z       ,previous       )      {
+function camera(r ,h ,mobile ,z ,previous ) {
 const cols=(mobile?[21,15,27]:[35,25,45])[z],rows=mobile?cols:[21,15,27][z]
 const {width,height}=r
 const keep=previous?.area===r.id&&previous.actor===h.id&&previous.cols===cols
-function axis(n       ,count       ,hero       ,old=0){
+function axis(n ,count ,hero ,old=0){
 if(n<=count)return (n-count)/2
 const mid=hero-(count-1)/2
 return Math.max(0,Math.min(n-count,keep?Math.min(mid+2,Math.max(mid-2,old)):mid))
 }
 return {width,height,cols,rows,size:16,actor:h.id,area:r.id,x:axis(width,cols,h.x,previous?.x),y:axis(height,rows,h.y,previous?.y)}
 }
-function pick(v      ,rect        ,e           ){
+function pick(v ,rect ,e ){
 const u=(e.clientX-rect.left)/rect.width,t=(e.clientY-rect.top)/rect.height
 if(!(u>=0&&u<1&&t>=0&&t<1))return
 const x=Math.floor(v.x+u*v.cols),y=Math.floor(v.y+t*v.rows)
@@ -2773,18 +2783,18 @@ const foe=[
 const palettes=[['#14242e','#24565b','#66bb79','#aeeb88','#cef9d5'],['#21152d','#55386a','#a362aa','#d898d6','#ffa572'],['#301d35','#894250','#df704c','#ffb356','#ffeb94']]
 const heroBody=['...00000...','..0333340..','.033234340.','.032333440.','.011111110.','.011414110.','..0211110..','.055555550.','03352225330','02203330220','.100444001.','..0332330..','..0200020..','..00...00..']
 const tree=['.......1.......','......131......','......132......','.....13321.....','....1333221....','...113322211...','....2333221....','...133432221...','..13433222221..','.1133322221211.','...133332221...','..13332322221..','.1332222221221.','113221221222111','..11112211111..','.....0550......','......550......','......110......']
-function glyph(c  ,s       ,x       ,y       ,colour       ,size=14){
+function glyph(c ,s ,x ,y ,colour ,size=14){
 c.font='bold '+size+'px monospace'
 c.textAlign='center';c.fillStyle=colour;c.fillText(s,x,y)
 }
-function background(w      ,ascii        ) {
+function background(w ,ascii ) {
 const rmap=region(w),W=rmap.width,H=rmap.height
 const biome=spec(rmap).biome,hot=biome==='cinder',ice=biome==='frost'
 const base=document.createElement('canvas')
 base.width=W*16;base.height=H*16
 const c=base.getContext('2d')
-const rand=rng(rmap.seed), r=(n       )=>Math.floor(n*rand())
-const colours                      ={'#':'#61a562','O':'#b69da5','~':'#59bcde','=':'#dea869',',':'#5c9662','.':'#345245',':':'#b69368'}
+const rand=rng(rmap.seed), r=(n )=>Math.floor(n*rand())
+const colours ={'#':'#61a562','O':'#b69da5','~':'#59bcde','=':'#dea869',',':'#5c9662','.':'#345245',':':'#b69368'}
 for(let j=0;j<H;j++)for(let i=0;i<W;i++){
 const x=i*16,y=j*16,k=rmap.terrain[j][i]
 if(ascii){box(c,x,y,16,16,'#111724');glyph(c,k,x+8,y+13,colours[k]);continue}
@@ -2847,11 +2857,11 @@ disk(c,a+8,b+10,7,4,'#4c343b')
 }
 return base
 }
-function paint(c  ,base                  ,w      ,v      ,ascii        ,now       ,effects         ,goal    ){
+function paint(c ,base ,w ,v ,ascii ,now ,effects ,goal ){
 const rmap=region(w)
 const left=v.x*16,top=v.y*16,x0=Math.max(0,left),y0=Math.max(0,top)
 const width=Math.min(c.canvas.width,base.width),height=Math.min(c.canvas.height,base.height)
-const near=(p   )=>p.x>=v.x-2&&p.x<v.x+v.cols+2&&p.y>=v.y-2&&p.y<v.y+v.rows+2
+const near=(p )=>p.x>=v.x-2&&p.x<v.x+v.cols+2&&p.y>=v.y-2&&p.y<v.y+v.rows+2
 c.save()
 if(left<0||top<0)box(c,0,0,c.canvas.width,c.canvas.height,'#13101c')
 c.translate(-left,-top)
@@ -2879,7 +2889,7 @@ box(c,x+1,y+15,15,2,'#89f5ea')
 if(goal){
 c.strokeStyle='#ffd376';c.strokeRect(goal.x*16+.5,goal.y*16+.5,15,15)
 }
-const ink                      ={burn:'#ff835b',chill:'#7ce1ff',root:'#b3cd77',push:'#c5a5ff',mud:'#cca56f',steam:'#f4ffff',flare:'#ffd36e'}
+const ink ={burn:'#ff835b',chill:'#7ce1ff',root:'#b3cd77',push:'#c5a5ff',mud:'#cca56f',steam:'#f4ffff',flare:'#ffd36e'}
 for(const f of rmap.fields){
 const shade=ink[f.kind],x=f.x*16,y=f.y*16
 if(ascii)glyph(c,f.kind==='steam'?'~':f.kind==='mud'?'=':f.kind==='flare'?'*':'+',x+8,y+13,shade)
@@ -2958,14 +2968,14 @@ glyph(c,e.label,x+1,yy+1,'#161321',9);glyph(c,e.label,x,yy,e.tint,9)
 }
 c.restore()
 }
-function shield(c                         ,w      ,h                        ,x       ,y       ,r       ){
+function shield(c ,w ,h ,x ,y ,r ){
 if(h.build.block<=w.tick&&h.build.veil<=w.tick)return
 c.strokeStyle=h.build.veil>w.tick?'#e9b2ff':'#9ae6c8'
 c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.stroke()
 }
-function paintArena(c  ,w      ,d     ,ascii        ,now       ){
+function paintArena(c ,w ,d ,ascii ,now ){
 const lead=player(w),S=24
-const x=(p   )=>p.x*S+S/2,y=(p   )=>p.y*S+S/2
+const x=(p )=>p.x*S+S/2,y=(p )=>p.y*S+S/2
 for(let j=0;j<ring.height;j++)for(let i=0;i<ring.width;i++){
 const rim=!i||!j||i===ring.width-1||j===ring.height-1
 box(c,i*S,j*S,S,S,'#171528')
@@ -3010,7 +3020,7 @@ return {background,paint,paintArena}
 modules.skillview = (() => {
 
 const { eligible, lookup, nodes, bonus } = modules.skills
-const marks                                      ={
+const marks ={
 lance:['#ffae78','M3 17L16 4M10 4H16V10M4 12L8 16','Pierce enemies in a line up to 6 tiles. +4 damage per rank.'],
 wave:['#83dbe8','M2 8Q6 3 10 8T18 8M2 14Q6 9 10 14T18 14','Strike within 2 tiles and leave elemental ground. +3 damage per rank.'],
 block:['#b6dc90','M3 4L10 2L17 4V9Q17 14 10 18Q3 14 3 9Z','Halve damage for 1.2 / 1.5 / 1.8 seconds.'],
@@ -3020,26 +3030,26 @@ hide:['#b6dc90','M3 4L10 8L17 4M3 9L10 13L17 9M3 14L10 18L17 14','Reduce each hi
 storm:['#ffc46e','M10 1L12 8L19 10L12 12L10 19L8 12L1 10L8 8Z','Strike within 3 tiles. +6 damage and +3 per rank.'],
 veil:['#c8b2ff','M2 10Q10 -2 18 10Q10 22 2 10ZM10 6V14','Avoid incoming hits for 0.6 / 0.8 / 1 second.']
 }
-function icon(n        ){
+function icon(n ){
 const [color,path]=marks[n.effect]
 return '<svg aria-hidden="true" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="'+color+'" stroke-width="2"><path d="'+path+'"/></svg>'
 }
-function hotkey(w      ,h     ,i       ){
+function hotkey(w ,h ,i ){
 const id=h.build.slots[i],n=lookup(w,id),left=Math.max(0,(h.build.ready[id]||0)-w.tick)
 const key='<b>'+(i===3?'P':i+1)+'</b>'
 const tag=n?icon(n)+'<span>'+(left?(left/10).toFixed(1)+'s':n.name)+'</span>':'<span>'+(i===3?'Passive':'Empty')+'</span>'
 return {label:key+tag,disabled:!!left,title:n?n.name+' · Rank '+h.build.ranks[id]:'Open Skills'}
 }
-function skillTree(w      ,h     ,selected       ){
+function skillTree(w ,h ,selected ){
 const list=nodes(w),current=lookup(w,selected)??list[0],build=h.build
-const levels=new Map               ()
-function depth(n        )       {
+const levels=new Map ()
+function depth(n ) {
 if(!levels.has(n.id))levels.set(n.id,1+Math.max(-1,...Object.keys(n.requires).map(id=>depth(lookup(w,id) ))))
 return levels.get(n.id)
 }
-const rows            =[]
+const rows =[]
 for(const n of list)(rows[depth(n)]??=[]).push(n)
-const positions=new Map                            ()
+const positions=new Map ()
 let line=0
 for(const group of rows)for(let i=0;i<group.length;i+=3){
 const band=group.slice(i,i+3)
@@ -3047,7 +3057,7 @@ band.forEach((n,j)=>positions.set(n.id,{x:150+(j-(band.length-1)/2)*100,y:line*1
 line++
 }
 let edges='',cards=''
-const rank=(n        )=>build.ranks[n.id]||0
+const rank=(n )=>build.ranks[n.id]||0
 for(const n of list){
 const {x,y}=positions.get(n.id)
 for(const id of Object.keys(n.requires)){
@@ -3085,14 +3095,14 @@ const { events } = modules.civ
 const { factionsIn } = modules.extensions
 const { spec } = modules.regions
 const tier=['Frontier','Outpost','Village','Stronghold']
-const time=(w      ,t       )=>Math.max(0,Math.ceil((t-w.tick)/10))+'s'
-function banner(w      ,i       ){
+const time=(w ,t )=>Math.max(0,Math.ceil((t-w.tick)/10))+'s'
+function banner(w ,i ){
 const s=w.civ.sites[i],f=w.regions[i].controller
 return (f<0?'Unclaimed':factionsIn(w)[f].name)+' · '+tier[s.tier]+(s.tier?' · '+s.homes+' homes · '+s.unrest+' unrest':'')+
 (w.civ.pairs.some(p=>p.war?.site===i)?' · Under siege':w.civ.realms.some(a=>a.claim===i)?' · Contested':'')+
 (s.protected>w.tick?' · Protected '+time(w,s.protected):'')
 }
-function diplomacy(w      ,f       ){
+function diplomacy(w ,f ){
 const c=w.civ,q=c.crises.find(q=>q.f===f),groups=factionsIn(w)
 const rows=c.pairs.filter(p=>p.state!=='neutral'&&(p.a===f||p.b===f)).map(p=>{
 const u=p.war
@@ -3102,11 +3112,11 @@ return p.state+' · '+groups[p.a===f?p.b:p.a].name+' · '+time(w,p.end)+
 if(q)rows.unshift(w.heroes[q.id-1].name+' · '+q.phase+(q.phase==='trial'?'':' · '+time(w,Math.max(q.due,q.phase==='mobilize'?w.heroes[q.king-1].trial:0))))
 return rows.join(' / ')
 }
-function story(w      ,e                            ){
+function story(w ,e ){
 const [,kind,f,g,a,b,r,why,n]=e,groups=factionsIn(w)
 const actor=a?w.heroes[a-1].name:'Council',other=b?w.heroes[b-1].name:'Council'
 const peer=groups[g]?.name,place=r<0?'':spec(w.regions[r]).name
-const text                      ={
+const text ={
 crown:actor+' claimed the vacant crown',vacate:actor+' abdicated to rest',
 succession:actor+' defeated '+other+' and took the crown',defend:actor+' defended the crown against '+other,
 commission:actor+' commissioned '+other,join:other+' left '+peer+' for '+(why==='refuge'?'refuge':'a new pledge'),
@@ -3125,8 +3135,8 @@ pact:actor+' secured a day of world peace'
 }
 return groups[f].name+(place?' · '+place:'')+' — '+text[kind]
 }
-function totals(w      ){
-const count=(key       )=>w.civ.counts[events.indexOf(key)]
+function totals(w ){
+const count=(key )=>w.civ.counts[events.indexOf(key)]
 return count('war')+' wars · '+count('alliance')+' alliances · '+(count('crown')+count('succession'))+' reigns · '+count('rise')+' uprisings'
 }
 
@@ -3146,30 +3156,30 @@ const { stagePack, load, save, decode, originals, upgrading, SAVE_LIMIT } = modu
 const { logo, icon, champion, vista } = modules.art
 const { camera, pick } = modules.camera
 const { background, paint, paintArena } = modules.world
-const el=(id       )=>document.getElementById(id)
-const canvas=(id       )=>el(id)
+const el=(id )=>document.getElementById(id)
+const canvas=(id )=>el(id)
 const modal=el('modal')
 const map=canvas('map'),panel=el('panel'),screenTitle=el('title')
 const {elements,factions}=data
-const pic=(id       )=>'<canvas width="16" height="16" aria-hidden="true" data-icon="'+id+'"></canvas>'
-const btn=(action       ,label       ,cls='')=>'<button type="button" data-act="'+action+'" class="'+cls+'">'+label+'</button>'
-const heading=(text       )=>'<h2>'+text+'</h2><div class="rule">'+pic('crown')+'</div>'
-const html=(text       )=>text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
-const pressed=(on        )=>' aria-pressed="'+on+'"'
-function icons(root        =document.body){
-root.querySelectorAll                   ('canvas[data-icon]').forEach(c=>{
+const pic=(id )=>'<canvas width="16" height="16" aria-hidden="true" data-icon="'+id+'"></canvas>'
+const btn=(action ,label ,cls='')=>'<button type="button" data-act="'+action+'" class="'+cls+'">'+label+'</button>'
+const heading=(text )=>'<h2>'+text+'</h2><div class="rule">'+pic('crown')+'</div>'
+const html=(text )=>text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const pressed=(on )=>' aria-pressed="'+on+'"'
+function icons(root =document.body){
+root.querySelectorAll ('canvas[data-icon]').forEach(c=>{
 if(!c.dataset.drawn){icon(c.getContext('2d') ,c.dataset.icon );c.dataset.drawn='1'}
 })
 }
-let pending                 ,resumeSource
-let copies         =[]
-let world                , cached                , shifted=false,recovery=false,older=false
-let race=0,affinity=0,draft='Rowan',leave                 ='auto'
+let pending ,resumeSource
+let copies =[]
+let world , cached , shifted=false,recovery=false,older=false
+let race=0,affinity=0,draft='Rowan',leave ='auto'
 let ascii=false,music=false,audio
-let view                ,zoom=0
-let base                  ,effects         =[],goal             ,prey
+let view ,zoom=0
+let base ,effects =[],goal ,prey
 let route
-let next       ={},held=new Set        (),last=0,lag=0,artFrame=0,noticeUntil=0
+let next ={},held=new Set (),last=0,lag=0,artFrame=0,noticeUntil=0
 const names=['Rowan','Isla','Caspian','Arden','Zara','Kestrel','Emrys','Rhea','Elio','Nyra','Iris','Galen','Sorrel','Aster','Lyn','Vale']
 const randomName=()=>names.filter(n=>n!==draft&&!world?.heroes.some(h=>h.name===n)).sort(()=>Math.random()-.5)[0]||'Hero'
 const paused=()=>modal.open||!screenTitle.hidden||document.hidden
@@ -3198,7 +3208,7 @@ a.width=c.width=Math.max(292,Math.min(720,Math.round(240*c.clientWidth/c.clientH
 vista(c.getContext('2d') ,c.width,c.height)
 animateHero(performance.now())
 }
-function animateHero(t       ){
+function animateHero(t ){
 const a=canvas('hero'),ctx=a.getContext('2d')
 ctx.clearRect(0,0,a.width,a.height)
 champion(ctx,a.width,t,race,affinity,(elements[affinity]??elementsIn(cached )[affinity]).color)
@@ -3216,7 +3226,7 @@ panel.innerHTML=heading('Continue in '+html(spec(region(cached)).name))+'<h3>'+h
 (older?'<p role="status">The new snapshots are unreadable. Recover this older world from before the upgrade?</p>':recovery?'<p role="status">One snapshot was unreadable. Recovered a valid save. Export a backup after continuing.</p>':'')+
 btn('resume',(older?'Recover older save ':'Continue journey ')+pic('arrow'),'primary')+'<div class="sub">'+btn('replace','New world','link')+' · '+btn('import','Import save','link')+'</div>'+recoveryLink()
 }else{
-const choice=(items                ,act       ,selected       )=>items.map((n,i)=>
+const choice=(items ,act ,selected )=>items.map((n,i)=>
 '<button type="button" data-act="'+act+i+'"'+pressed(i===selected)+'>'+pic(n.name)+n.name+'</button>').join('')
 panel.innerHTML=heading(shifted?'A new legacy':'Create your hero')+
 '<form id="creator"><label for="heroName">Name</label><div class="input"><input id="heroName" value="'+html(draft)+'" maxlength="16" autocomplete="off" spellcheck="false" required>'+
@@ -3225,7 +3235,7 @@ panel.innerHTML=heading(shifted?'A new legacy':'Create your hero')+
 '<div class="label">Element</div><div class="choices elements" id="elements">'+choice(elements,'elem',affinity)+'</div><p id="elemInfo" class="desc"></p>'+
 '<p id="error" class="error" role="alert"></p><button class="primary" type="submit">'+(shifted?'Switch hero':'Enter the Vale')+' '+pic('arrow')+'</button></form>'+
 '<div class="sub">'+(shifted?btn('cancel','Cancel switch','link'):cached?btn('back','Keep current world','link'):btn('import','Import save','link'))+'</div>'+recoveryLink()
-;(el('heroName')                    ).oninput=e=>{draft=(e.target                    ).value}
+;(el('heroName') ).oninput=e=>{draft=(e.target ).value}
 el('creator').onsubmit=e=>{
 e.preventDefault()
 const name=draft.trim()
@@ -3252,12 +3262,12 @@ el('raceInfo').textContent=race?'Feral instinct grants +3 damage up close.':'Ste
 el('elemInfo').innerHTML='<b style="color:'+elements[affinity].color+'">'+elements[affinity].skill+'</b> · '+elements[affinity].effect
 animateHero(performance.now())
 }
-function notify(msg       ,duration=3000){
+function notify(msg ,duration=3000){
 el('notice').textContent=msg
 noticeUntil=performance.now()+duration
 }
-const session=(window                                  ).wobSession
-function receive(raw       ){
+const session=(window ).wobSession
+function receive(raw ){
 const w=decode(raw),h=player(w)
 const prev=world,old=prev&&player(prev)
 el('saved').textContent='Hosted · '+h.name
@@ -3276,7 +3286,7 @@ const position=duel?.fighters.find(f=>f.id===h.id)??h
 if(goal&&!dist(position,goal))goal=undefined
 world=w;update()
 }
-function status(message       ){
+function status(message ){
 if(!world)panel.textContent=message
 else el('saved').textContent=message
 }
@@ -3295,7 +3305,7 @@ if(pending){try{copies=originals(localStorage)}catch{}}
 el('saved').textContent='Unsaved · Export';el('saved').style.color='#ffa686'
 }
 }
-function start(w      ,terrain=background(w,ascii)){
+function start(w ,terrain=background(w,ascii)){
 if(!session){cached=w;resumeSource=undefined;recovery=false;older=false}
 world=w;shifted=false
 el('legacy').hidden=!!session
@@ -3314,7 +3324,7 @@ update();draw(performance.now());persist()
 notify(w.tick===0?'Hunt monsters to reach level 3 and claim a crown.':'Playing as '+h.name,3200)
 map.focus({preventScroll:true})
 }
-function change(id       ,text       ){
+function change(id ,text ){
 const target=el(id)
 if(target.dataset.label!==text){target.innerHTML=text;target.dataset.label=text}
 }
@@ -3323,7 +3333,7 @@ if(!world)return
 const w=world,h=player(w)
 const d=duelFor(w,h),f=d?.fighters.find(a=>a.id===h.id)
 const remaining=Math.max(0,Math.ceil((d&&f?f.pulse-d.age:h.burst-w.tick)/10))
-for(const id of ['travel','legacy','skills','journal','crowns','zoom'])(el(id)                     ).disabled=!!d
+for(const id of ['travel','legacy','skills','journal','crowns','zoom'])(el(id) ).disabled=!!d
 change('name',html(h.name)+' · Lv. '+h.level)
 change('info',html(factionsIn(w)[h.faction].name)+' / '+html(affinityOf(w,h).name))
 change('place',d?'Crown trial':html(spec(region(w)).name))
@@ -3333,7 +3343,7 @@ change('xpText',h.xp+' / '+needed(h)+' XP')
 el('hp').style.width=(f?100*f.hp/f.cap:100*h.hp/maxHP(h))+'%'
 el('xp').style.width=(100*h.xp/needed(h))+'%'
 change('burst',(remaining?'Burst · '+remaining+'s':'Burst')+' <kbd>Q</kbd>')
-;(el('burst')                     ).disabled=remaining>0
+;(el('burst') ).disabled=remaining>0
 for(let i=0;i<4;i++){
 const item=hotkey(w,h,i),id='hot'+i,b=el(id)
 change(id,item.label)
@@ -3346,10 +3356,10 @@ change('crowns',(w.crowns.includes(h.id)?'Ruler':ready(w,h)?'Challenge':'Crowns'
 el('crowns').classList.toggle('selected',ready(w,h)&&!w.crowns.includes(h.id))
 change('tip',d?'Dodge, hold Space to fire · Q within 3 tiles':window.innerWidth<=760?'Tap ground to move or a foe to hunt.':'WASD to move · Hold Space to attack · Click a foe to hunt · Esc for menu')
 }
-function draw(t       ){
+function draw(t ){
 if(!world)return
 const h=player(world),r=region(world),duel=duelFor(world,h)
-const v      =duel?{area:'arena',actor:h.id,width:ring.width,height:ring.height,x:0,y:0,cols:ring.width,rows:ring.height,size:24}:camera(r,h,window.innerWidth<=600,zoom,view)
+const v =duel?{area:'arena',actor:h.id,width:ring.width,height:ring.height,x:0,y:0,cols:ring.width,rows:ring.height,size:24}:camera(r,h,window.innerWidth<=600,zoom,view)
 const width=v.cols*v.size,height=v.rows*v.size
 if(map.width!==width||map.height!==height){map.width=width;map.height=height}
 const c=map.getContext('2d')
@@ -3360,10 +3370,10 @@ paint(c,base,world,v,ascii,t,effects,goal||quarry(r,prey))
 }
 view=v
 }
-function advance(t       ){
+function advance(t ){
 const w=world ,h=player(w),prior=w.news[0],fall=h.falls,lvl=h.level
 const priorRegion=h.regionId,duel=duelFor(w,h)
-const input       ={...next,goal,prey,travel:route}
+const input ={...next,goal,prey,travel:route}
 next={}
 const dir=[...held].reverse().find(k=>moves[k])
 if(dir)[input.dx,input.dy]=moves[dir]
@@ -3390,7 +3400,7 @@ for(const e of fx)effects.push({...e,time:t})
 if(w.tick%50===0||h.level!==lvl||h.falls!==fall)persist()
 update()
 }
-function frame(now       ){
+function frame(now ){
 const delta=Math.min(400,now-last);last=now
 if(!screenTitle.hidden){
 if(now-artFrame>66){animateHero(now);artFrame=now}
@@ -3402,7 +3412,7 @@ if(now-artFrame>32){draw(now);artFrame=now}
 }
 requestAnimationFrame(frame)
 }
-function dialog(title       ,body       ,checkpoint=true){
+function dialog(title ,body ,checkpoint=true){
 clearInput()
 if(checkpoint)persist()
 modal.innerHTML='<button class="x" data-act="close" aria-label="Close">×</button>'+heading(title)+body
@@ -3434,7 +3444,7 @@ const file=petInput.files?.[0]
 if(!file)return
 petInput.value=''
 try{
-const ok=await importPet(file,Number((el('cols')                    ).value),Number((el('rows')                    ).value))
+const ok=await importPet(file,Number((el('cols') ).value),Number((el('rows') ).value))
 pets(ok?'Saved on this device.':'Using for this session. Storage unavailable.')
 }catch{pets('Check the image size and grid. Each cell must have whole pixel dimensions.')}
 }
@@ -3450,10 +3460,10 @@ btn('home','Save and return to title')+'</div><p>'+el('saved').textContent+'. '+
 }
 function chronicle(filter=''){
 const w=world ,groups=factionsIn(w),{log,archive}=w.civ
-const option=(id       ,name       )=>'<option value="'+id+'"'+(filter===id?' selected':'')+'>'+html(name)+'</option>'
-const matches=([,k,f,g,a,b,r]                   )=>!filter||['h'+a,'h'+b,'f'+f,'f'+g,'r'+r].includes(filter)
-const link=(i       )=>i?btn('bio-'+i,html(w.heroes[i-1].name),'link'):''
-const render=(items           )=>items.filter(matches).reverse().map(e=>
+const option=(id ,name )=>'<option value="'+id+'"'+(filter===id?' selected':'')+'>'+html(name)+'</option>'
+const matches=([,k,f,g,a,b,r] )=>!filter||['h'+a,'h'+b,'f'+f,'f'+g,'r'+r].includes(filter)
+const link=(i )=>i?btn('bio-'+i,html(w.heroes[i-1].name),'link'):''
+const render=(items )=>items.filter(matches).reverse().map(e=>
 '<article><em>Day '+dayAt(e[0])+'</em> '+html(story(w,e))+'<div>'+link(e[4])+(e[4]!==e[5]?link(e[5]):'')+'</div></article>').join('')
 const past=render(archive)
 dialog('Chronicle','<p>'+totals(w)+'</p><label>Filter history<select id="scope">'+option('','All events')+
@@ -3463,10 +3473,10 @@ w.regions.map((r,i)=>option('r'+i,spec(r).name)).join('')+'</select></label>'+
 '<h3>Recent events · last 64</h3>'+
 (w.civ.counts.reduce((a,b)=>a+b)>64?'<small>Older details may expire. Totals cover the full timeline.</small>':'')+
 (render(log)||'<p>No recent events.</p>')+btn('journal','Back to Journal'),false)
-el('scope').onchange=e=>{chronicle((e.target                     ).value);el('scope').focus()}
+el('scope').onchange=e=>{chronicle((e.target ).value);el('scope').focus()}
 }
-function civilizations(w      ){
-const c=w.civ,why                      ={service:'build reserves',defense:'protect homes',growth:'room to grow',grievance:'political strain',hunger:'supplies ran short',dispute:'contested land',charter:'train a captain',trust:'shared hunts'}
+function civilizations(w ){
+const c=w.civ,why ={service:'build reserves',defense:'protect homes',growth:'room to grow',grievance:'political strain',hunger:'supplies ran short',dispute:'contested land',charter:'train a captain',trust:'shared hunts'}
 const news=[...c.log].reverse().find(e=>!['refuse','defend'].includes(e[1]))
 return '<h3>Civilizations</h3>'+(news?'<p>'+html(story(w,news))+'</p>':'')+btn('chronicle','Read chronicle')+
 factionsIn(w).map((f,i)=>{
@@ -3481,7 +3491,7 @@ a.policy+' · '+(why[a.why]||a.why)+'</p>'+a.food+' food · '+a.wood+' materials
 function journal(){
 const w=world ,h=player(w),r=region(w),shop=atCamp(r,h)
 const place=h.contract&&spec(w.regions.find(a=>a.id===h.contract .place) ).name
-const offer=(id       ,name       ,cost       ,ok        )=>'<div class="row"><div>'+name+'<small>'+cost+'</small></div><button data-act="do-'+id+'"'+(ok?'':' disabled')+'>'+id[0].toUpperCase()+id.slice(1)+'</button></div>'
+const offer=(id ,name ,cost ,ok )=>'<div class="row"><div>'+name+'<small>'+cost+'</small></div><button data-act="do-'+id+'"'+(ok?'':' disabled')+'>'+id[0].toUpperCase()+id.slice(1)+'</button></div>'
 dialog('Field journal','<p>'+h.gold+' gold · '+h.ore+' ore · '+h.potions+' tonics · '+h.renown+' renown</p>'+
 civilizations(w)+
 offer('drink','Healing tonic · H','Restore 60 HP',h.potions>0&&h.hp<maxHP(h))+
@@ -3492,7 +3502,7 @@ offer('forge','Weapon · '+h.blade+'/3','3 ore · +2 damage',shop&&h.ore>=3&&h.b
 offer('sell','Sell one ore','Receive 4 gold',shop&&h.ore>0)+offer('buy','Healing tonic','6 gold · carry up to 5',shop&&h.gold>=6&&h.potions<5)+
 '<h3>Memories</h3>'+(h.memories.map(m=>'<p>'+html(m)+'</p>').join('')||'<p>Complete a hunt, travel or win a crown to record a memory.</p>'))
 }
-function politics(w      ,h     ){
+function politics(w ,h ){
 const r=region(w),groups=factionsIn(w)
 return '<h3>'+html(spec(r).name)+'</h3><p>'+groups.map((f,i)=>html(f.name)+' '+r.influence[i]).join(' · ')+' · '+(r.controller===-1?'Unclaimed':html(groups[r.controller].name)+' control')+'</p>'+
 '<p>Each kill shifts influence. Reach six to hold the region and earn one extra gold per kill.</p>'+
@@ -3500,7 +3510,7 @@ return '<h3>'+html(spec(r).name)+'</h3><p>'+groups.map((f,i)=>html(f.name)+' '+r
 }
 let selectedSkill='wob.base:lance'
 function skills(browse=false){
-const scroll=modal.querySelector             ('.canopy')?.scrollTop??0
+const scroll=modal.querySelector ('.canopy')?.scrollTop??0
 const h=owner() ,name=factions[h.race].discipline,e=affinityOf(world ,h)
 dialog(name,'<div class="points">'+html(h.name)+' · Level '+h.level+' · <strong>'+h.points+' free points</strong></div>'+
 skillTree(world ,h,selectedSkill)+
@@ -3512,9 +3522,9 @@ skillTree(world ,h,selectedSkill)+
 '<h3>Mastery · '+h.mastery+' hits</h3>'+(h.path?'<p>'+ (h.path==='fury'?'Fury · +5 attack':'Ward · +35 HP')+'</p>':
 h.mastery>=12&&h.level>=3?'<p>Choose one permanent path.</p><div class="pair">'+btn('do-fury','Fury · +5 attack')+btn('do-ward','Ward · +35 HP')+'</div>':'<p>Reach level 3 and land 12 hits to choose a path.</p>')+
 btn('close','Return to the world','primary'),!browse)
-const tree=modal.querySelector             ('.canopy')
+const tree=modal.querySelector ('.canopy')
 if(tree)tree.scrollTop=scroll
-if(browse)modal.querySelector             ('.rune[aria-pressed=true]')?.focus({preventScroll:true})
+if(browse)modal.querySelector ('.rune[aria-pressed=true]')?.focus({preventScroll:true})
 }
 function crowns(){
 const w=world ,h=player(w)
@@ -3528,13 +3538,13 @@ return '<div class="row"><div><b>'+html(f.title)+'</b><small>'+html(f.name)+' re
 (msg?'<p>'+msg+'</p>':btn('trial',w.crowns[h.faction]?'Challenge ruler':'Claim title','primary'))+
 politics(w,h)+btn('chronicle','Political history')+'<h3>World chronicle</h3><div id="events">'+w.news.map(n=>'<p><em>D'+dayAt(n.time)+'</em>'+html(n.msg)+'</p>').join('')+'</div>')
 }
-function biography(id       ){
+function biography(id ){
 const w=world ,h=w.heroes[id-1]
 if(!h)return
 const life=h.life,groups=factionsIn(w)
-const place=(id       )=>html(spec(w.regions.find(a=>a.id===id) ).name)
-const name=(i       )=>html(w.heroes[i-1].name)
-const date=(t            )=>t===null||t<0?'Earlier':('Day '+dayAt(t))
+const place=(id )=>html(spec(w.regions.find(a=>a.id===id) ).name)
+const name=(i )=>html(w.heroes[i-1].name)
+const date=(t )=>t===null||t<0?'Earlier':('Day '+dayAt(t))
 const tieList=life.ties.map(t=>{
 const kind=t.hunts>t.wins+t.losses?'Ally':'Rival'
 return '<div class="row"><div><b>'+name(t.id)+'</b><small>'+t.hunts+' shared hunts · '+t.wins+' wins · '+t.losses+' losses</small></div>'+kind+'</div>'
@@ -3549,7 +3559,7 @@ dialog(name(h.id),'<p>'+(w.civ.members[id-1].origin>=0?'Captain':h===player(w)?'
 }
 function loadout(message=''){
 const w=world ,h=player(w)
-const row=(id       ,name       ,detail       ,current        ,locked=false)=>
+const row=(id ,name ,detail ,current ,locked=false)=>
 '<div class="row"><div><b>'+html(name)+'</b><small>'+html(detail)+'</small></div>'+
 (current?'Active':locked?'Locked':btn('kit-'+id,'Choose'))+'</div>'
 const skills=w.addons.flatMap(a=>a.skills)
@@ -3560,8 +3570,8 @@ dialog('Loadout','<p>'+(message||'Attune to one element and equip one technique.
 (groups.length>2?'<h3>Faction</h3>'+(w.crowns.includes(h.id)?'<p>Rulers must relinquish their crown before changing allegiance.</p>':'')+
 groups.map((f,i)=>row('pledge-'+f.id,f.name,f.title,h.faction===i,w.crowns.includes(h.id))).join(''):'')+btn('skills','Back to Skills','primary'))
 }
-function packSummary(p      ){
-const list=(items                )=>items.map(a=>html(a.name)).join(', ')
+function packSummary(p ){
+const list=(items )=>items.map(a=>html(a.name)).join(', ')
 return '<p>'+html(p.author)+' · '+html(p.license)+' · v'+p.version+'</p>'+
 (p.tree?'<p>Skill tree · '+list(p.tree.nodes)+'</p>':'')+
 (p.skills.length?'<p>Techniques · '+list(p.skills)+'</p>':'')+
@@ -3587,7 +3597,7 @@ const version=v.v===3?(v.civ.v===2?'0.5.1':'0.5.0'):'legacy v'+v.v
 return '<p>'+html(player(w).name)+' · World '+w.seed+' · Tick '+w.tick+'</p>'+btn('original-'+i,'Download for '+version)
 }).join(''),false)
 }
-function download(raw       ,name       ){
+function download(raw ,name ){
 const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}))
 const a=document.createElement('a')
 a.href=url;a.download=name+'.wob.json'
@@ -3610,10 +3620,10 @@ const reason=error instanceof Error&&error.message==='Isolated walkable cell.'?'
 dialog('Cannot import','<p>'+reason+' Your world is unchanged.</p>'+btn('close','Close','primary'),false)
 }
 }
-const moves                               ={w:[0,-1],s:[0,1],a:[-1,0],d:[1,0],arrowup:[0,-1],arrowdown:[0,1],arrowleft:[-1,0],arrowright:[1,0]}
+const moves ={w:[0,-1],s:[0,1],a:[-1,0],d:[1,0],arrowup:[0,-1],arrowdown:[0,1],arrowleft:[-1,0],arrowright:[1,0]}
 const packInput=el('packInput')
 let staged
-function walkTo(id       ){
+function walkTo(id ){
 const w=world
 if(!gates(w.regions,region(w).id).some(g=>g.to===id))return
 clearInput()
@@ -3640,7 +3650,7 @@ return '<p>'+html(b.name)+' · '+html(spec(area).name)+' · '+(beast.spawn?'Reco
 (w.regions.some(a=>a.pack?.id===bundled.id)?'':btn('bundled','Add Ember Reach'))+
 (w.addons.some(p=>p.id===moonrise.id)?'':btn('moonrise','Add Moonrise'))+btn('addpack','Import or update a pack')+'</div>'))
 }
-function previewPack(p           ){
+function previewPack(p ){
 try{
 if(p.api===2||p.api===3){
 staged=stagePack(world ,p)
@@ -3668,7 +3678,7 @@ if(file.size>32000)throw Error()
 previewPack(JSON.parse(await file.text()))
 }catch{dialog('Cannot add region','<p>Choose a pack JSON file under 32 KB.</p>',false)}
 }
-function action(id       ){
+function action(id ){
 tone()
 if(world&&id.startsWith('node:')){
 selectedSkill=id.slice(5);skills(true);return
@@ -3726,7 +3736,7 @@ if(switchHero(world,{id:Number(id.slice(4))},leave))start(world)
 return
 }
 switch(id){
-case 'roll':draft=randomName();(el('heroName')                    ).value=draft;break
+case 'roll':draft=randomName();(el('heroName') ).value=draft;break
 case 'sound':music=!music;tone(640,.2);setSound();if(modal.open)menu();break
 case 'guide':guide();break
 case 'close':modal.close();break
@@ -3764,7 +3774,7 @@ else notify('Full health or no tonics')
 break
 case 'travel':atlas();break
 case 'kit':if(!session)loadout();break
-case 'moonrise':if(!session)previewPack(moonrise         );break
+case 'moonrise':if(!session)previewPack(moonrise );break
 case 'bundled':previewPack(bundled);break
 case 'addpack':packInput.click();break
 case 'install':if(staged){start(staged);staged=undefined;atlas()}break
@@ -3777,7 +3787,7 @@ case 'burst':next.burst=true;break
 }
 }
 document.addEventListener('click',event=>{
-const b=(event.target           ).closest                   ('button[data-act]')
+const b=(event.target ).closest ('button[data-act]')
 if(b&&!b.disabled)action(b.dataset.act )
 })
 modal.addEventListener('click',e=>{
@@ -3814,7 +3824,7 @@ if(k===' '){if(session)session.command('attack');else next.attack=true}
 else{route=undefined;prey=undefined;goal=undefined;[next.dx,next.dy]=moves[k]}
 }
 }else if(!e.repeat){
-const key                      ={1:'cast:0',2:'cast:1',3:'cast:2',q:'burst',z:'zoom',k:'skills',c:'crowns',l:'legacy',m:'travel',j:'journal',h:'drink',escape:'menu'}
+const key ={1:'cast:0',2:'cast:1',3:'cast:2',q:'burst',z:'zoom',k:'skills',c:'crowns',l:'legacy',m:'travel',j:'journal',h:'drink',escape:'menu'}
 if(key[k]){e.preventDefault();action(key[k])}
 }
 })

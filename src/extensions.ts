@@ -1,5 +1,5 @@
 // API 2 adds definitions to a world without requiring another map or executable scripts.
-import { data, ensure, open, dist, gates, catalogue, species, spec, label, namespace, bounded, only } from './regions.ts'
+import { data, ensure, landing, dist, gates, catalogue, species, spec, label, namespace, bounded, only } from './regions.ts'
 import { newRealm } from './civ.ts'
 import { registerBase, validateTree, compatible } from './skills.ts'
 import type { Tree } from './skills.ts'
@@ -72,7 +72,7 @@ export function definitions(w:World){
     for(const b of a.bosses){
       only(b,'id name region x y hp damage speed xp glyph sprite rage')
       const r=w.regions.find(r=>r.id===b.region)
-      ensure(r&&Object.hasOwn(a.requires,r.pack?.id??data.id)&&open(r,b))
+      ensure(r&&Object.hasOwn(a.requires,r.pack?.id??data.id)&&landing(r,b))
       ensure(spec(r).camps.every(c=>dist(c,b)>=3)&&!gates(w.regions,r.id).some(g=>dist(g,b)<=1))
       const key=r.id+'@'+b.x+','+b.y
       ensure(!sites.has(key),'Two bosses share a lair.');sites.add(key)
