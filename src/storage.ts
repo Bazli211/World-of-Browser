@@ -34,21 +34,16 @@ function migrate(old:any){
     heroes:old.heroes.map((h:any)=>({...h,...legacyFields(h.id),build:freshBuild(),nextTrip:old.tick+150+h.id*30})),
     news:old.news,crowns:old.crowns}
 }
-type Geography=(r:Region,i:number)=>void
-function checkRegion(w:World,r:Region,i:number,geography?:Geography){
-  const d=spec(r)
-  if(geography)geography(r,i)
+function checkRegion(w:World,r:Region,i:number){
+  if(!i)ensure(r.id===VALE&&r.pack===null&&r.seed===w.seed)
   else{
-    if(!i)ensure(r.id===VALE&&r.pack===null&&r.seed===w.seed)
-    else{
-      ensure(r.pack)
-      validatePack(w.regions.slice(0,i),r.pack)
-      ensure(r.terrain.every((row,y)=>r.pack!.region.layout[y]===row))
-    }
-    ensure(r.width===d.width&&r.height===d.height)
-    validateTerrain(r)
+    ensure(r.pack)
+    validatePack(w.regions.slice(0,i),r.pack)
+    ensure(r.terrain.every((row,y)=>r.pack!.region.layout[y]===row))
   }
-  ensure(r.id===d.id&&uint(r.seed,4294967295)&&uint(r.rng,4294967295)&&uint(r.clock,w.tick))
+  const d=spec(r)
+  ensure(r.id===d.id&&r.width===d.width&&r.height===d.height&&uint(r.seed,4294967295)&&uint(r.rng,4294967295)&&uint(r.clock,w.tick))
+  validateTerrain(r)
   checkFields(w,r)
   if(!i)connected(r,camp(r,0))
   ensure(data.factions.every((_,j)=>open(r,camp(r,j))))
@@ -71,11 +66,7 @@ function checkRegion(w:World,r:Region,i:number,geography?:Geography){
 }
 export function decode(raw:string):World{
   ensure(typeof raw==='string'&&raw.length<=SAVE_LIMIT)
-  return validateWorld(JSON.parse(raw))
-}
-// Generated checkpoints supply an already reconstructed geography. Keep the
-// Classic migration, rest and save-space policies on the decode path alone.
-export function validateWorld(parsed:any,geography?:Geography):World{
+  const parsed=JSON.parse(raw)
   const old=parsed.v===1||parsed.v===2
   ensure(old?!Object.hasOwn(parsed,'civ'):parsed.v===3&&parsed.civ&&parsed.skillVersion===skillVersion)
   const w:World=parsed.v===1?{...migrate(parsed),v:3,civ:undefined as any}:parsed
@@ -94,7 +85,7 @@ export function validateWorld(parsed:any,geography?:Geography):World{
   }
   ensure(w.skillVersion===skillVersion)
   definitions(w)
-  w.regions.forEach((r,i)=>checkRegion(w,r,i,geography))
+  w.regions.forEach((r,i)=>checkRegion(w,r,i))
   const content=pinned(w),factions=factionsIn(w),elements=elementsIn(w)
   if(!Object.hasOwn(w,'duels')&&!Object.hasOwn(w,'content'))w.content=content // first F01 build
   ensure(Array.isArray(w.content)&&w.content.length===content.length&&w.content.every((id,i)=>id===content[i]),'Missing or incompatible region content.')
@@ -116,7 +107,7 @@ export function validateWorld(parsed:any,geography?:Geography):World{
     ensure(recent.at(-1)===h.regionId&&recent.includes(VALE)&&recent.every(id=>w.regions.some(r=>r.id===id)))
     ensure(Array.isArray(stays)&&stays.length<=recent.length&&new Set(stays.map(s=>s.id)).size===stays.length)
     ensure(stays.every(s=>recent.includes(s.id)&&uint(s.at,w.tick)))
-    if(!geography)ensure(target===''?h.journey==='':target!==h.regionId&&routes(w,h.regionId).get(target)?.first===h.journey)
+    ensure(target===''?h.journey==='':target!==h.regionId&&routes(w,h.regionId).get(target)?.first===h.journey)
     ensure([h.points,h.power,h.guard,h.level,h.hp,h.kills,h.falls,h.trial,h.xp,h.move,h.cooldown,h.burst,h.wins,h.visits,h.nextTrip,h.ore,h.gold,h.potions,h.renown,h.mastery].every(n=>uint(n)))
     ensure(h.hp>0&&h.hp<=maxHP(h)&&h.level>=1&&h.level<=1e7&&h.xp<needed(h)&&[1,-1].includes(h.face)&&h.power<=4&&uint(h.blade,3)&&uint(h.potions,5))
     validateBuild(w,h)
@@ -133,7 +124,6 @@ export function validateWorld(parsed:any,geography?:Geography):World{
   ensure(Array.isArray(w.news)&&w.news.length<=80&&w.news.every(n=>uint(n.time,w.tick)&&typeof n.msg==='string'&&n.msg.length<=200))
   if(old){w.v=3;initialize(w)}
   validateCiv(w)
-  if(geography)return w
   // Old v3 saves can contain expired contributions from a dormant hero.
   for(const h of w.heroes)if(h.mode==='dormant')restPolitics(w,h.id)
   // Charge fixed data separately so a growing history cannot consume its own reserve.

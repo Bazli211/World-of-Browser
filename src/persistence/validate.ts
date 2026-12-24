@@ -3,7 +3,7 @@
 import { bounded, ensure, fixedLanding, gates, ground, MAX_REGIONS, only, reader, spec, validatePack, validateTerrain, VALE } from '../regions.ts'
 import type { RegionMap } from '../regions.ts'
 import type { World } from '../engine.ts'
-import { validateWorld } from '../storage.ts'
+import { validateWorld } from './invariants.ts'
 
 export function validateGenerated(w:World):void{
   only(w,'v civ skillVersion worldId pack seed tick regions addons content pactUntil duels heroes crowns news')

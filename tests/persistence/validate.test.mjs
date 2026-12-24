@@ -79,3 +79,9 @@ test('E1 reject damaged generated and mixed content without granting missing fie
     assert.equal(JSON.stringify(scene.w),before)
   }
 })
+
+import {checks} from '../../tools/persistence/invariants.mjs'
+import {readFileSync} from 'node:fs'
+test('E1 current simulation checks stay aligned with protected Classic source',()=>{
+  assert.equal(readFileSync('src/persistence/invariants.ts','utf8').replaceAll('\r\n','\n'),checks())
+})
