@@ -1,3 +1,5 @@
+import {respond} from './stream.mjs'
+import {context} from './view.mjs'
 import {randomBytes,createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {tick} from '../../src/engine.ts'
@@ -48,13 +50,23 @@ export class Room {
     return this.poll(s,m,now)
   }
   poll(s,m,now){
-    requireThat(exact(m,'protocol manifest binding control'))
+    requireThat(exact(m,'protocol manifest binding control rev cursor part index input order')&&
+      natural(m.rev)&&natural(m.cursor)&&typeof m.part==='string'&&m.part.length<=32&&natural(m.index)&&
+      m.index<6&&m.input===null&&m.order===null)
     s.last=now
-    return {binding:s.binding,tick:this.w.tick}
+    return respond(this,s,m,now,null)
   }
   step(now=performance.now()){
     if(this.pause||this.seats.every(s=>now-s.last>=2500))return false
+    const prior=this.seats.map(s=>context(this.w,this.w.heroes[s.id-1]))
     tick(this.w,{},new Map([[4,{}]]))
+    this.seats.forEach((s,i)=>{
+      if(prior[i]!==context(this.w,this.w.heroes[s.id-1])){
+        s.ctx++
+        s.held=s.base=s.pending=s.parts=null
+        s.events=[]
+      }
+    })
     return true
   }
 }
