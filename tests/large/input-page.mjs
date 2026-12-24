@@ -13,6 +13,7 @@ export function page(room,i){
       getBoundingClientRect:()=>({left:0,top:0,width:700,height:420})})
     return nodes.get(id)
   }
+  let loseReply=false
   const env=createContext({
     document:{getElementById:el,querySelector:el,querySelectorAll:()=>[],createElement:()=>({})},
     window:{},innerWidth:1360,location:{hash:'#'+seat.token,pathname:'/'},history:{replaceState(){}},
@@ -24,6 +25,7 @@ export function page(room,i){
       requests.push({order:m.order,input:m.input})
       try{
         const reply=room.exchange(seat,m,room.w.tick*100)
+        if(loseReply){loseReply=false;throw Error("Lost response")}
         return {ok:true,text:async()=>JSON.stringify(reply)}
       }catch(e){
         if(!e.status)throw e
@@ -38,5 +40,5 @@ export function page(room,i){
     await timers.shift()()
     return requests.at(-1)
   }
-  return {el,key,start,poll,requests,env,read:expr=>new Script(expr).runInContext(env)}
+  return {el,key,start,poll,requests,env,drop:()=>{loseReply=true},read:expr=>new Script(expr).runInContext(env)}
 }
