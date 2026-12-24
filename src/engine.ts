@@ -32,6 +32,7 @@ export type Hero=XY & {
 }
 export type Beast=XY & {boss?:string,assist?:{id:number,until:number},id:number,kind:number,hp:number,move:number,strike:number,spawn:number,rooted:number,chilled:number,burned:number,source:number}
 export type Region=RegionMap & {
+  roadblocks?:string[],
   seed:number,rng:number,clock:number,fields:Field[],beasts:Beast[],
   bolts:{path:XY[],owner:number,target:number,origin:XY}[],patches:(XY & {end:number,owner:number})[],
   influence:number[],controller:number

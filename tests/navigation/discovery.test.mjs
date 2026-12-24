@@ -27,6 +27,7 @@ test('D4 autonomous discovery with the player idle in 24 fresh worlds',()=>{
           row.x=h.x;row.y=h.y;row.lastMove=w.tick
           if(tile(r,h)==='=')row.crossed||=w.tick
         }else if(w.tick-row.lastMove>24)row.stalled++
+        if(h.trip?.reason)row.reason=h.trip.reason
         const s=h.trip?.survey
         if(s?.site&&!row.site){
           row.site=s.site;row.why=s.why
@@ -45,6 +46,7 @@ test('D4 autonomous discovery with the player idle in 24 fresh worlds',()=>{
   }
   assert.equal(results.length,72)
   console.log('D4 complete',JSON.stringify(Object.fromEntries(completed)))
-  assert.ok(results.some(r=>r.crossed&&r.arrived&&r.returned&&!r.falls))
-  for(const name of ['Explorer','Hunter','Warden'])assert.ok(completed.get(name)>0,name)
+  assert.ok(results.every(r=>r.returned&&!r.falls))
+  assert.equal(results.filter(r=>r.persona==='Explorer'&&r.crossed&&r.arrived).length,24)
+  for(const name of ['Explorer','Hunter','Warden'])assert.ok(completed.get(name)>=23,name)
 })

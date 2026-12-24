@@ -12,7 +12,7 @@ import type {routes} from './routes.ts'
 export type Router=ReturnType<typeof routes>
 export type Trip={
   hunt?:{slot:number,until:number,resume:number},survey?:Survey,region:string,origin:XY,target:XY,phase:'out'|'back',started:number,
-  revision:number,waiting:string,retry:number,attempts:number,
+  revision:string,waiting:string,retry:number,attempts:number,
   purpose:string,reason:string,previous:XY,progress:number,moves:number,arrived:number
 }
 const coords=(q:XY)=>'('+q.x+', '+q.y+')'
@@ -25,6 +25,7 @@ function abandon(w:World,h:Hero,t:Trip,reason:string){
   if(!t.reason)log(w,h,'abandoned the expedition ('+reason+').')
   t.reason=reason;t.phase='back';t.retry=0;t.waiting='';t.attempts=0
 }
+const revision=(r:Region)=>ground(r)!.key+JSON.stringify(r.roadblocks??[])
 const point=({x,y}:XY)=>({x,y})
 export function assign(w:World,h:Hero,to:XY,purpose='assigned'){
   const r=w.regions.find(r=>r.id===h.regionId)
@@ -33,7 +34,7 @@ export function assign(w:World,h:Hero,to:XY,purpose='assigned'){
   const aim=purpose==='assigned'?'reach '+coords(to):purpose
   log(w,h,'set out from '+coords(h)+' to '+aim+'.')
   h.trip={region:h.regionId,origin:point(h),target:point(to),phase:'out',started:w.tick,
-    revision:index.router.revision,waiting:'',retry:0,attempts:0,purpose,reason:'',previous:point(h),progress:w.tick,moves:0,arrived:0}
+    revision:revision(r!),waiting:'',retry:0,attempts:0,purpose,reason:'',previous:point(h),progress:w.tick,moves:0,arrived:0}
 }
 export function cancelTrip(w:World,h:Hero,reason:string){
   if(!h.trip)return
@@ -44,6 +45,10 @@ export function cancelTrip(w:World,h:Hero,reason:string){
   h.nextTrip=w.tick
 }
 export function navigate(w:World,r:Region,h:Hero):Action|undefined{
+  // Reserve at most eight navigation decisions across all regions. Rotate
+  // the admitted IDs every three ticks, including off-screen regional turns.
+  const count=w.heroes.length
+  if(count>8&&(h.id-1+Math.floor(w.tick/3))%count>=8)return {attack:true}
   const index=ground(r)!
   if(!h.trip&&!h.journey&&w.tick<h.nextTrip&&index.objective&&index.same(index.objective,h))
     assign(w,h,index.objective)
@@ -60,8 +65,9 @@ export function navigate(w:World,r:Region,h:Hero):Action|undefined{
   if(!t)return
   if(t.region!==r.id){cancelTrip(w,h,'left region');return}
   const router=index.router!
-  if(router.revision!==t.revision){
-    t.revision=router.revision;t.retry=0;t.waiting='';t.attempts=0
+  const version=revision(r)
+  if(version!==t.revision){
+    t.revision=version;t.retry=0;t.waiting='';t.attempts=0
   }
   if(dist(h,t.previous)){
     t.attempts=0;t.waiting='';t.previous=point(h);t.progress=w.tick;t.moves++

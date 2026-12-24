@@ -1,6 +1,6 @@
 # Candidate milestones
 
-F05-B.1 is a review candidate on [ci/wob-f05-b](https://github.com/Bazli211/World-of-Browser/tree/ci/wob-f05-b). Keep main at [0.5.2 RC2](https://github.com/Bazli211/World-of-Browser/commit/f77cda2762687042c23c62124e7ca920f21c0cce) until the owner approves promotion. Use Node 24, the four pinned trees and the [verification commands](verification.md). Run the offline game from index.html. Export before changing builds. Stop hosted rooms and copy their files too. Roll back with the prior HTML, matching host and untouched export. F05-A.1 adds automatic backups for political changes within envelope v3.
+F05-D is a review candidate on [ci/wob-f05-d-expeditions](https://github.com/Bazli211/World-of-Browser/tree/ci/wob-f05-d-expeditions). Keep main at [0.5.2 RC2](https://github.com/Bazli211/World-of-Browser/commit/f77cda2762687042c23c62124e7ca920f21c0cce) until the owner approves promotion. Use Node 24, the four pinned trees and the [verification commands](verification.md). Run the offline game from index.html. Export before changing builds. Stop hosted rooms and copy their files too. Roll back with the prior HTML, matching host and untouched export. F05-A.1 adds automatic backups for political changes within envelope v3.
 
 ## F04.2 · Personal title bids and gate transitions
 
@@ -103,4 +103,21 @@ The [reviewed lair candidate](https://github.com/Bazli211/World-of-Browser/commi
 
 [Generator v2](../src/landscape.ts) adds a regional plan, seam crossings, stable feature ownership and habitat records. The separate [Frontier Atlas](verification.md#f05-c2--basin-and-atlas) lets reviewers inspect the actual seeded terrain. Existing packs, combat, host, save formats and the shipped game remain unchanged. The candidate still needs release approval.
 
-F05-D comes next. Use the crossing pairs to connect local walking groups, let autonomous travellers select destinations and verify actual movement, re-planning and encounter ownership. A connected site alone does not prove that a traveller can find a long route. Keep generated saves, hosted large regions and general play gated on E, F and G respectively. Habitat pressure, recovery and migration become simulation rules in F09.
+F05-D uses the crossing pairs to connect local walking groups and tests autonomous site selection, movement, rerouting and encounter ownership. A connected site alone does not prove that a traveller can find a long route. Keep generated saves, hosted large regions and general play gated on E, F and G respectively. Habitat pressure, recovery and migration become simulation rules in F09.
+
+## F05-C2.1 and D · Experimental expeditions
+
+Start from [C2](https://github.com/Bazli211/World-of-Browser/commit/415de4a1eb774f4f102538ec520dac3bde93656c). C2.1 makes the closest marker win within seven tiles in the separate atlas. Ties keep declaration order.
+
+| Stage | Evidence for review |
+|---|---|
+| D0 | Frozen C2 river and review-deadline controls, alongside the Reedwater controls |
+| D1 | Retired heroes complete the detour and the return with only an endpoint in 26 worlds |
+| D2 | Independent trip intent survives routine reviews, including the deadline at tick 704 |
+| D3 | Travellers react to closed and reopened crossings, occupancy and failed reads |
+| D4 | First trips of all three personas in 24 idle-player worlds, including a retreat |
+| D5 | Off-screen pursuit, competing attacks, one reward, shared arrivals and crown duels |
+| D6 | News and memories reconstruct an actual discovery and return after cache eviction |
+| D7 | Test snapshot recovery, four page modes, roster limits and C2 replay comparisons |
+
+The [walking rules](architecture.md#f05-d--experimental-expeditions) apply to the experimental v2 loader. The authored game still measures 191,266 bytes. This leaves 13,534 bytes within 200 KiB. It excludes the experimental modules and separate atlas. The [checks](verification.md#f05-d--expedition-checks) distinguish assigned routes from spontaneous discovery. F05-E must define save validation and migration for plan identity, changes, trips and observations. F05-F must validate scoped hosting. F05-G still owns playable rollout and its build budget.

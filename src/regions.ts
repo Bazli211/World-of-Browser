@@ -13,7 +13,7 @@ export type XY={x:number,y:number}
 export type Pack=Omit<typeof ember,'api'> & {api:1}
 // Only trusted engine code can attach a reader. JSON maps and saves contain rows.
 export const reader=Symbol()
-export type Ground={sites?:Site[],crossings?:(XY & {id?:string})[],cancelTrip?:typeof cancelTrip,router?:Router,navigate?:typeof navigate,readonly ready:boolean,reserved?:ReadonlySet<number>,invalidate?:()=>void,objective?:XY,step:(start:XY,end:XY,blocked?:(q:XY)=>boolean)=>XY|undefined,same:(to:XY,from?:XY)=>boolean,reserve:readonly number[]}
+export type Ground={key?:string,sites?:Site[],crossings?:(XY & {id?:string})[],cancelTrip?:typeof cancelTrip,router?:Router,navigate?:typeof navigate,readonly ready:boolean,reserved?:ReadonlySet<number>,invalidate?:()=>void,objective?:XY,step:(start:XY,end:XY,blocked?:(q:XY)=>boolean)=>XY|undefined,same:(to:XY,from?:XY)=>boolean,reserve:readonly number[]}
 export type Provider=((x:number,y:number)=>string|undefined)&{ground?:Ground}
 export type Grid={width:number,height:number,terrain:string[],[reader]?:Provider}
 export type RegionMap=Grid & {id:string,pack:Pack|null}

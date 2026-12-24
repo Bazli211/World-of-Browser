@@ -87,7 +87,7 @@ export function stageRegion(w:World,old:Region,terrain:{
     },
     slice:index.slice,
     commit(){
-      ensure(!failed&&index.ready&&w.tick===at&&w.regions[i]===old,'Connectivity unavailable or stale')
+      ensure(!failed&&index.ready&&w.tick===at&&w.regions[i]===old&&r.roadblocks===old.roadblocks,'Connectivity unavailable or stale')
       try{
         const current=bossesIn(w,r)
         ensure(current.length===defs.length&&current.every((d,k)=>d===defs[k]),'Stale boss definitions')
@@ -107,6 +107,7 @@ export function stageRegion(w:World,old:Region,terrain:{
         checkRoster(r,defs)
         for(const b of r.beasts)ensure(b.spawn?open(r,b):landing(r,b),'Invalid creature location')
         checkActions(w,old,r)
+        if(r.roadblocks?.length)applyCrossings(w,r,r.roadblocks)
       }catch(error){failed=true;throw error}
       // Gate chains can cross this region even when both endpoints are elsewhere.
       for(const h of w.heroes){h.journey='';h.exploration.target=''}
@@ -120,8 +121,12 @@ export function stageRegion(w:World,old:Region,terrain:{
 // A temporary crossing closure affects movement after staging. The immutable
 // plan and its required-site validation remain unchanged. Apply between ticks.
 export function closeCrossings(w:World,r:Region,ids:string[]){
+  ensure(w.regions.includes(r))
+  applyCrossings(w,r,ids)
+}
+function applyCrossings(w:World,r:Region,ids:string[]){
   const index=ground(r)
-  ensure(w.regions.includes(r)&&index?.ready&&index.router&&index.crossings)
+  ensure(index?.ready&&index.router&&index.crossings)
   ensure(ids.length<=6&&new Set(ids).size===ids.length)
   const points=ids.flatMap(id=>{
     const s=index.crossings!.find(s=>s.id===id)
@@ -132,4 +137,7 @@ export function closeCrossings(w:World,r:Region,ids:string[]){
     ...r.bolts.flatMap(b=>b.path),...bossesIn(w,r),...gates(w.regions,r.id),...spec(r).camps]
   for(const p of points)ensure(inside(r,p)&&!protectedTiles.some(q=>q.x===p.x&&q.y===p.y),'Occupied crossing')
   index.router.restrict(points)
+  // Only the closure IDs are authoritative. Never snapshot a cache epoch.
+  if(ids.length)r.roadblocks=[...ids].sort()
+  else delete r.roadblocks
 }
