@@ -269,3 +269,21 @@ The four replay workers run seeds 25–40 for 1,200 ticks per assignment. They c
 The profile uses real loopback HTTP and a manual simulation clock. Inspect paired response bytes separately from requests and estimated headers. The mixed rate is normalized to 10 paired polls per second. Active-loop delay excludes synchronous fixture creation. Cold frame time starts at join and excludes loading the HTML. The 12-hero stress test samples retained memory, verifies generation count and reopens the last checkpoint. Test process death at six stages on Linux. A process kill does not reproduce power loss.
 
 The existing workflow invokes the new suites through check, browser and background. Keep the E.2 checks above, including the four pinned historical checkouts and quota calibration. Windows still verifies the Classic executable and Node 22 compatibility path. The new host targets Node 24. See [the wire example](coop-3.json) and [rollback](hosting.md#operator-recovery).
+
+## F05-F.1 · Multiplayer input integrity
+
+Use the Frontier commands above on Node 24. The repairs affect the experimental host and its served page. Leave the original F05-F parent at `e9bbc7b4873db627aca7c125844feb8ad81d4660` for comparison. No save conversion is needed.
+
+### Quick retest
+
+1. With both players connected, follow the northern road in Basin to X=64. Challenge the ruler. Starting on (2, 4), select (6, 4). The fighter should move east. Check that holding right from the same starting save has the same result. Repeat from Y=64. World position stays fixed during the trial.
+2. Use a compatible save with an empty active slot. Its number key should leave the connection and current movement alone. Press B for a ready Burst. Verify one acknowledgement and one local effect. Try a ready skill, then its shortcut during cooldown.
+3. Reload during a trial. Check the displayed position and aim again. On return to the world the previous arena destination must be gone.
+
+### Automated controls
+
+Run `npm run test:large-host`. The natural approaches in `tests/large/trial-route.mjs` enter Basin via its gate. For the vertical approach walk east to X=17, south to Y=53, west to X=16 and south again. Both routes save at 63, 64 and 68. Independent engine controls receive the requested action directly. The first four fighter X positions should be 3, 3, 4, 4. Additional controlled tests place the hero at an existing distant pass, arrange both crown roles and advance a trial to its last tick. They also check letterboxing, transitions, input expiry, reconnection and terrain failure. A simulated page probes queue state and cooldown boundaries.
+
+Run `npm run test:large-browser` with Chrome. The original tick-674 recovery trial runs first. The additional driver opens independent profiles at 1360 × 940 and 390 × 844. It checks both seat assignments at 63 and 64 on both axes, with additional zoom checks. The browser receives mouse, emulated touch and keyboard events. Look for `F1_MOVE` pairs with matching four-tick paths, `F1_SLOT` summaries and `F1_COMPLETE`. The host drives fixed ticks. Use real devices separately for physical network and touch testing.
+
+Run `npm run replay:large-host` for the four historical layouts. Each `F1_PARITY` line verifies a group of 32 rows against F05-F run 51563710223. The digest covers ordered JSON including seed, seat assignment, checkpoint hash and all counters. The original replay used directions. The goal tests above exercise the additional input path.

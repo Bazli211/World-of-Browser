@@ -134,3 +134,9 @@ Remove-Item Env:WOB_RESTORE
 ```
 
 A portable restore assigns a new room identity. Only the pinned demonstration pack set and compatible reserved seats are accepted. Keep custom rooms outside the source checkout. To roll back, export, stop, preserve the directory and start `npm run host` with the original Classic file or open index.html. Never point WOB_SAVE at a generated checkpoint or import generated data into Classic.
+
+### Reverting the Frontier input candidate
+
+F05-F.1 uses the existing Frontier room format and protocol. Both players should open the new invitation after restarting so the browser loads the matching controls. Number keys 1–3 use the same readiness and empty-slot checks as the skill buttons. A legitimate cast already queued keeps its original skill identity.
+
+To compare with F05-F, stop play, type `save`, confirm the saved tick and type `export`. Keep the portable file separately. Stop the host with `stop` and preserve the entire closed room directory including both generations. In a separate checkout at `e9bbc7b4873db627aca7c125844feb8ad81d4660` set `WOB_ROOM` to a disposable copy of that directory, clear `WOB_RESTORE` and run `npm run host:large`. Use the new invitations. The earlier host still has the distant arena goal and empty shortcut defects. Use directions and equipped buttons when comparing on that host. Keep Classic saves in their own location.

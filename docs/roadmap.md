@@ -156,3 +156,7 @@ A freezes the 48 blocked saves. B reclaims records after a verified publication 
 E.2 was accepted for continued development with the Chrome quota limitation. F0 froze the E.2 controls. F1 bound the two permanent seats. F2 scoped map and arena views. F3 added atomic client updates. F4 committed inputs and effects with each tick. F5 added disk generations. F6 supplied the browser demonstration. F7 exercised faults, performance and paired replays. F8 documents the [operator flow](hosting.md#frontier--f05-f), [protocol](coop-3.md) and [verification](verification.md#f05-f--frontier).
 
 This branch is for independent review. Keep main, tags, Classic and desktop packaging unchanged. Physical-device LAN and manual Windows gameplay remain separate checks. F05-G, public matchmaking, extra players, equipment conversion and Runescript are outside this candidate.
+
+## F05-F.1 · Multiplayer input integrity
+
+The follow-up candidate addresses trial movement from distant world pages and shortcuts for unavailable active slots. [Input verification](verification.md#f05-f1--multiplayer-input-integrity) covers both findings, historical replays and browser controls. The [rollback procedure](hosting.md#reverting-the-frontier-input-candidate) retains the original room. Independent acceptance is pending. Release approval remains a separate decision. F05-G stays deferred.
