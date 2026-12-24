@@ -35,7 +35,9 @@
     "exploration": "node tests/exploration.mjs",
     "expansion": "node tests/expansion.mjs",
     "pack": "node tools/pack.mjs",
-    "background": "node tests/background.mjs",
+    "background": "node tests/background.mjs && npm run profile:large-host && npm run replay:large-host",
+    "profile:large-host": "node --expose-gc tests/large/retention.mjs && node tests/large/profile.mjs",
+    "replay:large-host": "node tests/large/replay.mjs",
     "profile": "node tests/performance.mjs",
     "soak": "node tests/soak.mjs"
   }

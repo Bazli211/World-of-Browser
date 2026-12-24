@@ -86,3 +86,35 @@ test('F4 sequence conflict, changed slots, stale target and expiring samples',()
   a.send(609,{input:move})
   assert.equal(room.seats[0].held,null)
 })
+test('F-T06 pending replay, takeover, expired history and permanent terrain outage',()=>{
+  const w=frontier(21,128),room=new Room(w)
+  let [c]=two(room)
+  const first={order:order('guard'),input:move}
+  c.send(1,first)
+  const old=c
+  c=client(room,0,2,c.control)
+  assert.throws(()=>old.send(3,first))
+  c.poll(4)
+  c.send(5,{...first,input:{...move,ctx:c.state.view.ctx}})
+  const r=w.regions[0],before=JSON.stringify(w)
+  r[reader]=()=>undefined
+  for(let i=0;i<4;i++)assert(!room.step(6+i))
+  assert.equal(room.retries,3)
+  assert.equal(JSON.stringify(w),before)
+  assert(room.pause)
+  delete r[reader]
+  room.pause=''
+  assert(room.step(11))
+  const after=c.poll(12,first)
+  assert.equal(after.view.self.guard,1)
+  for(let i=2;i<=35;i++){
+    const o=order('buy',i,c.state.rev,c.state.view.ctx)
+    c.send(i+20,{order:o})
+    assert(room.step(i+20))
+    assert.equal(c.poll(i+20).ack,i)
+  }
+  const replay=c.poll(100,first)
+  assert.equal(replay.outcome.status,'resync')
+  assert.equal(room.seats[0].history.length,32)
+  assert.equal(replay.view.self.guard,1)
+})

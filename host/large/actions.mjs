@@ -96,10 +96,10 @@ export function transact(room,now){
   let outcomes
   inputs.prepare=draft=>{
     outcomes=seats.map((s,i)=>prepare(draft,s,actions[i]))
-    for(const d of draft.duels)arena.set(d.faction,d.fighters.map(f=>({...f})))
   }
   inputs.observe=(id,effects)=>all.set(id,effects)
-  inputs.arena=d=>{
+  inputs.arena=(d,start)=>{
+    if(start)return arena.set(d.faction,d.fighters.map(f=>({...f})))
     const before=arena.get(d.faction),local=[]
     d.fighters.forEach((f,i)=>{
       const prev=before[i]

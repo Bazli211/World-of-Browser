@@ -11,7 +11,7 @@ import {frontier} from './world.mjs'
 // a cross-process lock that the OS releases even after an unclean shutdown.
 function exclusive(dir){
   const db=new DatabaseSync(join(dir,'.owner'))
-  try{db.exec('BEGIN EXCLUSIVE')}catch{db.close();throw Error('Room busy or lock unavailable')}
+  try{db.exec('PRAGMA journal_mode=MEMORY; BEGIN EXCLUSIVE')}catch{db.close();throw Error('Room busy or lock unavailable')}
   return ()=>db.close()
 }
 async function read(path,limit){

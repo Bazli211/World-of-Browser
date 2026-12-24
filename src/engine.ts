@@ -633,7 +633,7 @@ function monster(w:World,r:Region,b:Beast,fx:Effect[],actors:Hero[]) {
 // A reader may fail after another actor, shot or region already acted. Stage
 // a single fixed step and publish only after the last read. Retry the same
 // inputs at the unchanged tick. Complete authored maps need no draft.
-type HostedInputs=Map<number,Action>&{prepare?:(w:World)=>void,observe?:(id:string,e:Effect[])=>void,arena?:(d:Duel)=>void} // @host
+type HostedInputs=Map<number,Action>&{prepare?:(w:World)=>void,observe?:(id:string,e:Effect[])=>void,arena?:(d:Duel,start?:boolean)=>void} // @host
 export function tick(w:World,input:Action={},guests=new Map<number,Action>()):Effect[]{
   if(!(guests as HostedInputs).prepare) // @host
   if(!w.regions.some(r=>r[reader]))return advance(w,input,guests)
@@ -715,6 +715,7 @@ function advance(w:World,input:Action,guests:Map<number,Action>):Effect[]{
     const controls=new Map(guests)
     controls.set(lead.id,input)
     w.duels=w.duels.filter(d=>{
+      ;(guests as HostedInputs).arena?.(d,true) // @host
       const id=fight(w,d,controls)
       ;(guests as HostedInputs).arena?.(d) // @host
       // The host stores its guest as auto. The input map identifies both seats, even when idle.
