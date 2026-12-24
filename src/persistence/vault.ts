@@ -46,6 +46,25 @@ async function physical(rows:Rows,id:string,slot:number,key=rootKey(id,slot)){
   return {root:r,raw:json({manifest:r.manifest,checksum:r.checksum,bodies})}
 }
 
+// A stage can outlive its tab. Only its own fresh allocations are disposable.
+// Bind the claim to both exact headers (even a truncated one), independent of
+// the writer epoch. Publication consumes the claim in the same transaction.
+type Stage=Root&{basis:string,owned:number[]}
+const basisOf=(rows:Rows,id:string)=>digest(json([0,1].map(i=>rows.get(rootKey(id,i)))))
+async function abandoned(rows:Rows,id:string,slot:number,basis:string){
+  const keys=new Set<string>()
+  if(!rows.has(id+'/stage'))return keys
+  const prior=await physical(rows,id,slot,id+'/stage')
+  if(!prior)return keys
+  const {refs,owned,basis:then}=prior.root as Stage
+  if(then!==basis||!Array.isArray(owned)||owned.length>refs.length)return keys
+  for(const i of owned){
+    if(!Number.isInteger(i)||i<0||i>=refs.length)return new Set<string>()
+    keys.add(refs[i])
+  }
+  return keys
+}
+
 async function inspect(rows:Rows,id:string){
   const found=await Promise.all([0,1].map(slot=>physical(rows,id,slot)))
   const best=found.sort((a,b)=>(b?.root.serial??0)-(a?.root.serial??0))[0]
@@ -249,20 +268,18 @@ export class Vault {
     const root={...meta,hash:await digest(json(meta))}
     const head=json({id,epoch,serial,hash:root.hash})
     const writes=refs.filter(ref=>!before.has(ref)).length
-    // A failed write may leave an abandoned stage. The serial and epoch
-    // fence plus byte-for-byte comparison exclude a concurrent publisher.
-    const retire:string[]=[]
-    if(before.has(stage)){
-      const keep=new Set(refs)
-      let complete=true
-      for(const i of [0,1])if(before.has(rootKey(id,i))){
-        const live=await physical(before,id,i)
-        if(!live)complete=false
-        else for(const ref of live.root.refs)keep.add(ref)
-      }
-      if(complete)for(const key of before.keys())if(key.startsWith(id+'/body/')&&!keep.has(key))retire.push(key)
+    const retire=new Set<string>()
+    let stagedRoot=root
+    if(s.root){
+      const basis=await basisOf(before,id)
+      const previous=await abandoned(before,id,slot,basis)
+      // Carry ownership forward if this retry reuses a staged body verbatim.
+      const owned=refs.flatMap((key,i)=>!before.has(key)||previous.has(key)?[i]:[])
+      for(const key of previous)if(!refs.includes(key))retire.add(key)
+      const pending={...meta,basis,owned}
+      stagedRoot={...pending,hash:await digest(json(pending))}
     }
-    s.staging=json(root)
+    s.staging=json(stagedRoot)
     await this.phase('stage',id,()=>this.db.run(id+'/',true,m=>{
       same(m,before,id)
       for(const key of retire)m.delete(key)
@@ -270,13 +287,13 @@ export class Vault {
         check(!m.has(ref)||m.get(ref)===bodies[i],'Immutable body key collision')
         m.set(ref,bodies[i])
       })
-      m.set(stage,json(root))
+      m.set(stage,json(stagedRoot))
     }))
     const {staged,world}=await this.phase('verify',id,async()=>{
       const staged=await this.snapshot(id)
       if(s.root)fence(staged,id,s)
       const candidate=await physical(staged,id,slot,stage)
-      check(candidate?.root.hash===root.hash,'Incomplete staging')
+      check(candidate?.root.hash===stagedRoot.hash,'Incomplete staging')
       const world=await decode(candidate!.raw,options)
       return {staged,world}
     })
