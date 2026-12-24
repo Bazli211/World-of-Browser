@@ -92,3 +92,45 @@ The F05-A camera follows each seat locally. Zoom, bars and arena layout are pres
 Both seats still submit commands to the host. The server checks the envelope and the simulation resolves movement, prey, range, sight and impacts against the actor's current region. The host continues to send whole snapshots. There is no new coordinate format, transport negotiation, pack installation flow or room schema. Browser zoom and camera offsets never enter a world command.
 
 The [two-seat checks](../tests/terrain/actors.test.mjs) exercise split views, simultaneous gate swaps and resume. The [paged replay](../tests/terrain/pages.test.mjs) covers guest travel during a crown battle. These are engine command streams. Run the separate HTTP, reconnect, LAN-interface and Chrome checks in the [verification guide](verification.md). Physical-device LAN play remains a separate manual check.
+
+## Frontier · F05-F
+
+Use a private interactive terminal with Node 24 and its built-in SQLite module. There are no packages to install. From the extracted candidate source or the candidate checkout run
+
+```sh
+npm run host:large
+```
+
+Open **Host** in one profile and **Friend** in another. Only the operator needs the source. Give a friend only the Friend link. The default loopback links work on that machine. Keep the terminal private. A new tab already using a reserved seat can be replaced through **Take control**. Reloading the same tab usually resumes its session. After a restart open the fresh invitation. If the page reports incompatible content, reload the new host page. Session storage that is disabled or cleared requires the original invitation for that running host.
+
+To connect another device on an authorized private network, choose one assigned private IPv4 explicitly, for example `npm run host:large -- --lan-test 192.168.1.20`. This is **unencrypted HTTP** for trusted networks only. Anyone able to monitor traffic could read invitations. No adapter, firewall or router setup is automatic. For TLS use WOB_HOST with a specific IPv4, WOB_CERT and WOB_KEY with your local certificate and key paths, and a certificate valid for that address. Use a trusted certificate on the guest device. Never combine TLS with the LAN test switch. WOB_PORT defaults to 8787. Stop the other host first if using that port.
+
+### Play the demonstration
+
+* Rowan and Mira begin in the Vale at level 12 with the same three active techniques. Vex holds the Demon crown. Arden is autonomous. This is a prepared scenario. The game makes subsequent decisions on each tick.
+* Use arrow keys, WASD, the touch pad or a map location to walk. Tap a creature to hunt. Hold Strike or Space for basic attacks. Use B for Burst, keys 1–3 for the equipped techniques and Z to change zoom. The Camp & training menu shows available upgrades. Ordinary range, resource and cooldown rules apply.
+* Mira can use **To basin** in the Vale, then follow the northern road east beyond x = 80. Return west toward (14, 8) until **To vale** appears. Rowan can use **Challenge ruler** while Mira is elsewhere. **Hunt Eclipse Howler** appears when that boss is in the local view. Live play can yield different rivals or kills from the fixed input demonstration.
+* Both reserved heroes remain vulnerable when one player disconnects. Both absent pauses after 2.5 seconds. A background tab can still poll. Close both pages to leave.
+
+### Operator recovery
+
+The host saves every 50 committed ticks and on **stop** or Ctrl+C. The browser shows the current tick and last verified tick separately. Type **save** in the terminal to request a checkpoint. Wait for the saved tick before deliberately restarting. Type **export** for a separate portable world in the working directory, then copy it somewhere independent. Only the operator can export.
+
+After a write failure the simulation pauses. Free space, then type **retry**. If a terrain provider remains unavailable, restore its data before retrying. Export first if you need to shut down. If a final save failed after stopping the server, retry and type **stop** again. The terminal's **discard** command is available only in that shutdown recovery state. It abandons the unsaved interval.
+
+The default local folder is `.wob-large`. Each of the two generations embeds the full portable checkpoint and room bindings. Keep the whole directory when copying a stopped room. The small .owner file coordinates the local process lock. Use local disk and one host. A missing or damaged generation can force rollback. Read the startup notice and verify the restored tick. Two unusable generations block startup.
+
+For a fresh fixture choose an unused directory. For recovery set WOB_RESTORE to a portable export and WOB_ROOM to a **new** directory. Keep the damaged directory intact. PowerShell examples follow.
+
+```powershell
+$env:WOB_ROOM = "$HOME\wob-review-01"
+npm run host:large
+# After stopping the first room and making an export
+$env:WOB_ROOM = "$HOME\wob-recovered-01"
+$env:WOB_RESTORE = "C:\Backups\basin-example.wob.json"
+npm run host:large
+# Clear this variable before the next normal start
+Remove-Item Env:WOB_RESTORE
+```
+
+A portable restore assigns a new room identity. Only the pinned demonstration pack set and compatible reserved seats are accepted. Keep custom rooms outside the source checkout. To roll back, export, stop, preserve the directory and start `npm run host` with the original Classic file or open index.html. Never point WOB_SAVE at a generated checkpoint or import generated data into Classic.

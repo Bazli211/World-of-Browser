@@ -150,3 +150,9 @@ The [recovery tests](verification.md#f05-e1--interrupted-checkpoint-recovery) co
 ## F05-E.2 · Checkpoint cleanup recovery
 
 A freezes the 48 blocked saves. B reclaims records after a verified publication missed cleanup. C bounds storage across repeated writer changes. D limits recovery to one retry after a confirmed quota abort. E compares real IndexedDB sessions across tabs and restarts. F checks older writers, save costs and the unchanged simulation. See the [reproduction commands](verification.md#f05-e2--checkpoint-cleanup-recovery). Independent acceptance and owner approval remain pending. F05-F has not started.
+
+## F05-F · Large-region multiplayer candidate
+
+E.2 was accepted for continued development with the Chrome quota limitation. F0 froze the E.2 controls. F1 bound the two permanent seats. F2 scoped map and arena views. F3 added atomic client updates. F4 committed inputs and effects with each tick. F5 added disk generations. F6 supplied the browser demonstration. F7 exercised faults, performance and paired replays. F8 documents the [operator flow](hosting.md#frontier--f05-f), [protocol](coop-3.md) and [verification](verification.md#f05-f--frontier).
+
+This branch is for independent review. Keep main, tags, Classic and desktop packaging unchanged. Physical-device LAN and manual Windows gameplay remain separate checks. F05-G, public matchmaking, extra players, equipment conversion and Runescript are outside this candidate.

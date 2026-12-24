@@ -79,6 +79,8 @@ RC2 preserves the first validated pre-upgrade world it saves in this browser sto
 
 ### Optional ways to play
 
+The experimental [Frontier two-player candidate](docs/hosting.md#frontier--f05-f) runs separately with `npm run host:large` on Node 24. A friend joins from a browser. Use a fresh room folder.
+
 - **Windows** · Open [Game tests](https://github.com/Bazli211/World-of-Browser/actions/workflows/test.yml) and select the Windows artifact on a successful run, or use Windows PowerShell to run `./desktop/build.ps1` with the .NET Framework compiler installed. The unsigned launcher embeds the offline HTML, extracts it under `%LOCALAPPDATA%\WorldOfBrowser` and opens an Edge app window or the default browser. Browser saves can differ by path. Import your exported world when moving to the launcher.
 - **Private two-player room** · Follow the [hosting guide](docs/hosting.md). The server is optional and uses a separate world. For a brief test on an authorized trusted LAN, `npm run host -- --lan-test` provides an explicitly unencrypted browser-only invitation.
 - **Map creators** · Use the [pack guide](docs/packs.md) and run `npm run pack` to validate content.

@@ -249,3 +249,23 @@ The three new test files also run under `npm run check`. The historical failure 
 The profile passes only strings between the two versions. It tests pending stages, deferred cleanup and equal-tick saves with shared edits in both directions. After warmup it alternates the engines over six pairs per fixture and condition. Reads and puts count logical UTF-8 key and value bytes. The maximum two-millisecond heartbeat gap includes scheduling noise. Decoder calls are counted separately in an untimed test module. An ordinary save requires one decode. Recovery of displaced records requires two additional validations. Review synchronous gaps of 100 ms or more independently of the simulation median gate.
 
 The browser runner requires the E control above as `../e.html` and SHA-256 `d732002b962a0e908558a7efb3f82f0c5db7c37d8f690f4b022f7dda9b50a898` for rebuilt E.1. CI retrieves both exact controls automatically. Local runs missing a control report the gap. Two isolated tabs share each test instance. Compare publication boundaries, committed rows after process restart, independent root restores and 32 transfers. A one-byte origin override must produce a real refusal with a usable live export. The separate common-cap experiment checks ten limits from 24 KiB to 1 MiB above reported clean usage, each on a fresh loopback origin shared across three disposable profiles. It reports whether clean E.1 and deferred E.2 both succeed while deferred E.1 fails. If both E.1 controls succeed, E.2 must also save. An overlapping allocation threshold leaves that physical comparison unverified. Use the adapter matrix for exact byte boundaries.
+
+## F05-F · Frontier
+
+Use Node 24. Run the new commands independently from the repository root.
+
+```sh
+npm run test:large-host
+npm run test:large-browser
+npm run profile:large-host
+npm run replay:large-host
+node tests/large/profile.mjs ../loopback.json
+```
+
+The browser runner expects Google Chrome or CHROME_BIN. It launches isolated desktop and mobile-sized profiles and operates the normal page. Its server advances fixed ticks between input samples for reproducibility. It compares both heroes, NPCs, clocks, political state and local effects to a separate E.2 engine instance. The test deliberately loses both resolving responses, restores the friend first, reloads the guest, restarts from disk and swaps browser sizes. JPEG log fragments contain the game viewport only. No physical device is simulated by those network tests.
+
+The four replay workers run seeds 25–40 for 1,200 ticks per assignment. They compare every commit, poll every five ticks, mix identity and gzip round trips, and replace the world with a decoded copy every 100 ticks. The arena fixture begins with a real trial and continues through its outcome. Use `node tests/large/layouts.mjs` to run all assignments serially. F-T01 through F-T12 also use synthetic fixtures for relocations, wounded bosses, disconnected terrain, roster limits and unavailable storage. The reference controls, actual packet sample and test names distinguish these from natural play.
+
+The profile uses real loopback HTTP and a manual simulation clock. Inspect paired response bytes separately from requests and estimated headers. The mixed rate is normalized to 10 paired polls per second. Active-loop delay excludes synchronous fixture creation. Cold frame time starts at join and excludes loading the HTML. The 12-hero stress test samples retained memory, verifies generation count and reopens the last checkpoint. Test process death at six stages on Linux. A process kill does not reproduce power loss.
+
+The existing workflow invokes the new suites through check, browser and background. Keep the E.2 checks above, including the four pinned historical checkouts and quota calibration. Windows still verifies the Classic executable and Node 22 compatibility path. The new host targets Node 24. See [the wire example](coop-3.json) and [rollback](hosting.md#operator-recovery).

@@ -1,0 +1,968 @@
+[
+  {
+    "label": "join",
+    "request": {
+      "protocol": "wob-coop-3",
+      "manifest": "_5bpOvG3OjntCN5TTLUA7dEyIH-6tV0wPl6tScAhsFw",
+      "join": ""
+    },
+    "response": {
+      "binding": "wob-coop-3/_5bpOvG3OjntCN5TTLUA7dEyIH-6tV0wPl6tScAhsFw/example-world/session-one/4/1",
+      "control": "example-session-one",
+      "id": 4,
+      "ack": 0,
+      "waiting": false,
+      "tick": 0,
+      "durable": 0
+    }
+  },
+  {
+    "label": "initial keyframe",
+    "request": {
+      "protocol": "wob-coop-3",
+      "manifest": "_5bpOvG3OjntCN5TTLUA7dEyIH-6tV0wPl6tScAhsFw",
+      "binding": "wob-coop-3/_5bpOvG3OjntCN5TTLUA7dEyIH-6tV0wPl6tScAhsFw/example-world/session-one/4/1",
+      "control": "example-session-one",
+      "rev": 0,
+      "cursor": 0,
+      "part": "",
+      "index": 0,
+      "input": null,
+      "order": null
+    },
+    "response": {
+      "b": "wob-coop-3/_5bpOvG3OjntCN5TTLUA7dEyIH-6tV0wPl6tScAhsFw/example-world/session-one/4/1",
+      "r": 1,
+      "t": 0,
+      "d": 0,
+      "a": 0,
+      "o": null,
+      "n": "",
+      "f": [],
+      "base": null,
+      "v": {
+        "ctx": 1,
+        "entities": {
+          "h1": {
+            "x": 29,
+            "y": 10,
+            "hp": 210,
+            "cap": 210,
+            "name": "Rowan",
+            "life": 0
+          },
+          "h2": {
+            "x": 11,
+            "y": 5,
+            "hp": 100,
+            "cap": 100,
+            "name": "Liora",
+            "life": 0
+          },
+          "h3": {
+            "x": 23,
+            "y": 15,
+            "hp": 210,
+            "cap": 210,
+            "name": "Vex",
+            "life": 0
+          },
+          "h4": {
+            "x": 5,
+            "y": 10,
+            "hp": 210,
+            "cap": 210,
+            "name": "Mira",
+            "life": 0
+          },
+          "h5": {
+            "x": 5,
+            "y": 10,
+            "hp": 210,
+            "cap": 210,
+            "name": "Arden",
+            "life": 0
+          },
+          "b0": {
+            "x": 9,
+            "y": 10,
+            "hp": 24,
+            "cap": 24,
+            "name": "Mossling",
+            "glyph": "s",
+            "life": 1
+          },
+          "b1": {
+            "x": 25,
+            "y": 10,
+            "hp": 24,
+            "cap": 24,
+            "name": "Mossling",
+            "glyph": "s",
+            "life": 1
+          },
+          "b2": {
+            "x": 5,
+            "y": 6,
+            "hp": 24,
+            "cap": 24,
+            "name": "Mossling",
+            "glyph": "s",
+            "life": 1
+          },
+          "b3": {
+            "x": 29,
+            "y": 14,
+            "hp": 24,
+            "cap": 24,
+            "name": "Mossling",
+            "glyph": "s",
+            "life": 1
+          },
+          "b4": {
+            "x": 15,
+            "y": 11,
+            "hp": 46,
+            "cap": 46,
+            "name": "Briar wolf",
+            "glyph": "w",
+            "life": 1
+          },
+          "b5": {
+            "x": 32,
+            "y": 19,
+            "hp": 32,
+            "cap": 32,
+            "name": "Nightwing",
+            "glyph": "b",
+            "life": 1
+          },
+          "b6": {
+            "x": 29,
+            "y": 6,
+            "hp": 46,
+            "cap": 46,
+            "name": "Briar wolf",
+            "glyph": "w",
+            "life": 1
+          },
+          "b7": {
+            "x": 15,
+            "y": 7,
+            "hp": 32,
+            "cap": 32,
+            "name": "Nightwing",
+            "glyph": "b",
+            "life": 1
+          },
+          "b8": {
+            "x": 22,
+            "y": 6,
+            "hp": 32,
+            "cap": 32,
+            "name": "Nightwing",
+            "glyph": "b",
+            "life": 1
+          },
+          "b9": {
+            "x": 4,
+            "y": 16,
+            "hp": 46,
+            "cap": 46,
+            "name": "Briar wolf",
+            "glyph": "w",
+            "life": 1
+          },
+          "b10": {
+            "x": 20,
+            "y": 1,
+            "hp": 32,
+            "cap": 32,
+            "name": "Nightwing",
+            "glyph": "b",
+            "life": 1
+          },
+          "b11": {
+            "x": 26,
+            "y": 2,
+            "hp": 46,
+            "cap": 46,
+            "name": "Briar wolf",
+            "glyph": "w",
+            "life": 1
+          },
+          "b12": {
+            "x": 26,
+            "y": 16,
+            "hp": 46,
+            "cap": 46,
+            "name": "Briar wolf",
+            "glyph": "w",
+            "life": 1
+          },
+          "b13": {
+            "x": 1,
+            "y": 7,
+            "hp": 24,
+            "cap": 24,
+            "name": "Mossling",
+            "glyph": "s",
+            "life": 1
+          },
+          "b14": {
+            "x": 10,
+            "y": 13,
+            "hp": 24,
+            "cap": 24,
+            "name": "Mossling",
+            "glyph": "s",
+            "life": 1
+          },
+          "b15": {
+            "x": 22,
+            "y": 2,
+            "hp": 32,
+            "cap": 32,
+            "name": "Nightwing",
+            "glyph": "b",
+            "life": 1
+          },
+          "b16": {
+            "x": 22,
+            "y": 5,
+            "hp": 180,
+            "cap": 180,
+            "name": "Eclipse Howler",
+            "glyph": "E",
+            "life": 1
+          }
+        },
+        "pages": {
+          "0,0": {
+            "v": "1txkdro.10sf8de",
+            "cells": "#################################.,....,..,,#..,,.~~,.,.#..O.,#.#..,#..,#,.,#.,,,~~~,..,,.,.,.,.#.O..,..,#O..,,..,,~~,.,,,#..,,,#........,..,.,.,,,~~...,,,..,..#,.,.:::::::::::::==::::::::::..#O,#.:.....,..#..~~.#O.O.O..,:.O#....:...,O..,,,,~~,....,....:..#....:...,..#,.~~~...,..OO...:..#,...:......#,.~~,...........:..#O...::::::::::==:::::::::::::..#....:......,#,.~~.,..O.,....:..#....:...,##.O.#~~,#...O.,...:..#....:.....,.#..,~~..,.,#....:..#,.,.:..#,.,.,,O.~~~....,.###:,,#.O..:::::::::::::==::::::::::.###.,..O.,.,.#.O.,##~~...#....,..#,.,...,,.,..,,,#,~~#O.,.......,###.,...#.....,.,.~~O,,,......,,#.,,....,,...,...~~.,,,...,,.,,.################################"
+          },
+          "1,0": {
+            "v": "cxvib.tz0tm1",
+            "cells": "###                             ..#                             ,##                             .,#                             ..#                             .##                             ..#                             ..#                             ..#                             .##                             .,#                             .O#                             ..#                             ..#                             .,#                             ,,#                             ..#                             .O#                             ..#                             .,#                             ###                             "
+          }
+        },
+        "self": {
+          "id": 4,
+          "level": 12,
+          "xp": 0,
+          "kills": 0,
+          "points": 6,
+          "gold": 0,
+          "ore": 0,
+          "potions": 0,
+          "mastery": 12,
+          "build": {
+            "ranks": {
+              "wob.base:lance": 1,
+              "wob.base:wave": 1,
+              "wob.base:edge": 1,
+              "wob.base:storm": 1
+            },
+            "slots": [
+              "wob.base:lance",
+              "wob.base:wave",
+              "wob.base:storm",
+              "wob.base:edge"
+            ],
+            "ready": {},
+            "block": 0,
+            "veil": 0
+          },
+          "burst": 0,
+          "cooldown": 0,
+          "guard": 0,
+          "power": 0,
+          "known": [],
+          "contract": null,
+          "trial": true,
+          "learn": [
+            "wob.base:lance",
+            "wob.base:wave",
+            "wob.base:block",
+            "wob.base:edge",
+            "wob.base:echo",
+            "wob.base:storm"
+          ]
+        },
+        "crowns": [
+          0,
+          3,
+          0
+        ],
+        "area": {
+          "id": "wob.base:vale",
+          "name": "The Vale",
+          "width": 35,
+          "height": 21,
+          "arena": false
+        },
+        "gates": [
+          {
+            "x": 10,
+            "y": 10,
+            "to": "wob.frontier:basin"
+          },
+          {
+            "x": 17,
+            "y": 10,
+            "to": "wob.ember:reach"
+          }
+        ],
+        "shots": [],
+        "fields": []
+      },
+      "h": "nwro26.1dqwwve"
+    }
+  },
+  {
+    "label": "queued",
+    "request": {
+      "protocol": "wob-coop-3",
+      "manifest": "_5bpOvG3OjntCN5TTLUA7dEyIH-6tV0wPl6tScAhsFw",
+      "binding": "wob-coop-3/_5bpOvG3OjntCN5TTLUA7dEyIH-6tV0wPl6tScAhsFw/example-world/session-one/4/1",
+      "control": "example-session-one",
+      "rev": 1,
+      "cursor": 0,
+      "part": "",
+      "index": 0,
+      "input": null,
+      "order": {
+        "seq": 1,
+        "ctx": 1,
+        "rev": 1,
+        "cmd": "burst"
+      }
+    },
+    "response": {
+      "b": "wob-coop-3/_5bpOvG3OjntCN5TTLUA7dEyIH-6tV0wPl6tScAhsFw/example-world/session-one/4/1",
+      "r": 2,
+      "t": 0,
+      "d": 0,
+      "a": 0,
+      "o": null,
+      "n": "",
+      "f": [],
+      "base": 1,
+      "v": {},
+      "h": "nwro26.1dqwwve"
+    }
+  },
+  {
+    "label": "lost delta",
+    "request": {
+      "protocol": "wob-coop-3",
+      "manifest": "_5bpOvG3OjntCN5TTLUA7dEyIH-6tV0wPl6tScAhsFw",
+      "binding": "wob-coop-3/_5bpOvG3OjntCN5TTLUA7dEyIH-6tV0wPl6tScAhsFw/example-world/session-one/4/1",
+      "control": "example-session-one",
+      "rev": 2,
+      "cursor": 0,
+      "part": "",
+      "index": 0,
+      "input": null,
+      "order": {
+        "seq": 1,
+        "ctx": 1,
+        "rev": 1,
+        "cmd": "burst"
+      }
+    },
+    "response": {
+      "b": "wob-coop-3/_5bpOvG3OjntCN5TTLUA7dEyIH-6tV0wPl6tScAhsFw/example-world/session-one/4/1",
+      "r": 3,
+      "t": 1,
+      "d": 0,
+      "a": 1,
+      "o": {
+        "seq": 1,
+        "status": "applied",
+        "tick": 1
+      },
+      "n": "",
+      "f": [
+        {
+          "i": 1,
+          "t": 1,
+          "ctx": 1,
+          "x": 5,
+          "y": 10,
+          "kind": "burst"
+        }
+      ],
+      "base": 2,
+      "v": {
+        "self": {
+          "id": 4,
+          "level": 12,
+          "xp": 0,
+          "kills": 0,
+          "points": 6,
+          "gold": 0,
+          "ore": 0,
+          "potions": 0,
+          "mastery": 12,
+          "build": {
+            "ranks": {
+              "wob.base:lance": 1,
+              "wob.base:wave": 1,
+              "wob.base:edge": 1,
+              "wob.base:storm": 1
+            },
+            "slots": [
+              "wob.base:lance",
+              "wob.base:wave",
+              "wob.base:storm",
+              "wob.base:edge"
+            ],
+            "ready": {},
+            "block": 0,
+            "veil": 0
+          },
+          "burst": 61,
+          "cooldown": 0,
+          "guard": 0,
+          "power": 0,
+          "known": [],
+          "contract": null,
+          "trial": true,
+          "learn": [
+            "wob.base:lance",
+            "wob.base:wave",
+            "wob.base:block",
+            "wob.base:edge",
+            "wob.base:echo",
+            "wob.base:storm"
+          ]
+        }
+      },
+      "h": "13blxi1.fo5ku5"
+    }
+  },
+  {
+    "label": "same sequence retry",
+    "request": {
+      "protocol": "wob-coop-3",
+      "manifest": "_5bpOvG3OjntCN5TTLUA7dEyIH-6tV0wPl6tScAhsFw",
+      "binding": "wob-coop-3/_5bpOvG3OjntCN5TTLUA7dEyIH-6tV0wPl6tScAhsFw/example-world/session-one/4/1",
+      "control": "example-session-one",
+      "rev": 2,
+      "cursor": 0,
+      "part": "",
+      "index": 0,
+      "input": null,
+      "order": {
+        "seq": 1,
+        "ctx": 1,
+        "rev": 1,
+        "cmd": "burst"
+      }
+    },
+    "response": {
+      "b": "wob-coop-3/_5bpOvG3OjntCN5TTLUA7dEyIH-6tV0wPl6tScAhsFw/example-world/session-one/4/1",
+      "r": 3,
+      "t": 1,
+      "d": 0,
+      "a": 1,
+      "o": {
+        "seq": 1,
+        "status": "applied",
+        "tick": 1
+      },
+      "n": "",
+      "f": [
+        {
+          "i": 1,
+          "t": 1,
+          "ctx": 1,
+          "x": 5,
+          "y": 10,
+          "kind": "burst"
+        }
+      ],
+      "base": 2,
+      "v": {
+        "self": {
+          "id": 4,
+          "level": 12,
+          "xp": 0,
+          "kills": 0,
+          "points": 6,
+          "gold": 0,
+          "ore": 0,
+          "potions": 0,
+          "mastery": 12,
+          "build": {
+            "ranks": {
+              "wob.base:lance": 1,
+              "wob.base:wave": 1,
+              "wob.base:edge": 1,
+              "wob.base:storm": 1
+            },
+            "slots": [
+              "wob.base:lance",
+              "wob.base:wave",
+              "wob.base:storm",
+              "wob.base:edge"
+            ],
+            "ready": {},
+            "block": 0,
+            "veil": 0
+          },
+          "burst": 61,
+          "cooldown": 0,
+          "guard": 0,
+          "power": 0,
+          "known": [],
+          "contract": null,
+          "trial": true,
+          "learn": [
+            "wob.base:lance",
+            "wob.base:wave",
+            "wob.base:block",
+            "wob.base:edge",
+            "wob.base:echo",
+            "wob.base:storm"
+          ]
+        }
+      },
+      "h": "13blxi1.fo5ku5"
+    }
+  },
+  {
+    "label": "second request",
+    "request": {
+      "protocol": "wob-coop-3",
+      "manifest": "_5bpOvG3OjntCN5TTLUA7dEyIH-6tV0wPl6tScAhsFw",
+      "binding": "wob-coop-3/_5bpOvG3OjntCN5TTLUA7dEyIH-6tV0wPl6tScAhsFw/example-world/session-one/4/1",
+      "control": "example-session-one",
+      "rev": 3,
+      "cursor": 1,
+      "part": "",
+      "index": 0,
+      "input": null,
+      "order": {
+        "seq": 2,
+        "ctx": 1,
+        "rev": 3,
+        "cmd": "burst"
+      }
+    },
+    "response": {
+      "b": "wob-coop-3/_5bpOvG3OjntCN5TTLUA7dEyIH-6tV0wPl6tScAhsFw/example-world/session-one/4/1",
+      "r": 4,
+      "t": 1,
+      "d": 0,
+      "a": 1,
+      "o": {
+        "seq": 1,
+        "status": "applied",
+        "tick": 1
+      },
+      "n": "",
+      "f": [],
+      "base": 3,
+      "v": {},
+      "h": "13blxi1.fo5ku5"
+    }
+  },
+  {
+    "label": "cooldown rejection",
+    "request": {
+      "protocol": "wob-coop-3",
+      "manifest": "_5bpOvG3OjntCN5TTLUA7dEyIH-6tV0wPl6tScAhsFw",
+      "binding": "wob-coop-3/_5bpOvG3OjntCN5TTLUA7dEyIH-6tV0wPl6tScAhsFw/example-world/session-one/4/1",
+      "control": "example-session-one",
+      "rev": 4,
+      "cursor": 1,
+      "part": "",
+      "index": 0,
+      "input": null,
+      "order": {
+        "seq": 2,
+        "ctx": 1,
+        "rev": 3,
+        "cmd": "burst"
+      }
+    },
+    "response": {
+      "b": "wob-coop-3/_5bpOvG3OjntCN5TTLUA7dEyIH-6tV0wPl6tScAhsFw/example-world/session-one/4/1",
+      "r": 5,
+      "t": 2,
+      "d": 0,
+      "a": 2,
+      "o": {
+        "seq": 2,
+        "status": "rejected",
+        "tick": 2
+      },
+      "n": "",
+      "f": [
+        {
+          "i": 2,
+          "t": 2,
+          "ctx": 1,
+          "x": 12,
+          "y": 6,
+          "kind": "bolt"
+        }
+      ],
+      "base": 4,
+      "v": {
+        "shots": [
+          {
+            "x": 13,
+            "y": 6
+          }
+        ]
+      },
+      "h": "1btgk0i.111xbr6"
+    }
+  },
+  {
+    "label": "old controller with new invitation",
+    "request": {
+      "protocol": "wob-coop-3",
+      "manifest": "_5bpOvG3OjntCN5TTLUA7dEyIH-6tV0wPl6tScAhsFw",
+      "binding": "wob-coop-3/_5bpOvG3OjntCN5TTLUA7dEyIH-6tV0wPl6tScAhsFw/example-world/session-one/4/1",
+      "control": "example-session-one",
+      "rev": 4,
+      "cursor": 1,
+      "part": "",
+      "index": 0,
+      "input": null,
+      "order": {
+        "seq": 2,
+        "ctx": 1,
+        "rev": 3,
+        "cmd": "burst"
+      }
+    },
+    "status": 403
+  },
+  {
+    "label": "join",
+    "request": {
+      "protocol": "wob-coop-3",
+      "manifest": "_5bpOvG3OjntCN5TTLUA7dEyIH-6tV0wPl6tScAhsFw",
+      "join": ""
+    },
+    "response": {
+      "binding": "wob-coop-3/_5bpOvG3OjntCN5TTLUA7dEyIH-6tV0wPl6tScAhsFw/example-world/session-two/4/1",
+      "control": "example-session-two",
+      "id": 4,
+      "ack": 0,
+      "waiting": false,
+      "tick": 0,
+      "durable": 0
+    }
+  },
+  {
+    "label": "replacement after restart",
+    "request": {
+      "protocol": "wob-coop-3",
+      "manifest": "_5bpOvG3OjntCN5TTLUA7dEyIH-6tV0wPl6tScAhsFw",
+      "binding": "wob-coop-3/_5bpOvG3OjntCN5TTLUA7dEyIH-6tV0wPl6tScAhsFw/example-world/session-two/4/1",
+      "control": "example-session-two",
+      "rev": 0,
+      "cursor": 0,
+      "part": "",
+      "index": 0,
+      "input": null,
+      "order": null
+    },
+    "response": {
+      "b": "wob-coop-3/_5bpOvG3OjntCN5TTLUA7dEyIH-6tV0wPl6tScAhsFw/example-world/session-two/4/1",
+      "r": 1,
+      "t": 0,
+      "d": 0,
+      "a": 0,
+      "o": null,
+      "n": "Restart · restored 0",
+      "f": [],
+      "base": null,
+      "v": {
+        "ctx": 1,
+        "entities": {
+          "h1": {
+            "x": 29,
+            "y": 10,
+            "hp": 210,
+            "cap": 210,
+            "name": "Rowan",
+            "life": 0
+          },
+          "h2": {
+            "x": 11,
+            "y": 5,
+            "hp": 100,
+            "cap": 100,
+            "name": "Liora",
+            "life": 0
+          },
+          "h3": {
+            "x": 23,
+            "y": 15,
+            "hp": 210,
+            "cap": 210,
+            "name": "Vex",
+            "life": 0
+          },
+          "h4": {
+            "x": 5,
+            "y": 10,
+            "hp": 210,
+            "cap": 210,
+            "name": "Mira",
+            "life": 0
+          },
+          "h5": {
+            "x": 5,
+            "y": 10,
+            "hp": 210,
+            "cap": 210,
+            "name": "Arden",
+            "life": 0
+          },
+          "b0": {
+            "x": 9,
+            "y": 10,
+            "hp": 24,
+            "cap": 24,
+            "name": "Mossling",
+            "glyph": "s",
+            "life": 1
+          },
+          "b1": {
+            "x": 25,
+            "y": 10,
+            "hp": 24,
+            "cap": 24,
+            "name": "Mossling",
+            "glyph": "s",
+            "life": 1
+          },
+          "b2": {
+            "x": 5,
+            "y": 6,
+            "hp": 24,
+            "cap": 24,
+            "name": "Mossling",
+            "glyph": "s",
+            "life": 1
+          },
+          "b3": {
+            "x": 29,
+            "y": 14,
+            "hp": 24,
+            "cap": 24,
+            "name": "Mossling",
+            "glyph": "s",
+            "life": 1
+          },
+          "b4": {
+            "x": 15,
+            "y": 11,
+            "hp": 46,
+            "cap": 46,
+            "name": "Briar wolf",
+            "glyph": "w",
+            "life": 1
+          },
+          "b5": {
+            "x": 32,
+            "y": 19,
+            "hp": 32,
+            "cap": 32,
+            "name": "Nightwing",
+            "glyph": "b",
+            "life": 1
+          },
+          "b6": {
+            "x": 29,
+            "y": 6,
+            "hp": 46,
+            "cap": 46,
+            "name": "Briar wolf",
+            "glyph": "w",
+            "life": 1
+          },
+          "b7": {
+            "x": 15,
+            "y": 7,
+            "hp": 32,
+            "cap": 32,
+            "name": "Nightwing",
+            "glyph": "b",
+            "life": 1
+          },
+          "b8": {
+            "x": 22,
+            "y": 6,
+            "hp": 32,
+            "cap": 32,
+            "name": "Nightwing",
+            "glyph": "b",
+            "life": 1
+          },
+          "b9": {
+            "x": 4,
+            "y": 16,
+            "hp": 46,
+            "cap": 46,
+            "name": "Briar wolf",
+            "glyph": "w",
+            "life": 1
+          },
+          "b10": {
+            "x": 20,
+            "y": 1,
+            "hp": 32,
+            "cap": 32,
+            "name": "Nightwing",
+            "glyph": "b",
+            "life": 1
+          },
+          "b11": {
+            "x": 26,
+            "y": 2,
+            "hp": 46,
+            "cap": 46,
+            "name": "Briar wolf",
+            "glyph": "w",
+            "life": 1
+          },
+          "b12": {
+            "x": 26,
+            "y": 16,
+            "hp": 46,
+            "cap": 46,
+            "name": "Briar wolf",
+            "glyph": "w",
+            "life": 1
+          },
+          "b13": {
+            "x": 1,
+            "y": 7,
+            "hp": 24,
+            "cap": 24,
+            "name": "Mossling",
+            "glyph": "s",
+            "life": 1
+          },
+          "b14": {
+            "x": 10,
+            "y": 13,
+            "hp": 24,
+            "cap": 24,
+            "name": "Mossling",
+            "glyph": "s",
+            "life": 1
+          },
+          "b15": {
+            "x": 22,
+            "y": 2,
+            "hp": 32,
+            "cap": 32,
+            "name": "Nightwing",
+            "glyph": "b",
+            "life": 1
+          },
+          "b16": {
+            "x": 22,
+            "y": 5,
+            "hp": 180,
+            "cap": 180,
+            "name": "Eclipse Howler",
+            "glyph": "E",
+            "life": 1
+          }
+        },
+        "pages": {
+          "0,0": {
+            "v": "1txkdro.10sf8de",
+            "cells": "#################################.,....,..,,#..,,.~~,.,.#..O.,#.#..,#..,#,.,#.,,,~~~,..,,.,.,.,.#.O..,..,#O..,,..,,~~,.,,,#..,,,#........,..,.,.,,,~~...,,,..,..#,.,.:::::::::::::==::::::::::..#O,#.:.....,..#..~~.#O.O.O..,:.O#....:...,O..,,,,~~,....,....:..#....:...,..#,.~~~...,..OO...:..#,...:......#,.~~,...........:..#O...::::::::::==:::::::::::::..#....:......,#,.~~.,..O.,....:..#....:...,##.O.#~~,#...O.,...:..#....:.....,.#..,~~..,.,#....:..#,.,.:..#,.,.,,O.~~~....,.###:,,#.O..:::::::::::::==::::::::::.###.,..O.,.,.#.O.,##~~...#....,..#,.,...,,.,..,,,#,~~#O.,.......,###.,...#.....,.,.~~O,,,......,,#.,,....,,...,...~~.,,,...,,.,,.################################"
+          },
+          "1,0": {
+            "v": "cxvib.tz0tm1",
+            "cells": "###                             ..#                             ,##                             .,#                             ..#                             .##                             ..#                             ..#                             ..#                             .##                             .,#                             .O#                             ..#                             ..#                             .,#                             ,,#                             ..#                             .O#                             ..#                             .,#                             ###                             "
+          }
+        },
+        "self": {
+          "id": 4,
+          "level": 12,
+          "xp": 0,
+          "kills": 0,
+          "points": 6,
+          "gold": 0,
+          "ore": 0,
+          "potions": 0,
+          "mastery": 12,
+          "build": {
+            "ranks": {
+              "wob.base:lance": 1,
+              "wob.base:wave": 1,
+              "wob.base:edge": 1,
+              "wob.base:storm": 1
+            },
+            "slots": [
+              "wob.base:lance",
+              "wob.base:wave",
+              "wob.base:storm",
+              "wob.base:edge"
+            ],
+            "ready": {},
+            "block": 0,
+            "veil": 0
+          },
+          "burst": 0,
+          "cooldown": 0,
+          "guard": 0,
+          "power": 0,
+          "known": [],
+          "contract": null,
+          "trial": true,
+          "learn": [
+            "wob.base:lance",
+            "wob.base:wave",
+            "wob.base:block",
+            "wob.base:edge",
+            "wob.base:echo",
+            "wob.base:storm"
+          ]
+        },
+        "crowns": [
+          0,
+          3,
+          0
+        ],
+        "area": {
+          "id": "wob.base:vale",
+          "name": "The Vale",
+          "width": 35,
+          "height": 21,
+          "arena": false
+        },
+        "gates": [
+          {
+            "x": 10,
+            "y": 10,
+            "to": "wob.frontier:basin"
+          },
+          {
+            "x": 17,
+            "y": 10,
+            "to": "wob.ember:reach"
+          }
+        ],
+        "shots": [],
+        "fields": []
+      },
+      "h": "nwro26.1dqwwve"
+    }
+  }
+]
