@@ -4,7 +4,7 @@ import {choose,visit} from './discovery.ts'
 import type {Survey} from './discovery.ts'
 import {camp,dist,ensure,ground,live,gates} from './regions.ts'
 import {tactic} from './skills.ts'
-import {maxHP} from './engine.ts'
+import {maxHP,announce,remember,day} from './engine.ts'
 import type {Hero,World,Region,Action} from './engine.ts'
 import type {XY} from './regions.ts'
 import type {routes} from './routes.ts'
@@ -15,17 +15,31 @@ export type Trip={
   revision:number,waiting:string,retry:number,attempts:number,
   purpose:string,reason:string,previous:XY,progress:number,moves:number,arrived:number
 }
+const coords=(q:XY)=>'('+q.x+', '+q.y+')'
+function log(w:World,h:Hero,message:string){
+  const line=h.name+' '+message
+  announce(w,line)
+  remember(h,'Day '+day(w)+' · '+line)
+}
+function abandon(w:World,h:Hero,t:Trip,reason:string){
+  if(!t.reason)log(w,h,'abandoned the expedition ('+reason+').')
+  t.reason=reason;t.phase='back';t.retry=0;t.waiting='';t.attempts=0
+}
 const point=({x,y}:XY)=>({x,y})
 export function assign(w:World,h:Hero,to:XY,purpose='assigned'){
   const r=w.regions.find(r=>r.id===h.regionId)
   const index=r&&ground(r)
   ensure(w.heroes.includes(h)&&h.mode==='auto'&&!h.trip&&index?.router&&index.same(to,h),'Invalid expedition')
+  const aim=purpose==='assigned'?'reach '+coords(to):purpose
+  log(w,h,'set out from '+coords(h)+' to '+aim+'.')
   h.trip={region:h.regionId,origin:point(h),target:point(to),phase:'out',started:w.tick,
     revision:index.router.revision,waiting:'',retry:0,attempts:0,purpose,reason:'',previous:point(h),progress:w.tick,moves:0,arrived:0}
 }
 export function cancelTrip(w:World,h:Hero,reason:string){
   if(!h.trip)return
-  h.trip.reason=reason
+  if(reason==='returned'){
+    log(w,h,(h.trip.reason==='retreat'?'reached camp at ':'returned to ')+coords(h)+'.')
+  }else abandon(w,h,h.trip,reason)
   delete h.trip
   h.nextTrip=w.tick
 }
@@ -38,7 +52,7 @@ export function navigate(w:World,r:Region,h:Hero):Action|undefined{
     const survey={heading:-1,segments:0,site:'',label:'',why:''}
     const goal=choose(r,h,survey)
     if(goal){
-      assign(w,h,goal,h.persona==='Warden'?'patrol':h.persona==='Hunter'?'scout habitat':'explore')
+      assign(w,h,goal,h.persona==='Warden'?'patrol':h.persona==='Hunter'?'scout a habitat':'explore')
       h.trip!.survey=survey
     }
   }
@@ -57,17 +71,22 @@ export function navigate(w:World,r:Region,h:Hero):Action|undefined{
   const retreat=h.hp<maxHP(h)*(h.persona==='Warden'?.50:h.persona==='Hunter'?.23:.32)
   const duty=w.civ.crises.some(c=>c.id===h.id||c.king===h.id)
   if(retreat&&t.reason!=='retreat'){
-    t.retry=0;t.attempts=0;t.reason='retreat';t.origin=point(camp(r,h.homeCamp));t.phase='back'
+    abandon(w,h,t,'retreat')
+    t.origin=point(camp(r,h.homeCamp))
   }else if(t.phase==='out'){
-    if(duty)t.reason='crown duty'
+    if(duty)abandon(w,h,t,'crown duty')
     else if(!dist(h,t.target)){
       if(t.survey&&!t.survey.site){
         const ahead=choose(r,h,t.survey)
         if(ahead)t.target=ahead
-        else t.reason='road exhausted'
+        else abandon(w,h,t,'road exhausted')
       }else{
         t.arrived=w.tick
-        if(t.survey)visit(h,t.survey.site)
+        if(t.survey){
+          const first=!h.notes?.visited.includes(t.survey.site)
+          log(w,h,(first?'discovered ':'revisited ')+t.survey.label+' at '+coords(h)+'.')
+          visit(h,t.survey.site)
+        }else log(w,h,'reached the objective at '+coords(h)+'.')
       }
     }
     if(t.arrived||t.reason){
@@ -75,10 +94,9 @@ export function navigate(w:World,r:Region,h:Hero):Action|undefined{
     }
   }
   if(t.phase==='back'&&!dist(h,t.origin)){
-    cancelTrip(w,h,t.reason||'returned')
+    cancelTrip(w,h,'returned')
     return {}
   }
-  if(t.reason&&t.waiting&&t.attempts===0){t.retry=0;t.waiting=''}
   // Hunters can briefly leave a route for prey. Use regional ticks and a
   // cooldown so moving prey cannot monopolize a journey. The normal action
   // resolver owns pursuit, range, technique costs, impact and kill credit.
@@ -101,7 +119,7 @@ export function navigate(w:World,r:Region,h:Hero):Action|undefined{
     if(t.waiting!=='disconnected'){
       t.waiting='disconnected';t.retry=r.clock+60;t.attempts++
     }else if(t.phase==='out'){
-      t.reason='unreachable';t.phase='back';t.waiting='';t.attempts=0
+      abandon(w,h,t,'unreachable')
     }else cancelTrip(w,h,'return blocked')
     return {attack:true}
   }
@@ -112,7 +130,7 @@ export function navigate(w:World,r:Region,h:Hero):Action|undefined{
   t.waiting='occupied';t.retry=r.clock+3
   if(++t.attempts>=12){
     if(t.phase==='out'){
-      t.reason='obstructed';t.phase='back';t.waiting='';t.attempts=0
+      abandon(w,h,t,'obstructed')
     }else cancelTrip(w,h,'return blocked')
   }
   return {attack:true}
