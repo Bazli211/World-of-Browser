@@ -24,6 +24,7 @@ export function bindings(w){
 export class Room {
   constructor(w,id=nonce()){
     this.w=w
+    this.lives=new Map(w.regions.map(r=>[r.id,r.beasts.map(()=>1)]))
     this.id=id
     this.epoch=nonce()
     this.durable=null
