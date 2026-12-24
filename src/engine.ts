@@ -633,7 +633,9 @@ function monster(w:World,r:Region,b:Beast,fx:Effect[],actors:Hero[]) {
 // A reader may fail after another actor, shot or region already acted. Stage
 // a single fixed step and publish only after the last read. Retry the same
 // inputs at the unchanged tick. Complete authored maps need no draft.
+type HostedInputs=Map<number,Action>&{prepare?:(w:World)=>void,observe?:(id:string,e:Effect[])=>void,arena?:(d:Duel)=>void} // @host
 export function tick(w:World,input:Action={},guests=new Map<number,Action>()):Effect[]{
+  if(!(guests as HostedInputs).prepare) // @host
   if(!w.regions.some(r=>r[reader]))return advance(w,input,guests)
   for(const r of w.regions)ensure(ground(r)?.ready!==false,'Connectivity unavailable')
   const originals=new Map<object,object>()
@@ -663,6 +665,7 @@ export function tick(w:World,input:Action={},guests=new Map<number,Action>()):Ef
 // Region clocks slow down together with local creatures, travel and projectiles.
 // Freeze the set of actors before movement so a gate crossing never grants a second turn.
 function advance(w:World,input:Action,guests:Map<number,Action>):Effect[]{
+  ;(guests as HostedInputs).prepare?.(w) // @host
   w.tick++
   const lead=player(w),view=lead.regionId
   const groups=new Map<string,Hero[]>()
@@ -678,6 +681,7 @@ function advance(w:World,input:Action,guests:Map<number,Action>):Effect[]{
     const live=r.id===view||actors.some(h=>guests.has(h.id))
     if(!live&&w.tick%(actors.length?3:4))continue
     const fx:Effect[]=r.id===view?visible:[]
+    ;(guests as HostedInputs).observe?.(r.id,fx) // @host
     r.clock++
     if(r.fields.length)r.fields=r.fields.filter(f=>f.end>r.clock)
     if(r.patches.length)r.patches=r.patches.filter(p=>p.end>r.clock)
@@ -712,6 +716,7 @@ function advance(w:World,input:Action,guests:Map<number,Action>):Effect[]{
     controls.set(lead.id,input)
     w.duels=w.duels.filter(d=>{
       const id=fight(w,d,controls)
+      ;(guests as HostedInputs).arena?.(d) // @host
       // The host stores its guest as auto. The input map identifies both seats, even when idle.
       if(id)settle(w,d,id,controls.has(id))
       return !id

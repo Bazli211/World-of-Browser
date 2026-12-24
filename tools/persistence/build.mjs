@@ -14,7 +14,7 @@ function bundle(){
     if(done.has(name))return name
     if(pending.has(name)||!/^\w+(?:\/\w+)*$/.test(name))throw Error('Unsupported dependency '+name)
     pending.add(name)
-    const source=read(file)
+    const source=read(file).replace(/^.*\/\/ @host\n/gm,'')
     let js=stripTypeScriptTypes(source)
       .replace(/ {2,}/g,(gap,i)=>source.slice(i,i+gap.length)===gap?gap:' ')
       .replace(/^import (\w+) from ['"](.+?\.json)['"] with .*$/gm,(_,id,path)=>

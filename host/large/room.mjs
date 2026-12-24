@@ -1,8 +1,8 @@
+import {requireThat,exact,natural} from './schema.mjs'
 import {respond} from './stream.mjs'
-import {context} from './view.mjs'
+import {admit,transact} from './actions.mjs'
 import {randomBytes,createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
-import {tick} from '../../src/engine.ts'
 import {ensure} from '../../src/regions.ts'
 export const protocol='wob-coop-3'
 const hash=createHash('sha256').update('Classic/E2:wob-generated-1:basin-2:rules-1:wire-1')
@@ -10,11 +10,6 @@ for(const path of ['base','skills','packs/ember','packs/moonrise','packs/wayfare
   hash.update(readFileSync(new URL('../../content/'+path+'.json',import.meta.url)))
 export const manifest=hash.digest('base64url')
 export const nonce=()=>randomBytes(18).toString('base64url')
-export function requireThat(ok,status=400,message='Malformed request'){
-  if(!ok)throw Object.assign(Error(message),{status})
-}
-export const exact=(o,keys)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).sort().join(' ' )===keys.split(' ').sort().join(' ')&&Object.keys(o).every(k=>!k.includes(' '))
-export const natural=x=>Number.isSafeInteger(x)&&x>=0
 export function bindings(w){
   const ids=[1,4]
   ensure(ids.every((id,i)=>{
@@ -52,21 +47,21 @@ export class Room {
   poll(s,m,now){
     requireThat(exact(m,'protocol manifest binding control rev cursor part index input order')&&
       natural(m.rev)&&natural(m.cursor)&&typeof m.part==='string'&&m.part.length<=32&&natural(m.index)&&
-      m.index<6&&m.input===null&&m.order===null)
+      m.index<6)
+    const outcome=admit(this,s,m,now)
     s.last=now
-    return respond(this,s,m,now,null)
+    return respond(this,s,m,now,outcome)
   }
   step(now=performance.now()){
     if(this.pause||this.seats.every(s=>now-s.last>=2500))return false
-    const prior=this.seats.map(s=>context(this.w,this.w.heroes[s.id-1]))
-    tick(this.w,{},new Map([[4,{}]]))
-    this.seats.forEach((s,i)=>{
-      if(prior[i]!==context(this.w,this.w.heroes[s.id-1])){
-        s.ctx++
-        s.held=s.base=s.pending=s.parts=null
-        s.events=[]
-      }
-    })
+    try{transact(this,now)}
+    catch(e){
+      if(!/unavailable terrain|Connectivity unavailable/i.test(e.message))throw e
+      this.retries=(this.retries??0)+1
+      if(this.retries>=3)this.pause='Terrain unavailable. Host must retry.'
+      return false
+    }
+    this.retries=0
     return true
   }
 }

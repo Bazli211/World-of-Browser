@@ -5,7 +5,8 @@ import {readFileSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
 import {isIPv4} from 'node:net'
 import {allowedLanRequest,selectLan} from '../lan.mjs'
-import {Room,requireThat} from './room.mjs'
+import {requireThat} from './schema.mjs'
+import {Room} from './room.mjs'
 import {frontier} from './world.mjs'
 
 function accepts(value=''){
