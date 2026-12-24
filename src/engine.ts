@@ -212,6 +212,8 @@ export function switchHero(w:World,choice:{id:number}|{name:string,race:number,a
     w.heroes.push(next)
     w.civ.members.push(newMember(-1,w.tick))
   }
+  if(next.trip)ground(region(w,next))?.cancelTrip?.(w,next,'reclaimed')
+  if(old.trip)ground(region(w,old))?.cancelTrip?.(w,old,leave)
   old.mode=leave
   if(leave==='dormant'){
     restPolitics(w,old.id)

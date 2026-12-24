@@ -1,6 +1,6 @@
 // Test entry point only. Loading owns a detached candidate until commit.
 // The caller pauses the world while loading and presents status between slices.
-import {navigate} from './expeditions.ts'
+import {navigate,cancelTrip} from './expeditions.ts'
 import {routes} from './routes.ts'
 import {prepareGround} from './ground.ts'
 import {populate} from './engine.ts'
@@ -66,7 +66,7 @@ export function stageRegion(w:World,old:Region,terrain:{
     ...residents,...(initial?bosses:r.beasts).filter(b=>!b.spawn)]
   const reserved=new Set<number>()
   const router=(terrain.routing??version===2)?routes(width,height,page):undefined
-  const index=Object.assign(prepareGround({id:r.id,width,height,version,seed},revision,entry,required,page,read,'sparse',undefined,router?.observe),{reserved,router,navigate:router?navigate:undefined})
+  const index=Object.assign(prepareGround({id:r.id,width,height,version,seed},revision,entry,required,page,read,'sparse',undefined,router?.observe),{reserved,router,cancelTrip,navigate:router?navigate:undefined})
   if(terrain.objective)Object.assign(index,{objective:{...terrain.objective}})
   r[reader]=Object.assign((x:number,y:number)=>read(x,y),{ground:index})
   let failed=false

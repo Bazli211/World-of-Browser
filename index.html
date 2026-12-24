@@ -1742,6 +1742,8 @@ next=hero(w.regions[0],w.heroes.length+1,name,race,affinity)
 w.heroes.push(next)
 w.civ.members.push(newMember(-1,w.tick))
 }
+if(next.trip)ground(region(w,next))?.cancelTrip?.(w,next,'reclaimed')
+if(old.trip)ground(region(w,old))?.cancelTrip?.(w,old,leave)
 old.mode=leave
 if(leave==='dormant'){
 restPolitics(w,old.id)
