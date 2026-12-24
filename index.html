@@ -1565,7 +1565,7 @@ return {routes,plan,arrive}
 })();
 modules.engine = (() => {
 
-const { data, BASE, VALE, spec, species, camp, gates, dist, live, occupant, quarry, reader, ground, reachable, landing, inside, tile, open, clear, nextStep, neighbours, flood, validatePack, ensure } = modules.regions
+const { data, BASE, VALE, spec, species, camp, gates, dist, live, occupant, quarry, reader, ground, reachable, landing, fixedLanding, inside, tile, open, clear, nextStep, neighbours, flood, validatePack, ensure } = modules.regions
 const { factionsIn, elementsIn, affinityOf, bossOf, creature, equipped, pinned, clearLair } = modules.extensions
 const { freshBuild, skillVersion, learn, put, trainingGoal, lookup, available, reach, offensive, bonus, incoming, cast, tactic } = modules.skills
 const { willing, dayAt, restPolitics, initialize, newSite, newMember, record, daily, DAY, service, treaty, friction, reconcile, contests, finish } = modules.civ
@@ -1636,7 +1636,7 @@ function spawn(w ,r ,b ,first=false){
 const d=spec(r),a=camp(r,0),z=camp(r,1)
 if(b.boss){
 const boss=bossOf(w,b)
-ensure(landing(r,boss))
+ensure(fixedLanding(r,boss))
 if(!clearLair(w,r,boss))return // Fully crowded. Keep the original deadline due.
 Object.assign(b,{x:boss.x,y:boss.y,hp:boss.hp,move:r.clock+15,strike:0,spawn:0,rooted:0,chilled:0,burned:0,source:0})
 return

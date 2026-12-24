@@ -1,5 +1,5 @@
 // One deterministic 100 ms tick. Positions belong to exactly one local grid.
-import { data, BASE, VALE, spec, species, camp, gates, dist, live, occupant, quarry, reader, ground, reachable, landing, inside, tile, open, clear, nextStep, neighbours, flood, validatePack, ensure } from './regions.ts'
+import { data, BASE, VALE, spec, species, camp, gates, dist, live, occupant, quarry, reader, ground, reachable, landing, fixedLanding, inside, tile, open, clear, nextStep, neighbours, flood, validatePack, ensure } from './regions.ts'
 import { factionsIn, elementsIn, affinityOf, bossOf, creature, equipped, pinned, clearLair } from './extensions.ts'
 import { freshBuild, skillVersion, learn, put, trainingGoal, lookup, available, reach, offensive, bonus, incoming, cast, tactic } from './skills.ts'
 import { willing, dayAt, restPolitics, initialize, newSite, newMember, record, daily, DAY, service, treaty, friction, reconcile, contests, finish } from './civ.ts'
@@ -104,7 +104,7 @@ function spawn(w:World,r:Region,b:Beast,first=false){
   const d=spec(r),a=camp(r,0),z=camp(r,1)
   if(b.boss){
     const boss=bossOf(w,b)
-    ensure(landing(r,boss))
+    ensure(fixedLanding(r,boss))
     if(!clearLair(w,r,boss))return // Fully crowded. Keep the original deadline due.
     Object.assign(b,{x:boss.x,y:boss.y,hp:boss.hp,move:r.clock+15,strike:0,spawn:0,rooted:0,chilled:0,burned:0,source:0})
     return
