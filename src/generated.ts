@@ -48,7 +48,7 @@ function checkActions(w:World,old:Region,r:Region){
 
 export function stageRegion(w:World,old:Region,terrain:{
   routing?:boolean,id?:string,seed:number,version:number,revision:number,width:number,height:number,
-  entry:XY,sites:readonly XY[],objective?:XY,page:(x:number,y:number)=>Uint8Array|undefined,
+  entry:XY,sites:readonly (XY & {id?:string,kind?:string,name?:string})[],objective?:XY,page:(x:number,y:number)=>Uint8Array|undefined,
   read:(x:number,y:number)=>string|undefined
 },initial=false){
   const i=w.regions.indexOf(old),at=w.tick
@@ -67,8 +67,17 @@ export function stageRegion(w:World,old:Region,terrain:{
   const reserved=new Set<number>()
   const router=(terrain.routing??version===2)?routes(width,height,page):undefined
   const index=Object.assign(prepareGround({id:r.id,width,height,version,seed},revision,entry,required,page,read,'sparse',undefined,router?.observe),{reserved,router,cancelTrip,navigate:router?navigate:undefined})
+  if(router){
+    const same=index.same
+    index.same=(to,from)=>same(to,from)&&(!router.restricted||router.connected(from??entry,to))
+    const crossings=sites.filter(s=>s.id&&(s.kind==='bridge'||s.kind==='pass'))
+    Object.assign(index,{crossings})
+  }
   if(terrain.objective)Object.assign(index,{objective:{...terrain.objective}})
-  r[reader]=Object.assign((x:number,y:number)=>read(x,y),{ground:index})
+  r[reader]=Object.assign((x:number,y:number)=>{
+    const tile=read(x,y)
+    return tile&&router?.blocked(x,y)?'#':tile
+  },{ground:index})
   let failed=false
   return {
     get status(){
@@ -105,4 +114,21 @@ export function stageRegion(w:World,old:Region,terrain:{
       return r
     }
   }
+}
+
+// A temporary crossing closure affects movement after staging. The immutable
+// plan and its required-site validation remain unchanged. Apply between ticks.
+export function closeCrossings(w:World,r:Region,ids:string[]){
+  const index=ground(r)
+  ensure(w.regions.includes(r)&&index?.ready&&index.router&&index.crossings)
+  ensure(ids.length<=6&&new Set(ids).size===ids.length)
+  const points=ids.flatMap(id=>{
+    const s=index.crossings!.find(s=>s.id===id)
+    ensure(s,'Unknown crossing')
+    return [-1,0,1].map(d=>({x:s.x+d,y:s.y}))
+  })
+  const protectedTiles=[...w.heroes.filter(h=>h.regionId===r.id),...r.beasts.filter(b=>!b.spawn),
+    ...r.bolts.flatMap(b=>b.path),...bossesIn(w,r),...gates(w.regions,r.id),...spec(r).camps]
+  for(const p of points)ensure(inside(r,p)&&!protectedTiles.some(q=>q.x===p.x&&q.y===p.y),'Occupied crossing')
+  index.router.restrict(points)
 }

@@ -6,7 +6,8 @@ import type {XY} from './regions.ts'
 
 type Source=(cx:number,cy:number)=>Uint8Array|undefined
 export function routes(width:number,height:number,page:Source){
-  const cols=Math.ceil(width/32),rows=Math.ceil(height/32)
+  const cols=Math.ceil(width/32)
+  let closed=new Set<number>(),revision=0
   const faces:Uint16Array[]=[]
   const dx=[1,-1,0,0],dy=[0,0,1,-1]
   const stride=[1,-1,cols,-cols]
@@ -24,21 +25,46 @@ export function routes(width:number,height:number,page:Source){
     cache.set(key,value)
     return value
   }
-  function observe(id:number,labels:Uint16Array){
+  function boundary(labels:Uint16Array){
     const sides=new Uint16Array(128)
     for(let i=0;i<32;i++){
       sides[i]=labels[32*i+31];sides[32+i]=labels[32*i]
       sides[64+i]=labels[992+i];sides[96+i]=labels[i]
     }
-    faces[id]=sides
+    return sides
+  }
+  function observe(id:number,labels:Uint16Array){
+    faces[id]=boundary(labels)
+  }
+  function labelsFor(id:number,barriers:Set<number>){
+    const cx=id%cols,cy=Math.floor(id/cols),b=page(cx,cy)
+    ensure(b,'Route page unavailable')
+    const bytes=barriers.size?b.slice():b
+    for(const k of barriers){
+      const q={x:k%width,y:Math.floor(k/width)}
+      if(pageId(q)===id)bytes[cell(q)]=35
+    }
+    const labels=new Uint16Array(1024)
+    labelPage(bytes,Math.min(32,width-cx*32),Math.min(32,height-cy*32),labels,queue)
+    return labels
+  }
+  // Collect the replacement faces first. A failed page read leaves the
+  // previous graph, restrictions and revision fully usable.
+  function restrict(points:XY[]){
+    const next=new Set(points.map(q=>q.y*width+q.x))
+    const dirty=new Set<number>()
+    for(const k of new Set([...closed,...next]))if(next.has(k)!==closed.has(k))
+      dirty.add(pageId({x:k%width,y:Math.floor(k/width)}))
+    if(!dirty.size)return
+    const changes=[...dirty].map(id=>({id,face:boundary(labelsFor(id,next))}))
+    for(const change of changes)faces[change.id]=change.face
+    closed=next;revision++
+    interiors.clear();fields.clear()
   }
   function interior(id:number){
     const warm=interiors.get(id)
     if(warm)return warm
-    const cx=id%cols,cy=Math.floor(id/cols),b=page(cx,cy)
-    ensure(b,'Route page unavailable')
-    const labels=new Uint16Array(1024)
-    labelPage(b,Math.min(32,width-cx*32),Math.min(32,height-cy*32),labels,queue)
+    const labels=labelsFor(id,closed)
     stats.loads++
     return put(interiors,id,labels)
   }
@@ -68,6 +94,13 @@ export function routes(width:number,height:number,page:Source){
     stats.expanded+=hops.size
     stats.peakGraph=Math.max(stats.peakGraph,hops.size)
     return put(fields,target,hops)
+  }
+  function connected(from:XY,to:XY){
+    const id=pageId(from),goal=pageId(to)
+    const a=interior(id)[cell(from)],b=interior(goal)[cell(to)]
+    if(!a||!b)return false
+    const here=vertex(id,a),there=vertex(goal,b)
+    return here===there||!!distances(there)?.has(here)
   }
   function step(from:XY,to:XY,blocked?:(q:XY)=>boolean){
     const grid={width,height,terrain:[]}
@@ -102,7 +135,10 @@ export function routes(width:number,height:number,page:Source){
       }
     }
   }
-  return {observe,step,stats,evict(){interiors.clear();fields.clear()},
+  return {observe,step,stats,connected,restrict,
+    get revision(){return revision},get restricted(){return closed.size>0},
+    blocked:(x:number,y:number)=>closed.has(y*width+x),
+    evict(){interiors.clear();fields.clear()},
     get footprint(){
       return {pages:interiors.size,fields:fields.size,vertices:[...fields.values()].reduce((a,b)=>a+b.size,0),
         buffers:faces.length*256+interiors.size*2048+4096}
