@@ -25,6 +25,7 @@ async function version(path,label){
   return {label,Vault,MemoryStore,encode,decode,tick,vault}
 }
 const old=await version(prior,'E.1'),current=await version('.','E.2')
+const separate=process.argv.includes('--separate')
 const {tick,encode}=current
 const handoffs=[]
 function edited(seed,size,count){
@@ -114,6 +115,7 @@ const now=()=>performance.now()
 async function trial(f,engine){
   const {name,path,rows,id,target}=f
   const db=new engine.MemoryStore(),v=new engine.Vault(db)
+  if(engine.label===current.label)db.separateReclaim=separate
   db.rows=new Map(rows)
   const writer=await v.takeover(id)
   engine.tick(writer.world)
@@ -201,4 +203,4 @@ const summary=counts.map(c=>{
 console.log(JSON.stringify({env:{node:process.version,platform:platform(),arch:arch(),cpu:cpus()[0].model,
   parallel:availableParallelism(),maxRSSKiB:process.resourceUsage().maxRSS},
   method:'Six alternating pairs after warmup, memory adapter. UTF-8 keys + values. Pause is maximum 2 ms heartbeat gap including capture and tail. Heap and RSS sampled on beats. Decoder calls counted separately.',
-  handoffs,samples,summary,flagged:samples.filter(s=>s.pause>=100)},null,2))
+  separate,handoffs,samples,summary,flagged:samples.filter(s=>s.pause>=100)},null,2))

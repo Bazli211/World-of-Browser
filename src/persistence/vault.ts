@@ -79,7 +79,9 @@ async function abandoned(rows:Rows,id:string,slot:number,basis:string){
 // No active stage: a displaced generation may have missed its final cleanup.
 // First rule out surplus using just the two reference lists. Only the slow
 // path hashes and reconstructs both worlds. Never authorize work from fallback.
-async function displaced(rows:Rows,id:string,epoch:string,s:Fence){
+async function displaced(rows:Rows,id:string,epoch:string,s:Fence,validated?:Rows){
+  // Exact snapshot equality preserves the earlier semantic checks.
+  if(validated)same(rows,validated,id)
   const none=new Set<string>(),current=s.root
   if(!current||rows.has(id+'/stage')||s.high!==current.serial||
     s.head!==json({id,epoch,serial:current.serial,hash:current.hash}))return none
@@ -102,6 +104,7 @@ async function displaced(rows:Rows,id:string,epoch:string,s:Fence){
   for(const {root,raw} of [a,b]){
     if(Object.keys(root).sort().join()!=='checksum,hash,id,manifest,refs,schema,serial,slot'||
       !root.refs.every(k=>bodyKey(id,k))||new Set(root.refs).size!==root.refs.length)return none
+    if(validated)continue
     try{await decode(raw)}catch(e){
       if(e instanceof DOMException)throw e
       return none
@@ -326,6 +329,28 @@ export class Vault {
       stagedRoot={...pending,hash:await digest(json(pending))}
     }
     s.staging=json(stagedRoot)
+    const reclaim=async()=>{
+      const clean=await this.phase('recheck',id,async()=>{
+        const snapshot=await this.snapshot(id)
+        fence(snapshot,id,s)
+        const eligible=await displaced(snapshot,id,epoch,s,before)
+        for(const key of retire)check(eligible.has(key)&&!refs.includes(key))
+        return snapshot
+      })
+      await this.phase('reclaim',id,()=>this.db.run(id+'/',true,m=>{
+        same(m,clean,id)
+        fence(m,id,s)
+        check(!m.has(stage))
+        for(const key of retire)m.delete(key)
+      }))
+      for(const key of retire)clean.delete(key)
+      // A fresh prepare must see precisely the committed remainder. The
+      // original immutable packet survives any intervening simulation ticks.
+      return this.commit(id,epoch,s,packet,options,clean)
+    }
+    // Real IndexedDB may charge for both sides of an atomic replacement.
+    // Only complete, verified pairs with no stage qualify for pre-cleaning.
+    if(this.db.separateReclaim&&!retry&&s.root&&!before.has(stage)&&retire.size)return reclaim()
     let quotaAbort=false
     try{
       await this.phase('stage',id,()=>this.db.run(id+'/',true,m=>{
@@ -342,24 +367,7 @@ export class Vault {
       // Only a confirmed storage abort can enter this path. Never retry
       // imports, lost receipts, or saves with an existing stage.
       if(!quotaAbort||retry||!s.root||before.has(stage)||!retire.size)throw error
-      const clean=await this.phase('recheck',id,async()=>{
-        const snapshot=await this.snapshot(id)
-        same(snapshot,before,id)
-        fence(snapshot,id,s)
-        const eligible=await displaced(snapshot,id,epoch,s)
-        for(const key of retire)check(eligible.has(key)&&!refs.includes(key))
-        return snapshot
-      })
-      await this.phase('reclaim',id,()=>this.db.run(id+'/',true,m=>{
-        same(m,clean,id)
-        fence(m,id,s)
-        check(!m.has(stage))
-        for(const key of retire)m.delete(key)
-      }))
-      for(const key of retire)clean.delete(key)
-      // A fresh prepare must see precisely the committed remainder. The
-      // original immutable packet survives any intervening simulation ticks.
-      return this.commit(id,epoch,s,packet,options,clean)
+      return reclaim()
     }
     const {staged,world}=await this.phase('verify',id,async()=>{
       const staged=await this.snapshot(id)

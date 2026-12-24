@@ -174,3 +174,43 @@ test('E.2-D uncertain completion never restages and a lost publication reply is 
     assert.equal(recovered.serial,stop==='stage:after'?3:4)
   }
 })
+
+test('E.2-F IndexedDB preallocation cleanup fences every boundary before first stage',async()=>{
+  for(const stop of ['recheck:before','recheck:after','reclaim:before','reclaim:after','prepare:before','stage:before','none']){
+    const {db,id,v,writer,w,prior,other}=await fixture()
+    db.separateReclaim=true
+    const committed=writer.raw,before=new Map(db.rows)
+    tick(w)
+    const raw=await encode(w)
+    let second=false,held,stages=0
+    v.hook=async p=>{
+      if(p==='stage:before')stages++
+      if(p==='reclaim:after')second=true
+      if(p===stop&&(p!=='prepare:before'||second)){
+        const newer=await other.takeover(id)
+        tick(newer.world)
+        other.hook=name=>{if(name==='verify:before')throw Error('held')}
+        await assert.rejects(newer.save(newer.world),/held/)
+        held=new Map(db.rows)
+      }
+    }
+    if(stop==='none'){
+      const done=await writer.save(w)
+      assert.equal(done.tick,203)
+      assert.ok(second&&stages===1)
+      assert.equal((await v.read(id)).raw,raw)
+      assert.equal(inventory(db,id).unused,0)
+    }else{
+      await assert.rejects(writer.save(w),/Stale/)
+      assert.deepEqual(db.rows,held)
+      assert.equal((await v.read(id)).raw,committed)
+      for(const i of [0,1]){
+        const key=id+'/root/'+i
+        assert.equal(db.rows.get(key),before.get(key))
+        db.rows.delete(key)
+        assert.equal((await v.read(id)).raw,i?prior:committed)
+        db.rows.set(key,before.get(key))
+      }
+    }
+  }
+})

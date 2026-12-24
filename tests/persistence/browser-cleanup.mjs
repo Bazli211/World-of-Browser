@@ -90,9 +90,10 @@ function install({openVault,encode,demo,tick,digest,check,until},name){
         v.hook=p=>{phase=p;if(p==='stage:before')attempts++}
         try{await s.save(s.world)}catch(e){failed=e.name}
         check(!failed||failed==='QuotaExceededError','Unexpected calibration error '+failed)
+        const stopped=phase
         const result=await view(v,id,!!failed)
         check(result.tick===(failed?202:203)&&attempts<=2,'Calibration changed verified tick')
-        return {attempts,phase,failed:failed??null,tick:result.tick,unused:result.unused}
+        return {attempts,phase:stopped,failed:failed??null,tick:result.tick,unused:result.unused}
       }
       return view(v,id)
     }
@@ -260,6 +261,11 @@ async function calibrate(chrome,dir,prior,current){
     for(const {kib,samples} of groups){
       const separated=samples[0].tick===203&&samples[1].tick===202&&samples[2].tick===203
       log('CALIBRATION',{kib,separated,samples})
+    }
+    // Test the observed admission regression independently of whether
+    // browser allocation permits a threshold separating the two versions.
+    for(const {kib,samples:[clean,old,next]} of groups){
+      if(clean.tick===203&&old.tick===203)assert.equal(next.tick,203,'Lost admission at '+kib+' KiB')
     }
   }finally{
     for(const server of servers)server.close()

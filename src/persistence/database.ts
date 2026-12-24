@@ -4,6 +4,7 @@
 type Rows=Map<string,string>
 type Apply<T>=(rows:Rows)=>T
 export interface Database{
+  separateReclaim?:boolean
   run<T>(prefix:string,write:boolean,apply:Apply<T>,catalogue?:boolean,quotaAbort?:()=>void):Promise<T>
   close():void
 }
@@ -63,6 +64,9 @@ export class MemoryStore implements Database {
 }
 
 export class IndexedStore implements Database {
+  // A combined IndexedDB delete and insertion can reserve more space than
+  // the same insertion alone. Commit proven displaced bytes before staging.
+  readonly separateReclaim=true
   name:string
   closed=false
   constructor(name:string){this.name=name}
