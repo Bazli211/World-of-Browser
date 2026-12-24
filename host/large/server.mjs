@@ -1,3 +1,4 @@
+import {entry} from './entry.mjs'
 import http from 'node:http'
 import https from 'node:https'
 import {gzipSync} from 'node:zlib'
@@ -20,7 +21,7 @@ function accepts(value=''){
   requireThat((q.identity??(q['*']===0?0:1))>0,406,'Use gzip or identity')
   return false
 }
-export function serve(room,{lan,address='127.0.0.1',tls,html='World of Browser · host preview'}={}){
+export function serve(room,{lan,address='127.0.0.1',tls,html=entry()}={}){
   requireThat(isIPv4(address)&&(lan?.address===address||tls||address==='127.0.0.1'))
   const server=tls?https.createServer(tls):http.createServer()
   server.requestTimeout=5000

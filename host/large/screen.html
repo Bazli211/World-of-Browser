@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>World of Browser · The frontier</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:18px 4vw;max-width:1150px;color:#eceadd;background:#091718;font:15px/1.45 system-ui,sans-serif}
+header,.line,nav{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+header{border-bottom:1px solid #355051;padding-bottom:13px}header b,.tag{font:bold 12px monospace;letter-spacing:.13em;text-transform:uppercase;color:#9fefd2}
+h1{font:normal 32px Georgia;margin:7px 0}h2{font:normal 22px Georgia;margin:4px 0}
+#status,#note{color:#f8ca81}#notice{color:#ffce91}small,footer,#stats,#coord{color:#b1c7c1;font:13px/1.7 monospace}
+main{display:grid;grid-template-columns:minmax(0,1fr) 245px;gap:24px;margin:18px 0}aside{border-left:1px solid #365353;padding-left:22px}
+button{font:600 14px system-ui;color:#e8f4ed;background:#173533;padding:10px 13px;border:1px solid #416461;border-radius:6px;cursor:pointer;touch-action:none;user-select:none;min-height:42px}
+button:hover,button:focus-visible{color:#12251e;background:#b5f2d7}button:disabled,fieldset:disabled button{opacity:.58}
+#burst{color:#192522;background:#edbc72}#attack{color:#09201d;background:#8de4bd}fieldset{padding:0;border:none;margin:0;min-width:0}
+canvas{width:100%;display:block;background:#071111;touch-action:none;outline:1px solid #395957;cursor:crosshair;border-radius:7px;margin:10px 0}
+progress{width:100%;accent-color:#89e7bd;height:11px}#actions,#routes,#kit{display:flex;gap:5px;flex-wrap:wrap;margin:10px 0}
+#actions button{flex:auto}#pad{display:grid;grid-template-columns:repeat(3,1fr);margin:12px auto;gap:5px;max-width:230px}#pad button{font-size:19px}
+#pad button:first-child{grid-column:2}#pad button:nth-child(2){grid-column:1}#pad button:last-child{grid-column:2}
+#note{min-height:23px}footer{padding:10px 0;border-top:1px solid #355051}summary{cursor:pointer;color:#9fefd2;padding:6px 0}
+@media(max-width:760px){body{padding:10px 12px}header{padding-bottom:7px}header b{font-size:10px}main{display:block;margin:6px 0}aside{border:0;padding:0}h1{font-size:24px}h2{font-size:19px}button{font-size:13px;padding:8px}#pad{grid-template-columns:repeat(4,1fr);max-width:none}#pad button:first-child,#pad button:nth-child(2),#pad button:last-child{grid-column:auto}#stats{line-height:1.35}#actions{margin:4px 0}canvas{max-height:47vh;max-width:47vh;margin:7px auto}}
+</style>
+<header><b>World of Browser &nbsp;/&nbsp; Frontier</b><span id="status" role="status">Synchronizing…</span><button hidden id="take">Take control</button></header>
+<div id="notice"></div>
+<fieldset id="controls" disabled>
+<main><section>
+<div class="line"><h1 id="name">The frontier</h1><button id="zoom">Zoom · Z</button></div>
+<div class="line"><span class="tag" id="coord"></span><small id="time">Waiting for room</small></div>
+<canvas width="560" height="336" aria-label="Local map. Click to walk or hunt, or use arrow keys."></canvas>
+<div id="actions"><button id="attack">Strike</button><button id="burst">Burst</button><button id="s0">1</button><button id="s1">2</button><button id="s2">3</button></div>
+<div id="note" aria-live="polite"></div>
+<div id="routes"></div>
+</section>
+<aside>
+<div class="line"><h2 id="hero">Traveller</h2><small id="hp"></small></div>
+<progress id="health" aria-label="Health" max="100" value="0"></progress><div id="stats"></div>
+<div id="pad"><button data-dir="0,-1" aria-label="Up">↑</button><button data-dir="-1,0" aria-label="Left">←</button><button data-dir="0,1" aria-label="Down">↓</button><button data-dir="1,0" aria-label="Right">→</button></div>
+<button id="trial">Challenge ruler</button>
+<details><summary>Camp &amp; training</summary><div id="kit"></div></details>
+</aside></main></fieldset>
+<footer>@ You &nbsp; + Traveller &nbsp; ◇ Gate &nbsp; E Howler &nbsp; · Trail<br>Walk with arrows or WASD. Hold Space to strike. B casts Burst. Select a creature to hunt. Gate buttons walk to nearby crossings.</footer>
+<script>/*client*/</script></html>
