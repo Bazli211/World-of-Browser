@@ -1,0 +1,137 @@
+import {mkdir,realpath,open,rename,unlink,stat,readFile} from 'node:fs/promises'
+import {join} from 'node:path'
+import {DatabaseSync} from 'node:sqlite'
+import {isDeepStrictEqual} from 'node:util'
+import {digest,encode,decode,FILE_LIMIT} from '../../src/persistence/codec.ts'
+import {ensure} from '../../src/regions.ts'
+import {Room,manifest,bindings} from './room.mjs'
+import {frontier} from './world.mjs'
+
+// The empty lock file contains no save data. Node's bundled SQLite supplies
+// a cross-process lock that the OS releases even after an unclean shutdown.
+function exclusive(dir){
+  const db=new DatabaseSync(join(dir,'.owner'))
+  try{db.exec('BEGIN EXCLUSIVE')}catch{db.close();throw Error('Room busy or lock unavailable')}
+  return ()=>db.close()
+}
+async function read(path,limit){
+  ensure((await stat(path)).size<=limit,'Oversized save')
+  return readFile(path,'utf8')
+}
+const same=(a,b)=>isDeepStrictEqual(a,b)
+let packs
+function compatible(w){
+  if(!packs){
+    const example=frontier(21,128)
+    packs=[example.content,example.addons,example.regions.map(r=>r.pack)]
+  }
+  ensure(same(packs,[w.content,w.addons,w.regions.map(r=>r.pack)]),'Incompatible room content')
+  return bindings(w)
+}
+async function inspect(path,slot){
+  const raw=await read(path,2*FILE_LIMIT+4096)
+  const {meta,body,sum}=JSON.parse(raw)
+  ensure(JSON.stringify({meta,body,sum})===raw&&meta.format==='wob-room-1'&&meta.manifest===manifest&&
+    Number.isSafeInteger(meta.generation)&&meta.generation>0&&meta.generation%2===slot&&
+    /^[A-Za-z0-9_-]{24}$/.test(meta.room)&&sum===await digest(JSON.stringify(meta)+body),'Invalid room generation')
+  const w=await decode(body)
+  ensure(meta.world===w.worldId&&meta.tick===w.tick&&same(meta.seats,compatible(w)),'Room binding mismatch')
+  return {meta,w,slot}
+}
+async function flush(path,text,hook){
+  const file=await open(path,'wx',0o600)
+  try{
+    await file.writeFile(text)
+    hook?.('written')
+    await file.sync()
+  }finally{await file.close()}
+}
+async function directorySync(dir){
+  if(process.platform==='win32')return
+  const d=await open(dir,'r')
+  try{await d.sync()}finally{await d.close()}
+}
+export async function openVault(path,{create=frontier,restore,hook=()=>{}}={}){
+  await mkdir(path,{recursive:true,mode:0o700})
+  const dir=await realpath(path),release=await exclusive(dir)
+  const files=[0,1].map(i=>join(dir,'generation-'+i+'.json')),temp=join(dir,'.generation.tmp')
+  try{
+    const valid=[]
+    let damaged=false
+    for(const [i,file] of files.entries()){
+      try{valid.push(await inspect(file,i))}
+      catch(e){
+        if(e.code==='ENOENT')continue
+        if(e.code)throw e
+        damaged=true
+      }
+    }
+    valid.sort((a,b)=>b.meta.generation-a.meta.generation)
+    const latest=valid[0]
+    if(valid.length===2)ensure(valid[1].meta.room===latest.meta.room&&valid[1].meta.world===latest.meta.world&&
+      valid[1].meta.tick<=latest.meta.tick&&valid[1].meta.generation+1===latest.meta.generation,'Conflicting room generations')
+    const staged=await stat(temp).catch(e=>{if(e.code!=='ENOENT')throw e})
+    ensure(latest||(!damaged&&!staged),'No verified generation. Preserve this folder and restore a portable export into an empty room.')
+    ensure(!restore||!latest,'Restore only into a new room directory')
+    const w=latest?.w??(restore?await decode(await read(restore,FILE_LIMIT)):create())
+    compatible(w)
+    const room=new Room(w,latest?.meta.room)
+    let generation=latest?.meta.generation??0,busy=null,queued=false,closed=false
+    room.durable=latest?.meta.tick??null
+    if(latest)room.notice=(damaged||staged||valid.length===1&&generation>1?'Recovery · possible rollback to ':'Restart · restored ')+w.tick
+    async function publish(){
+      // encode() detaches the entire simulation before its first await.
+      const meta={format:'wob-room-1',manifest,room:room.id,world:w.worldId,seats:bindings(w),tick:w.tick,generation:generation+1}
+      const body=await encode(w),sum=await digest(JSON.stringify(meta)+body)
+      const slot=meta.generation%2
+      const text=JSON.stringify({meta,body,sum})
+      await unlink(temp).catch(e=>{if(e.code!=='ENOENT')throw e})
+      hook('captured')
+      await flush(temp,text,hook)
+      hook('flushed')
+      ensure(same((await inspect(temp,slot)).meta,meta))
+      hook('verified')
+      await rename(temp,files[slot])
+      hook('published')
+      await directorySync(dir)
+      ensure(same((await inspect(files[slot],slot)).meta,meta))
+      hook('confirmed')
+      generation=meta.generation
+      room.durable=meta.tick
+    }
+    function save(){
+      ensure(!closed)
+      if(busy){queued=true;return busy}
+      busy=(async()=>{
+        try{
+          do{queued=false;await publish()}while(queued&&room.durable!==w.tick)
+          if(room.pause?.startsWith('Save'))room.pause=''
+          return true
+        }catch{
+          room.pause='Save paused. Host can retry or export.'
+          return false
+        }finally{busy=null}
+      })()
+      return busy
+    }
+    if(!latest)ensure(await save(),'Initial save failed. Preserve this directory.')
+    return {room,save,
+      step(now){
+        const committed=room.step(now)
+        if(committed&&w.tick%50===0)void save()
+        return committed
+      },
+      async exportTo(file){
+        const raw=await encode(w)
+        await decode(raw)
+        await flush(file,raw)
+      },
+      async close(final=true){
+        ensure(!closed)
+        const ok=final?await save():await busy
+        closed=true
+        await release()
+        return ok!==false
+      }}
+  }catch(e){await release();throw e}
+}

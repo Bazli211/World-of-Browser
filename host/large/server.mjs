@@ -6,8 +6,9 @@ import {pathToFileURL} from 'node:url'
 import {isIPv4} from 'node:net'
 import {allowedLanRequest,selectLan} from '../lan.mjs'
 import {requireThat} from './schema.mjs'
-import {Room} from './room.mjs'
-import {frontier} from './world.mjs'
+import {openVault} from './vault.mjs'
+import {createInterface} from 'node:readline'
+import {once} from 'node:events'
 
 function accepts(value=''){
   const q={}
@@ -77,15 +78,60 @@ async function main(){
   const address=lan?.address||env.WOB_HOST||'127.0.0.1',port=Number(env.WOB_PORT||8787)
   requireThat(Number.isInteger(port)&&port>0&&port<=65535)
   requireThat(process.stdout.isTTY,400,'Run in a private terminal for invitation links.')
-  const room=new Room(frontier())
+  const vault=await openVault(env.WOB_ROOM||'.wob-large',{restore:env.WOB_RESTORE})
+  const {room}=vault
   const server=serve(room,{address,tls,lan})
   server.listen(port,address,()=>{
     if(lan)console.warn('Plain HTTP exposes play and invitations. Authorized, trusted private test network only.')
     const origin=(tls?'https://':'http://')+address+':'+port
     console.log('Private room · Ctrl+C to stop. Keep the links private.')
     room.seats.forEach((s,i)=>process.stdout.write((i?'Friend':'Host')+'  '+origin+'/#'+s.token+'\n'))
-    setInterval(()=>room.step(),100)
+    console.log(room.notice||'Ready at tick '+room.durable,'· commands: save, retry, export, stop')
+    const cli=createInterface({input:process.stdin,output:process.stdout})
+    let stopping=false,closing=false
+    const timer=setInterval(()=>{
+      try{vault.step()}catch{room.pause='Simulation paused. Host can export.'}
+    },100)
+    async function stop(){
+      if(stopping)return
+      stopping=true
+      closing=true
+      clearInterval(timer)
+      room.pause='Closing room'
+      server.close()
+      server.closeAllConnections()
+      if(!await vault.save()){
+        console.error('Save failed. Retry or export before stopping. Type discard to exit without saving.')
+        stopping=false
+        return
+      }
+      cli.close()
+      await vault.close(false)
+      console.log('Saved tick',room.durable)
+    }
+    for(const signal of ['SIGTERM','SIGINT'])process.on(signal,stop)
+    cli.on('SIGINT',stop)
+    cli.on('line',async line=>{
+      if(stopping)return
+      try{
+        if(line==='stop')return stop()
+        if(line==='discard'&&closing){
+          cli.close()
+          await vault.close(false)
+        }
+        if(line==='retry'||line==='save'){
+          if(line==='retry'&&room.pause?.startsWith('Terrain')){room.pause='';room.retries=0}
+          console.log(await vault.save()?'Saved tick '+room.durable:'Save failed · retry or export')
+        }
+        if(line==='export'){
+          const file='basin-'+Date.now()+'.wob.json'
+          await vault.exportTo(file)
+          console.log('Portable backup',file)
+        }
+      }catch(e){console.error(e.message)}
+    })
   })
+  try{await once(server,'listening')}catch(e){await vault.close(false);throw e}
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)
   main().catch(e=>{console.error(e.message);process.exitCode=1})
