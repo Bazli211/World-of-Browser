@@ -613,7 +613,7 @@ function monster(w:World,r:Region,b:Beast,fx:Effect[],actors:Hero[]) {
     if(victim.hp<=0) {
       victim.falls++;victim.hp=maxHP(victim)
       const home=camp(r,victim.homeCamp)
-      if(ground(r))ensure(landing(r,home))
+      if(ground(r))ensure(fixedLanding(r,home))
       move(victim,home)
       announce(w,victim.name+' fell in battle and recovered at camp.')
     }

@@ -51,3 +51,10 @@ export function due(scene,closed=3){
   assert.deepEqual([r.clock,boss.spawn,boss.hp],[deadline-1,deadline,0])
   return deadline
 }
+
+export function ambush({w,r,h,site,bridges},closed=3){
+  Object.assign(h,{regionId:r.id,x:74,y:site.y,hp:1})
+  arrive(w,h)
+  Object.assign(r.beasts[0],{x:75,y:site.y,hp:1,spawn:0,move:0,strike:0})
+  closeCrossings(w,r,bridges.slice(0,closed))
+}
