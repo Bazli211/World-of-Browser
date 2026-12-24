@@ -8,6 +8,7 @@ import { changes, restoreChanges } from './surface.ts'
 import { stageRegion, closeCrossings } from '../generated.ts'
 import { validateGenerated } from './validate.ts'
 import { validateIntent } from './intent.ts'
+import { validateSimulation } from './simulation.ts'
 
 export const FILE_LIMIT=9000000
 const utf8=new TextEncoder()
@@ -149,6 +150,7 @@ export async function decode(raw:string,options:LoadOptions={}):Promise<World>{
     stage.commit()
   }
   validateGenerated(w)
+  validateSimulation(w)
   for(const [i,plan] of plans.entries())if(plan?.parts.length){
     const r=w.regions[i]
     const closed=restoreChanges(w,r,plan.terrain,plan.parts)
