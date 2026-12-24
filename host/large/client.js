@@ -67,6 +67,11 @@ function buttons(id,list,act){
     return b
   }))
 }
+function slotInfo(i){
+  const build=state.view.self.build,node=build.slots[i]
+  const remaining=node?(build.ready[node]??0)-state.tick:0
+  return {node,remaining,enabled:!!node&&remaining<=0}
+}
 function render(next){
   const v=next.view,h=v.entities['h'+v.self.id],a=v.self
   if(state?.view.ctx!==v.ctx){
@@ -85,15 +90,14 @@ function render(next){
   el('health').max=h.cap;el('health').value=h.hp
   text('note',message);text('notice',next.notice)
   el('trial').disabled=!a.trial
-  function cool(id,label,t){
-    el(id).disabled=t>0
+  function cool(id,label,t,enabled=t<=0){
+    el(id).disabled=!enabled
     text(id,label+(t>0?' '+(t/10).toFixed(1):''))
   }
   cool('burst','Burst',v.area.arena?v.pulse-v.age:a.burst-next.tick)
   for(let i=0;i<3;i++){
-    const node=a.build.slots[i]
-    cool('s'+i,node?node.split(':').at(-1):'—',(a.build.ready[node]??0)-next.tick)
-    if(!node)el('s'+i).disabled=true
+    const {node,remaining,enabled}=slotInfo(i)
+    cool('s'+i,node?node.split(':').at(-1):'—',remaining,enabled)
   }
   const routes=(v.gates??[]).map(g=>['To '+g.to.split(':').at(-1),g.to])
   for(const [id,o] of Object.entries(v.entities))if(o.glyph==='E')routes.push(['Hunt '+o.name,{prey:+id.slice(1),life:o.life}])
@@ -108,7 +112,11 @@ function zoom(){z=(z+1)%3;draw()}
 el('zoom').onclick=zoom
 el('trial').onclick=()=>once('trial')
 el('burst').onclick=()=>once('burst')
-function castSlot(i){if(active())once('cast:'+i+':'+state.view.self.build.slots[i])}
+function castSlot(i){
+  if(!state||!active()||!Number.isInteger(i)||i<0||i>=3)return
+  const {node,enabled}=slotInfo(i)
+  if(enabled&&!el('s'+i).disabled)once('cast:'+i+':'+node)
+}
 for(let i=0;i<3;i++)el('s'+i).onclick=()=>castSlot(i)
 map.onpointerdown=aim
 function hold(b,fn){
