@@ -14,6 +14,7 @@ import { plan, arrive } from './exploration.ts'
 import type { Exploration } from './exploration.ts'
 import { challenge, fight, duelFor } from './arena.ts'
 import type { Duel } from './arena.ts'
+import type {Trip} from './expeditions.ts'
 import type { XY, RegionMap, Pack } from './regions.ts'
 
 export const HZ=10
@@ -24,7 +25,7 @@ export type Hero=XY & {
   id:number, name:string, race:number, faction:number, affinity:number, mode:Mode, owned:boolean,
   level:number, xp:number, kills:number, points:number, power:number, guard:number, hp:number,
   move:number, cooldown:number, burst:number, trial:number, wins:number, falls:number, face:number,
-  build:Build,homeCamp:number,skill:string,life:Life,regionId:string, exploration:Exploration, persona:string, journey:string, nextTrip:number, visits:number,
+  trip?:Trip,build:Build,homeCamp:number,skill:string,life:Life,regionId:string, exploration:Exploration, persona:string, journey:string, nextTrip:number, visits:number,
   mastery:number, path:string, ore:number, gold:number, potions:number, blade:number, renown:number,
   contract:null|{place:string,progress:number}, memories:string[]
 }
@@ -401,6 +402,8 @@ function brain(w:World,r:Region,h:Hero):Action{
   const ruler=w.heroes[w.crowns[h.faction]-1]
   if(ready(w,h)&&r.clock%50===h.id&&(!ruler||willing(w,h,ruler)))trial(w,h)
   if(duelFor(w,h))return {}
+  const travel=ground(r)?.navigate?.(w,r,h)
+  if(travel)return travel
   if(w.tick>=h.nextTrip&&!h.journey&&w.regions.length>1)plan(w,h)
   if(h.journey)return {travel:h.journey,attack:true}
   const goal=ground(r)?.objective

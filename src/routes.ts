@@ -1,0 +1,110 @@
+// Generated regions only. A graph vertex is a page-local four-neighbor
+// component. A crossing joins the two specific labels at an open seam.
+import {labelPage} from './ground.ts'
+import {ensure,inside} from './regions.ts'
+import type {XY} from './regions.ts'
+
+type Source=(cx:number,cy:number)=>Uint8Array|undefined
+export function routes(width:number,height:number,page:Source){
+  const cols=Math.ceil(width/32),rows=Math.ceil(height/32)
+  const faces:Uint16Array[]=[]
+  const dx=[1,-1,0,0],dy=[0,0,1,-1]
+  const stride=[1,-1,cols,-cols]
+  const pageId=(q:XY)=>(q.y>>5)*cols+(q.x>>5)
+  const cell=(q:XY)=>32*(q.y&31)+(q.x&31)
+  const vertex=(id:number,label:number)=>id*1024+label-1
+  const stats={searches:0,expanded:0,local:0,loads:0,peakGraph:0,peakLocal:0}
+  // Store just the faces. Reconstruct interiors on demand from the pinned
+  // page source. Cache contents influence work only, never tie breaking.
+  const interiors=new Map<number,Uint16Array>()
+  const fields=new Map<number,Map<number,number>>()
+  const queue=new Uint16Array(1024),first=new Int16Array(1024)
+  function put<T>(cache:Map<number,T>,key:number,value:T){
+    if(cache.size>=8)cache.delete(cache.keys().next().value!)
+    cache.set(key,value)
+    return value
+  }
+  function observe(id:number,labels:Uint16Array){
+    const sides=new Uint16Array(128)
+    for(let i=0;i<32;i++){
+      sides[i]=labels[32*i+31];sides[32+i]=labels[32*i]
+      sides[64+i]=labels[992+i];sides[96+i]=labels[i]
+    }
+    faces[id]=sides
+  }
+  function interior(id:number){
+    const warm=interiors.get(id)
+    if(warm)return warm
+    const cx=id%cols,cy=Math.floor(id/cols),b=page(cx,cy)
+    ensure(b,'Route page unavailable')
+    const labels=new Uint16Array(1024)
+    labelPage(b,Math.min(32,width-cx*32),Math.min(32,height-cy*32),labels,queue)
+    stats.loads++
+    return put(interiors,id,labels)
+  }
+  function across(id:number,d:number,i:number){
+    if(d===0&&id%cols===cols-1||d===1&&id%cols===0)return -1
+    const other=id+stride[d]
+    const label=faces[other]?.[32*(d^1)+i]
+    return label?vertex(other,label):-1
+  }
+  // Reverse BFS gives each group a strictly decreasing distance to the
+  // destination. Multiple legal doors to the next group remain available.
+  function distances(target:number){
+    const cached=fields.get(target)
+    if(cached)return cached
+    stats.searches++
+    const hops=new Map([[target,0]])
+    for(const [node,n] of hops){
+      const id=node>>10,label=(node&1023)+1
+      const face=faces[id]
+      for(let i=0;i<128;i++)if(face[i]===label){
+        const j=across(id,i>>5,i&31)
+        if(j<0||hops.has(j))continue
+        if(hops.size>=4096)return
+        hops.set(j,n+1)
+      }
+    }
+    stats.expanded+=hops.size
+    stats.peakGraph=Math.max(stats.peakGraph,hops.size)
+    return put(fields,target,hops)
+  }
+  function step(from:XY,to:XY,blocked?:(q:XY)=>boolean){
+    const grid={width,height,terrain:[]}
+    if(!inside(grid,from)||!inside(grid,to)||from.x===to.x&&from.y===to.y)return
+    const id=pageId(from),goal=pageId(to),start=cell(from),end=cell(to)
+    const labels=interior(id),dest=interior(goal)[end]
+    if(!labels[start]||!dest)return
+    const here=vertex(id,labels[start]),there=vertex(goal,dest)
+    const hops=here===there?undefined:distances(there)
+    const n=here===there?0:hops?.get(here)
+    if(n===undefined)return
+    const x0=from.x&~31,y0=from.y&~31
+    const point=(d:number)=>({x:from.x+dx[d],y:from.y+dy[d]})
+    first.fill(-1)
+    first[start]=4;queue[0]=start
+    let tail=1
+    for(let k=0;k<tail;k++){
+      stats.local++
+      stats.peakLocal=Math.max(stats.peakLocal,k+1)
+      const i=queue[k],u=i&31,v=i>>5
+      for(let d=0;d<4;d++){
+        const x=u+dx[d],y=v+dy[d],j=32*y+x
+        const exit=x<0||y<0||x>=32||y>=32
+        if(exit){
+          if(!n||hops?.get(across(id,d,d<2?v:u))!==n-1)continue
+        }else if(first[j]!==-1||!labels[j])continue
+        if(blocked?.({x:x0+x,y:y0+y}))continue
+        const dir=i===start?d:first[i]
+        if(exit||!n&&j===end)return point(dir)
+        first[j]=dir
+        queue[tail++]=j
+      }
+    }
+  }
+  return {observe,step,stats,evict(){interiors.clear();fields.clear()},
+    get footprint(){
+      return {pages:interiors.size,fields:fields.size,vertices:[...fields.values()].reduce((a,b)=>a+b.size,0),
+        buffers:faces.length*256+interiors.size*2048+4096}
+    }}
+}

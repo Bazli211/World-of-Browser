@@ -1927,6 +1927,8 @@ if(!command(w,h,'forge')&&!h.potions)command(w,h,'buy')
 const ruler=w.heroes[w.crowns[h.faction]-1]
 if(ready(w,h)&&r.clock%50===h.id&&(!ruler||willing(w,h,ruler)))trial(w,h)
 if(duelFor(w,h))return {}
+const travel=ground(r)?.navigate?.(w,r,h)
+if(travel)return travel
 if(w.tick>=h.nextTrip&&!h.journey&&w.regions.length>1)plan(w,h)
 if(h.journey)return {travel:h.journey,attack:true}
 const goal=ground(r)?.objective

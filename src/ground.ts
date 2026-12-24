@@ -10,8 +10,35 @@ type Edge={sides:Uint16Array,names:Uint32Array}
 const WALL=-1
 const unavailable=()=>{throw Error('Connectivity unavailable')}
 
+export function labelPage(bytes:Uint8Array,width:number,height:number,labels:Uint16Array,todo:Uint16Array){
+  ensure(bytes instanceof Uint8Array&&bytes.length===1024,'Malformed page')
+  labels.fill(0)
+  let top=0,name=0
+  function visit(i:number){
+    if(labels[i])return
+    const b=bytes[i]
+    if(b===35||b===79||b===126)return
+    ensure(b===46||b===44||b===58||b===61,'Malformed terrain')
+    labels[i]=name;todo[top++]=i
+  }
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+    const k=y*32+x
+    if(labels[k])continue
+    name=k+1
+    visit(k)
+    while(top){
+      const i=todo[--top]
+      if(i%32)visit(i-1)
+      if(i%32+1<width)visit(i+1)
+      if(i>=32)visit(i-32)
+      if((i>>5)+1<height)visit(i+32)
+    }
+  }
+}
+
 export function prepareGround(p:Plan,version:number,entry:XY,required:readonly XY[],source:Source,
-  read:(x:number,y:number)=>string|undefined,mode:Mode='sparse',order?:number[]){
+  read:(x:number,y:number)=>string|undefined,mode:Mode='sparse',order?:number[],
+  observe?:(id:number,labels:Uint16Array)=>void){
   const {width:w,height:h}=p
   ensure([w,h].every(v=>Number.isInteger(v)&&v>0&&v<=1000)&&inside(p,entry)&&required.every(q=>inside(p,q)))
   ensure([version,p.version,p.seed].every(v=>Number.isSafeInteger(v)&&v>=0))
@@ -55,37 +82,13 @@ export function prepareGround(p:Plan,version:number,entry:XY,required:readonly X
     if(rank.get(a)===rank.get(b))rank.set(a,rank.get(a)!+1)
     minimum.set(a,Math.min(minimum.get(a)!,minimum.get(b)!))
   }
-  function label(bytes:Uint8Array,width:number,height:number){
-    ensure(bytes instanceof Uint8Array&&bytes.length===1024,'Malformed page')
-    labels.fill(0)
-    let top=0,name=0
-    function visit(i:number){
-      if(labels[i])return
-      const b=bytes[i]
-      if(b===35||b===79||b===126)return
-      ensure(b===46||b===44||b===58||b===61,'Malformed terrain')
-      labels[i]=name;todo[top++]=i
-    }
-    for(let y=0;y<height;y++)for(let x=0;x<width;x++){
-      const k=y*32+x
-      if(labels[k])continue
-      name=k+1
-      visit(k)
-      while(top){
-        const i=todo[--top]
-        if(i%32)visit(i-1)
-        if(i%32+1<width)visit(i+1)
-        if(i>=32)visit(i-32)
-        if((i>>5)+1<height)visit(i+32)
-      }
-    }
-  }
   function process(id:number,bytes:Uint8Array){
     const cx=id%cols,cy=Math.floor(id/cols),x0=cx*32,y0=cy*32
     const width=Math.min(32,w-x0),height=Math.min(32,h-y0)
-    label(bytes,width,height)
+    labelPage(bytes,width,height,labels,todo)
     const world=(i:number)=>(y0+(i>>5))*w+x0+i%32
     if(cursor<count){
+      observe?.(id,labels)
       // Only the local groups touching a seam need a union node.
       const sidesHere=new Uint16Array(128),names=[0]
       const boundary=new Map<number,number>()
@@ -171,7 +174,7 @@ export function prepareGround(p:Plan,version:number,entry:XY,required:readonly X
         const bytes=source(cx,cy)
         if(!bytes)return unavailable()
         hot=-1
-        label(bytes,Math.min(32,w-cx*32),Math.min(32,h-cy*32))
+        labelPage(bytes,Math.min(32,w-cx*32),Math.min(32,h-cy*32),labels,todo)
         hot=id
       }
       if(!labels[i])return WALL

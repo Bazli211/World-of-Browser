@@ -1,5 +1,7 @@
 // Test entry point only. Loading owns a detached candidate until commit.
 // The caller pauses the world while loading and presents status between slices.
+import {navigate} from './expeditions.ts'
+import {routes} from './routes.ts'
 import {prepareGround} from './ground.ts'
 import {populate} from './engine.ts'
 import {bossesIn,newBoss} from './extensions.ts'
@@ -45,7 +47,7 @@ function checkActions(w:World,old:Region,r:Region){
 }
 
 export function stageRegion(w:World,old:Region,terrain:{
-  id?:string,seed:number,version:number,revision:number,width:number,height:number,
+  routing?:boolean,id?:string,seed:number,version:number,revision:number,width:number,height:number,
   entry:XY,sites:readonly XY[],objective?:XY,page:(x:number,y:number)=>Uint8Array|undefined,
   read:(x:number,y:number)=>string|undefined
 },initial=false){
@@ -63,7 +65,8 @@ export function stageRegion(w:World,old:Region,terrain:{
   const required=[...sites,...spec(r).camps,...gates(w.regions,r.id),...defs,
     ...residents,...(initial?bosses:r.beasts).filter(b=>!b.spawn)]
   const reserved=new Set<number>()
-  const index=Object.assign(prepareGround({id:r.id,width,height,version,seed},revision,entry,required,page,read),{reserved})
+  const router=(terrain.routing??version===2)?routes(width,height,page):undefined
+  const index=Object.assign(prepareGround({id:r.id,width,height,version,seed},revision,entry,required,page,read,'sparse',undefined,router?.observe),{reserved,router,navigate:router?navigate:undefined})
   if(terrain.objective)Object.assign(index,{objective:{...terrain.objective}})
   r[reader]=Object.assign((x:number,y:number)=>read(x,y),{ground:index})
   let failed=false
