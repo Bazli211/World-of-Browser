@@ -10,6 +10,7 @@ import {join} from 'node:path'
 import {setTimeout as sleep} from 'node:timers/promises'
 import {pathToFileURL} from 'node:url'
 import {build} from '../../tools/persistence/build.mjs'
+import {recovery} from './browser-recovery.mjs'
 import {decode} from '../../src/persistence/codec.ts'
 import expected from './frozen/expected.json' with {type:'json'}
 
@@ -89,7 +90,7 @@ async function chrome(profile,run){
       const {nodeId}=await invoke('DOM.querySelector',{nodeId:root.nodeId,selector:'#data'})
       await invoke('DOM.setFileInputFiles',{nodeId,files:[path]})
     }
-    return {run,choose,close:()=>call('Target.closeTarget',{targetId})}
+    return {run,choose,invoke,close:()=>call('Target.closeTarget',{targetId})}
   }
   try{
     const {product}=await call('Browser.getVersion')
@@ -312,6 +313,7 @@ try{
   server.listen(0,'127.0.0.1')
   await once(server,'listening')
   const origins={file:pathToFileURL(html).href,http:'http://127.0.0.1:'+server.address().port+'/'}
+  await recovery(chrome,dir,origins.http)
   for(const [origin,url] of Object.entries(origins)){
     const profile=join(dir,origin)
     let records
