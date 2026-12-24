@@ -128,7 +128,13 @@ try{
       if(!boss.spawn||i<0)return
       if(!dropped.has(i)){
         dropped.add(i)
-        res.end=()=>{if(i===1)res.destroy();else setTimeout(()=>res.destroy(),650)}
+        // A connection closed before response headers can be retried by the
+        // browser itself. Deliver the header and only half the declared body.
+        res.end=body=>{
+          console.log('F6 truncating',i,body.length)
+          res.write(body.subarray(0,body.length>>1))
+          setTimeout(()=>res.destroy(),i===1?60:760)
+        }
       }
     })
     const exchange=room.exchange.bind(room)
