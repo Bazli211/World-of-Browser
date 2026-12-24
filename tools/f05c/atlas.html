@@ -121,7 +121,12 @@ map.onclick=e=>{
   const r=map.getBoundingClientRect()
   x=Math.min(999,Math.max(0,Math.floor((e.clientX-r.left)*1000/r.width)))
   y=Math.min(999,Math.max(0,Math.floor((e.clientY-r.top)*1000/r.height)))
-  const near=current.p.sites.find(s=>Math.hypot(x-s.x,y-s.y)<=7)
+  // Strict improvement preserves declaration order at equal distances.
+  let near,best=50
+  for(const s of current.p.sites){
+    const d=(x-s.x)**2+(y-s.y)**2
+    if(d<best){best=d;near=s}
+  }
   if(near){x=near.x;y=near.y}
   render()
 }
