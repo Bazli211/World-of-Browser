@@ -60,7 +60,17 @@ async function abandoned(rows:Rows,id:string,slot:number,basis:string){
   if(then!==basis||!Array.isArray(owned)||owned.length>refs.length)return keys
   for(const i of owned){
     if(!Number.isInteger(i)||i<0||i>=refs.length)return new Set<string>()
+    if(!validId(refs[i].slice((id+'/body/').length)))return new Set<string>()
     keys.add(refs[i])
+  }
+  // A reference wins over a conflicting ownership claim, even if a
+  // different body is missing. Unreadable headers are bound by basis.
+  for(const slot of [0,1]){
+    const raw=rows.get(rootKey(id,slot))
+    if(!raw)continue
+    let refs
+    try{refs=JSON.parse(raw)?.refs}catch{continue}
+    if(Array.isArray(refs))for(const key of refs)keys.delete(key)
   }
   return keys
 }
@@ -269,7 +279,7 @@ export class Vault {
     const head=json({id,epoch,serial,hash:root.hash})
     const writes=refs.filter(ref=>!before.has(ref)).length
     const retire=new Set<string>()
-    let stagedRoot=root
+    let stagedRoot:Root|Stage=root
     if(s.root){
       const basis=await basisOf(before,id)
       const previous=await abandoned(before,id,slot,basis)
@@ -291,7 +301,10 @@ export class Vault {
     }))
     const {staged,world}=await this.phase('verify',id,async()=>{
       const staged=await this.snapshot(id)
-      if(s.root)fence(staged,id,s)
+      if(s.root){
+        fence(staged,id,s)
+        check('basis' in stagedRoot&&await basisOf(staged,id)===stagedRoot.basis)
+      }
       const candidate=await physical(staged,id,slot,stage)
       check(candidate?.root.hash===stagedRoot.hash,'Incomplete staging')
       const world=await decode(candidate!.raw,options)

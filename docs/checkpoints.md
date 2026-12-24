@@ -16,8 +16,18 @@ The `records` store contains a small catalogue under `@`. Every instance owns a 
 
 Each root binds its instance, slot, increasing serial, schema, ordered physical body references and portable manifest to a checksum. The head records an epoch, serial and root hash. Publication alternates between two slots. A new checkpoint can advance the serial at the same simulation tick. A higher serial wins even if the two ticks match. Epochs, slots, serials and physical keys are absent from portable exports.
 
+### What survives an interruption
+
+The two generations share byte-identical bodies. Loss of one shared geography or terrain record can invalidate **both**. Keep a portable JSON export outside the browser profile. If neither slot loads, preserve the damaged instance and import the backup as a new local copy. Confirm its tick and export it again before changing devices.
+
+An interrupted save may leave one pending stage. The staged header includes the indices of allocations exclusive to this attempt and a digest of both exact root headers, including missing or truncated headers. The stage checksum covers both fields. A retry may inherit these allocations, even after a takeover. A committed reference in either readable header takes precedence. The stage and its proof disappear atomically at publication. The stored roots and exported format are unchanged.
+
+A legacy or damaged stage, a changed pair of headers, or an invalid allocation claim cannot authorize early deletion. Keep uncertain bodies until a replacement has been verified. Older abandoned bodies may already consume the remaining quota. Export unsaved progress first, free space outside this instance, reopen the last verified copy and retry or import the export into a fresh profile. Avoid clearing browser storage until an independent copy has been tested. Checksums detect accidental corruption and provide no protection from a malicious local writer.
+
+### Transaction order
+
 1. Snapshot before yielding. A pending write can be replaced by a newer snapshot. Its callers receive the exact verified tick that reached storage. Byte-identical bodies reuse their immutable keys. Every changed body receives a new key.
-2. Write staging and changed bodies in one short transaction. After completion, reread the staged bytes, check every digest and reconstruct a detached world. Hashing and terrain work occur outside IndexedDB transactions.
+2. Compare the complete snapshot and atomically replace staging, remove proven superseded allocations and write changed bodies in one short transaction. After completion, reread the staged bytes, check every digest and reconstruct a detached world. Hashing and terrain work occur outside IndexedDB transactions.
 3. Compare the staged snapshot, roots and head, including the writer epoch and serial, inside a single write transaction. Publish the alternate root, replace the head and delete the staging pointer atomically. Never advance on individual request success.
 4. Reopen and inspect both slots before acknowledging the save. If a completion signal is lost, accept only the exact intended root. Interrupted readback leaves the previous verified tick on screen until the instance is reopened.
 5. After verification, compact only if the instance remains unchanged and no new stage exists. Both roots retain every shared body. The next successful publication retries delayed cleanup. A stopped writer can leave staging bytes until then. A failed import attempts to remove its unlisted namespace after verifying its identity. Abrupt process termination before cleanup can still leave unlisted data. If a startup write probe reports insufficient quota, the page opens readable copies for export without acquiring a writer. No automatic expiry deletes a suspended writer's work.
