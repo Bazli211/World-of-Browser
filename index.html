@@ -274,6 +274,10 @@ const open=(r ,p )=>inside(r,p)&&walk(r,p.x,p.y)
 const ground=(r )=>r[reader]?.ground
 const reachable=(r ,to ,from )=>ground(r)?.same(to,from)??true
 const landing=(r ,to )=>open(r,to)&&reachable(r,to)
+function fixedLanding(r ,to ){
+const index=ground(r)
+return open(r,to)&&(!index||(index.staticSame??index.same)(to))
+}
 const clear=(r ,p )=>!'#O'.includes(tile(r,p))
 function live(r ,p ,radius=0){
 if(p&&!inside(r,p))return []
@@ -419,7 +423,7 @@ const allowed=new Set([...base.beasts,...d.species].map(b=>b.id))
 ensure(d.pool.every(id=>allowed.has(id)),'Missing creature definition.')
 }
 
-return {data,bundled,VALE,BASE,MAX_REGIONS,reader,spec,species,camp,dist,inside,key,tile,open,ground,reachable,landing,clear,live,occupant,quarry,neighbours,flood,nextStep,gates,ensure,validateTerrain,connected,only,bounded,label,namespace,catalogue,validatePack}
+return {data,bundled,VALE,BASE,MAX_REGIONS,reader,spec,species,camp,dist,inside,key,tile,open,ground,reachable,landing,fixedLanding,clear,live,occupant,quarry,neighbours,flood,nextStep,gates,ensure,validateTerrain,connected,only,bounded,label,namespace,catalogue,validatePack}
 })();
 modules.skills = (() => {
 
