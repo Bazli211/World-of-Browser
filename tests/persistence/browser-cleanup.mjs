@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readFileSync,existsSync} from 'node:fs'
 import {join} from 'node:path'
+import {createServer} from 'node:http'
+import {once} from 'node:events'
 import {setTimeout as delay} from 'node:timers/promises'
 import {decode} from '../../src/persistence/codec.ts'
 
@@ -84,13 +86,13 @@ function install({openVault,encode,demo,tick,digest,check,until},name){
       const v=await open(),s=await v.takeover(id)
       tick(s.world)
       window.limited=async()=>{
-        let attempts=0,failed
-        v.hook=p=>{if(p==='stage:before')attempts++}
+        let attempts=0,failed,phase
+        v.hook=p=>{phase=p;if(p==='stage:before')attempts++}
         try{await s.save(s.world)}catch(e){failed=e.name}
         check(!failed||failed==='QuotaExceededError','Unexpected calibration error '+failed)
         const result=await view(v,id,!!failed)
         check(result.tick===(failed?202:203)&&attempts<=2,'Calibration changed verified tick')
-        return {attempts,failed:failed??null,tick:result.tick}
+        return {attempts,phase,failed:failed??null,tick:result.tick,unused:result.unused}
       }
       return view(v,id)
     }
@@ -212,29 +214,56 @@ async function refusal(tab,call,url,dir,html){
   return {id,state,bytes:bytes.toString()}
 }
 
-// Browser storage includes journals and allocator effects. Attempt a common
-// physical threshold with three independent profiles and report overlap honestly.
+// Give each limit a fresh origin so no trial inherits another trial's
+// journal, stage or quota allowance. The same port serves all three profiles
+// in a matched group. Keep the CDP sessions open during quota expiry.
 async function calibrate(chrome,dir,prior,current){
-  const ready=Promise.withResolvers(),samples=[]
-  ready.promise.catch(()=>{})
-  const jobs=[prior,prior,current].map((build,i)=>chrome(join(dir,'cap'+i),async tab=>{
-    const [a,b]=await tabs(tab,build.url,build.html,'calibration')
-    const id=await a.run((_,dirty)=>window.lab.create(dirty?'receipt:after':null),i!==0)
-    if(i)await transfer(a,b,id)
-    else await b.run((_,id)=>window.lab.inspect(id,true),id)
-    const before=await b.run((_,id)=>window.lab.prepare(id),id)
-    const origin=new URL(build.url).origin
-    const info=await b.invoke('Storage.getUsageAndQuota',{origin})
-    samples[i]={fixture:['clean E.1','deferred E.1','deferred E.2'][i],logical:before.size,usage:info.usage}
-    if(samples.filter(Boolean).length===3)ready.resolve()
-    await ready.promise
-    const cap=Math.ceil(Math.max(samples[0].usage+24576,samples[1].usage+4096,samples[2].usage+4096))
-    const usage=await restrict(b,origin,cap)
-    Object.assign(samples[i],{cap,overrideUsage:usage},await b.run(()=>window.limited()))
-  }).catch(err=>{ready.reject(err);throw err}))
-  await Promise.all(jobs)
-  const separated=samples[0].tick===203&&samples[1].tick===202&&samples[2].tick===203
-  log('CALIBRATION',{separated,samples})
+  const groups=[],servers=[]
+  try{
+    for(const kib of [24,30,32,33,34,36,40,64,256,1024]){
+      const server=createServer((req,res)=>{
+        if(req.url!=='/'&&req.url!=='/e1'){res.writeHead(404);res.end();return}
+        res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'})
+        res.end(req.url==='/'?current.html:prior.html)
+      })
+      servers.push(server)
+      server.listen(0,'127.0.0.1')
+      await once(server,'listening')
+      groups.push({origin:'http://127.0.0.1:'+server.address().port,kib,samples:[]})
+    }
+    const ready=Promise.withResolvers()
+    ready.promise.catch(()=>{})
+    let waiting=0
+    const jobs=[prior,prior,current].map((build,i)=>chrome(join(dir,'cap'+i),async tab=>{
+      const pages=[]
+      for(const {origin,samples} of groups){
+        const [a,b]=await tabs(tab,origin+(i===2?'/':'/e1'),build.html,'calibration')
+        const id=await a.run((_,dirty)=>window.lab.create(dirty?'receipt:after':null),i!==0)
+        if(i)await transfer(a,b,id)
+        else await b.run((_,id)=>window.lab.inspect(id,true),id)
+        const before=await b.run((_,id)=>window.lab.prepare(id),id)
+        await a.close()
+        const info=await b.invoke('Storage.getUsageAndQuota',{origin})
+        samples[i]={fixture:['clean E.1','deferred E.1','deferred E.2'][i],logical:before.size,usage:info.usage}
+        pages.push(b)
+      }
+      if(++waiting===3)ready.resolve()
+      await ready.promise
+      await Promise.all(groups.map(async({origin,kib,samples},index)=>{
+        const b=pages[index]
+        const cap=Math.ceil(Math.max(samples[0].usage+kib*1024,samples[1].usage+4096,samples[2].usage+4096))
+        const usage=await restrict(b,origin,cap)
+        Object.assign(samples[i],{cap,overrideUsage:usage},await b.run(()=>window.limited()))
+      }))
+    }).catch(err=>{ready.reject(err);throw err}))
+    await Promise.all(jobs)
+    for(const {kib,samples} of groups){
+      const separated=samples[0].tick===203&&samples[1].tick===202&&samples[2].tick===203
+      log('CALIBRATION',{kib,separated,samples})
+    }
+  }finally{
+    for(const server of servers)server.close()
+  }
 }
 
 export async function cleanupBrowser(chrome,dir,url,html,old){

@@ -24,6 +24,20 @@ An interrupted save may leave one pending stage. The staged header includes the 
 
 A legacy or damaged stage, a changed pair of headers, or an invalid allocation claim cannot authorize early deletion. Keep uncertain bodies until a replacement has been verified. Older abandoned bodies may already consume the remaining quota. Export unsaved progress first, free space outside this instance, reopen the last verified copy and retry or import the export into a fresh profile. Avoid clearing browser storage until an independent copy has been tested. Checksums detect accidental corruption and provide no protection from a malicious local writer.
 
+### A verified save with pending cleanup
+
+**Saved. Storage cleanup will retry.** means the new tick passed verification. The last step that removes obsolete records could not finish. A transfer to a second tab can cause this message even when both stored generations are healthy. The next save checks for those records before allocating space. There is no background task or expiry timer.
+
+An interrupted publication and an interrupted cleanup leave different evidence. With a stage present, only the E.1 allocation claim described above applies. Without a stage, the writer can reclaim a displaced record only when all of the following hold.
+
+* The selected writer still owns the exact head and active generation. Both slot headers are recognized and belong to this instance and world, with an older serial in the other slot. Equal ticks are allowed.
+* The instance contains only the expected header, head and UUID body keys. Both complete worlds pass physical checks and detached reconstruction. An ordinary save with no surplus skips both extra reconstructions.
+* Neither root nor the pending save needs the body. Reuse of surplus bytes instead carries their exclusive allocation claim into staging. A committed reference always takes priority.
+
+Recheck the complete snapshot inside the write transaction. Delete eligible records before putting replacements. A failure rolls the transaction back. If the adapter confirms a quota abort with proven surplus, reread and revalidate the same pair before a separate delete-only transaction. Compare the resulting snapshot and writer again before one final attempt with the original captured bytes. A crash between these operations leaves both committed roots. Imports, changes of ownership, pending stages and ambiguous completions cannot trigger this retry.
+
+Older readers understand the same published roots, shared terrain and portable files. An E.1 **writer** can still accumulate displaced bodies during repeated transfers. Finish a save with the newer harness before returning to the old one, and keep a tested independent export. A damaged root, a missing shared body or an unrecognized stage can prevent early cleanup.
+
 ### Transaction order
 
 1. Snapshot before yielding. A pending write can be replaced by a newer snapshot. Its callers receive the exact verified tick that reached storage. Byte-identical bodies reuse their immutable keys. Every changed body receives a new key.

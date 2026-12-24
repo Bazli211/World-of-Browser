@@ -1,6 +1,6 @@
 # Candidate milestones
 
-[F05-E](persistence.md) is under review on [ci/wob-f05-e-persistence](https://github.com/Bazli211/World-of-Browser/tree/ci/wob-f05-e-persistence). Its independently verified base is F05-D.1 on [ci/wob-f05-d-expeditions](https://github.com/Bazli211/World-of-Browser/tree/ci/wob-f05-d-expeditions). Keep main at [0.5.2 RC2](https://github.com/Bazli211/World-of-Browser/commit/f77cda2762687042c23c62124e7ca920f21c0cce) until the owner approves promotion. Use Node 24, the four pinned trees and the [verification commands](verification.md). Run the offline game from index.html. Export before changing builds. Stop hosted rooms and copy their files too. Roll back with the prior HTML, matching host and untouched export. F05-A.1 adds automatic backups for political changes within envelope v3.
+[F05-E.2](checkpoints.md#a-verified-save-with-pending-cleanup) is under review on [ci/wob-f05-e2-checkpoint-cleanup](https://github.com/Bazli211/World-of-Browser/tree/ci/wob-f05-e2-checkpoint-cleanup). It starts from [E.1](https://github.com/Bazli211/World-of-Browser/commit/e9d3d4fc27504ec897e8e5620ad99cd70acb6524). Keep main at [0.5.2 RC2](https://github.com/Bazli211/World-of-Browser/commit/f77cda2762687042c23c62124e7ca920f21c0cce) until the owner approves promotion. Use Node 24, the four pinned trees and the [verification commands](verification.md). Run the offline game from index.html. Export before changing builds. Stop hosted rooms and copy their files too. Roll back with the prior HTML, matching host and untouched export. F05-A.1 adds automatic backups for political changes within envelope v3.
 
 ## F04.2 · Personal title bids and gate transitions
 
@@ -146,3 +146,7 @@ Do not advance main until owner approval. F05-F still owns scoped hosted synchro
 ## F05-E.1 · Persistence recovery hardening
 
 The [recovery tests](verification.md#f05-e1--interrupted-checkpoint-recovery) combine damaged checkpoints, interrupted publication, writer changes and limited quota. Only the staging header changes. Published checkpoints, Classic saves and portable files retain their formats. The [recovery guide](checkpoints.md) covers pre-repair leftovers and loss of shared records. The soak shortcut now uses the full release duration. Independent review precedes F05-F. Main stays gated.
+
+## F05-E.2 · Checkpoint cleanup recovery
+
+A freezes the 48 blocked saves. B reclaims records after a verified publication missed cleanup. C bounds storage across repeated writer changes. D limits recovery to one retry after a confirmed quota abort. E compares real IndexedDB sessions across tabs and restarts. F checks older writers, save costs and the unchanged simulation. See the [reproduction commands](verification.md#f05-e2--checkpoint-cleanup-recovery). Independent acceptance and owner approval remain pending. F05-F has not started.

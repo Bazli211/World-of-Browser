@@ -2,6 +2,10 @@
 
 **Review candidate only.** Use Node 24 and run `npm run persistence:build` from the repository root. Open the resulting `WOB-F05-E-Harness.html` directly in a modern browser with Web Crypto. It contains all its code and data. Classic gameplay, authored imports, the Windows launcher and private hosting still use the previous formats. Generated multiplayer synchronization and a playable procedural map remain separate work.
 
+## Saving during a handoff
+
+Check **Last verified tick** against the live tick before closing. A verified save can report delayed cleanup if another tab takes control. After a real storage refusal, keep the tab open, export the live world and test the file in a fresh profile. A full profile can still open verified data in read-only mode when the database remains readable. The [recovery contract](checkpoints.md#a-verified-save-with-pending-cleanup) explains the one-retry limit and why a shared geography record needs an independent backup.
+
 ## Reproduce Arden's journey
 
 1. Select **Load Arden demo** and check the preview before choosing **Open copy**. Inspect Arden in Ember Reach at tick 200. His final destination is Basin.

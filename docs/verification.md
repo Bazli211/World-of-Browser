@@ -230,3 +230,22 @@ In disposable Chrome profiles, compare six stopped IndexedDB saves for each miss
 E.1 runs the independent matrix in addition to the earlier E gates. When comparing versions, load the exact previous and candidate modules separately. Pass storage bytes between them. Each restored world must tick through its own engine because a generated terrain reader belongs to that module instance. The control page SHA-256 is `7e973d9cf8d2afc4d77215645a9eae3109ba46e24c70b2d5b19210c578dd0d37`.
 
 For the seed 1 adapter probe with a missing older body and six interruptions, F05-E grew from 36,046 to 111,451 bytes. The E.1 run stayed between 36,113 and 36,171 bytes. For a 288 × 288 map with 65 changed chunks, 100 rotations retained 37,916 bytes in 12 records. The peak increased from 54,019 to 54,106 bytes with staging ownership metadata. No rotation rewrote unchanged terrain. The 172,237-byte offline demonstration remains separate from the 191,422-byte Classic game.
+
+### F05-E.2 · Checkpoint cleanup recovery
+
+Use Node 24 from the candidate root. Put a trusted, clean checkout of E.1 at `../e1-base` pinned to `e9d3d4fc27504ec897e8e5620ad99cd70acb6524`. The paired profile checks the old vault digest before importing the checkout. Run the full suites above as well.
+
+```sh
+node tests/persistence/rotation.mjs
+WOB_ROTATION_SAMPLES=1 node --test tests/persistence/transfers.test.mjs
+node --test tests/persistence/cleanup.test.mjs tests/persistence/pressure.test.mjs
+node --expose-gc tools/persistence/cleanup-profile.mjs ../e1-base
+(cd ../e1-base && node tools/persistence/build.mjs ../e1.html)
+WOB_E1_CONTROL=../e1.html WOB_E_CONTROL=../e.html npm run persistence:browser
+```
+
+The three new test files also run under `npm run check`. The historical failure is reproduced only on E.1. Copy the two A-stage fixtures `rotation.mjs` and `e1-control.json` into a disposable E.1 test tree under `tests/persistence/`, then run `node tests/persistence/rotation.mjs --reference` there. Expect 16 healthy requests and 48 quota failures at 60,000 logical bytes. On the candidate all 64 must verify tick 203 on the first user request. A quiet save after the 32nd early handoff must leave zero unused records. The four 256-transfer runs compare every restored world and ordered effects. Mixed edits are bounded by the unique records displaced in the most recent rotation.
+
+The profile passes only strings between the two versions. It tests pending stages, deferred cleanup and equal-tick saves with shared edits in both directions. After warmup it alternates the engines over six pairs per fixture and condition. Reads and puts count logical UTF-8 key and value bytes. The maximum two-millisecond heartbeat gap includes scheduling noise. Decoder calls are counted separately in an untimed test module. An ordinary save requires one decode. Recovery of displaced records requires two additional validations. Review synchronous gaps of 100 ms or more independently of the simulation median gate.
+
+The browser runner requires the E control above as `../e.html` and SHA-256 `d732002b962a0e908558a7efb3f82f0c5db7c37d8f690f4b022f7dda9b50a898` for rebuilt E.1. CI retrieves both exact controls automatically. Local runs missing a control report the gap. Two isolated tabs share each test instance. Compare publication boundaries, committed rows after process restart, independent root restores and 32 transfers. A one-byte origin override must produce a real refusal with a usable live export. The separate common-cap experiment checks ten limits from 24 KiB to 1 MiB above reported clean usage, each on a fresh loopback origin shared across three disposable profiles. It reports whether clean E.1 and deferred E.2 both succeed while deferred E.1 fails. An overlapping allocation threshold leaves that physical comparison unverified. Use the adapter matrix for exact byte boundaries.
