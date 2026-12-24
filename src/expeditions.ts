@@ -3,6 +3,7 @@
 import {choose,visit} from './discovery.ts'
 import type {Survey} from './discovery.ts'
 import {camp,dist,ensure,ground,live,gates} from './regions.ts'
+import {tactic} from './skills.ts'
 import {maxHP} from './engine.ts'
 import type {Hero,World,Region,Action} from './engine.ts'
 import type {XY} from './regions.ts'
@@ -10,7 +11,7 @@ import type {routes} from './routes.ts'
 
 export type Router=ReturnType<typeof routes>
 export type Trip={
-  survey?:Survey,region:string,origin:XY,target:XY,phase:'out'|'back',started:number,
+  hunt?:{slot:number,until:number,resume:number},survey?:Survey,region:string,origin:XY,target:XY,phase:'out'|'back',started:number,
   revision:number,waiting:string,retry:number,attempts:number,
   purpose:string,reason:string,previous:XY,progress:number,moves:number,arrived:number
 }
@@ -78,6 +79,22 @@ export function navigate(w:World,r:Region,h:Hero):Action|undefined{
     return {}
   }
   if(t.reason&&t.waiting&&t.attempts===0){t.retry=0;t.waiting=''}
+  // Hunters can briefly leave a route for prey. Use regional ticks and a
+  // cooldown so moving prey cannot monopolize a journey. The normal action
+  // resolver owns pursuit, range, technique costs, impact and kill credit.
+  if(h.persona==='Hunter'&&t.phase==='out'&&!t.waiting){
+    if(!t.hunt||r.clock>=t.hunt.resume){
+      const prey=live(r,h,8).filter(b=>index.same(b,h)).sort((a,b)=>dist(a,h)-dist(b,h)||a.id-b.id)[0]
+      if(prey)t.hunt={slot:prey.id,until:r.clock+16,resume:r.clock+64}
+    }
+    const hunt=t.hunt
+    if(hunt&&r.clock<hunt.until){
+      const b=r.beasts[hunt.slot]
+      if(b&&!b.spawn&&dist(h,b)<=10&&index.same(b,h))
+        return {prey:b.id,attack:true,slot:tactic(w,h,dist(h,b))}
+      hunt.until=r.clock
+    }
+  }
   if(h.move>w.tick||r.clock<t.retry)return {attack:true}
   const dest=t.phase==='out'?t.target:t.origin
   if(!index.same(dest,h)){
