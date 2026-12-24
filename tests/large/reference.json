@@ -1,0 +1,78 @@
+{
+  "commit": "116eaca5006b11ce9442bf0b42471ee4d1e54d7f",
+  "platform": "linux",
+  "node": "v24.24.0",
+  "seeds": [
+    1,
+    21,
+    53
+  ],
+  "historic": [
+    25,
+    40
+  ],
+  "fixtures": [
+    "island",
+    "Basin",
+    "arena",
+    "Moonrise",
+    "Ember"
+  ],
+  "checks": [
+    "13cb2f70425f2d47389824addaa9f0d4b0ba2b08be82c5b5492ea5afa93e6ecb  README.md",
+    "5ce04c317b64cbff8e0c2b211ec96faf0b49087d01df82f4ab395a37fa31e4d1  legacy-tests.log",
+    "f7c2f9122c390f58192e6ab272b52b1e1f35ca769dfddf445ce435e8c70b23e1  abort-control.mjs",
+    "95007fcd0fa9956c3e2ed93fb002458fbb9fad571266404e6be66649a95ed802  classic-baseline.mjs",
+    "0da55d4b89e050425c218978ec98de460e03aa25acc31595fcd28850ddde9f8e  guest-effects.mjs",
+    "b8203d7c5c1efb112dd0d6b1d2ff3f314c20bdf80180e553ed3a402a3b088467  abort-control.json",
+    "83a141fb23b82974245aca686f2eff6a3f873e9b9c8c4ce92cf249ffbf66bf9c  baseline.json",
+    "05f65f09647b22b8be7be715f3d7b2e3b922ddc3de0756e2d6a9c480ae00dd98  guest-effects.json"
+  ],
+  "aborts": 3,
+  "classic": [
+    {
+      "layout": "together",
+      "pairs": 300,
+      "gzip": {
+        "mean": 5222.84,
+        "p50": 5224,
+        "p95": 5381,
+        "max": 5473
+      },
+      "decoded": {
+        "mean": 21435.91,
+        "p50": 21504,
+        "p95": 21790,
+        "max": 22196
+      },
+      "request": {
+        "mean": 144,
+        "p50": 144,
+        "p95": 144,
+        "max": 144
+      }
+    },
+    {
+      "layout": "apart",
+      "pairs": 300,
+      "gzip": {
+        "mean": 5391.66,
+        "p50": 5376,
+        "p95": 5575,
+        "max": 5751
+      },
+      "decoded": {
+        "mean": 21766.89,
+        "p50": 21774,
+        "p95": 22196,
+        "max": 22582
+      },
+      "request": {
+        "mean": 144,
+        "p50": 144,
+        "p95": 144,
+        "max": 144
+      }
+    }
+  ]
+}
