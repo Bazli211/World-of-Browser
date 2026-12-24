@@ -1,5 +1,5 @@
 import {command,tick,region} from '../../src/engine.ts'
-import {duelFor} from '../../src/arena.ts'
+import {duelFor,ring} from '../../src/arena.ts'
 import {gates} from '../../src/regions.ts'
 import {visible} from './pages.mjs'
 import {context} from './view.mjs'
@@ -58,7 +58,14 @@ export function admit(room,s,m,now){
 function held(room,s,now){
   if(!s.held||now>=s.held.until)return {}
   const a=s.held.a,w=room.w,h=w.heroes[s.id-1],r=region(w,h)
-  if(a.goal&&!visible(duelFor(w,h)?{width:15,height:9}:r,h,a.goal))return {}
+  if(a.goal){
+    // The reserved hero stays on the world map while the fighter moves in the ring.
+    const duel=duelFor(w,h)
+    const focus=duel?duel.fighters.find(f=>f.id===s.id):h
+    if(duel)requireThat(focus&&duel.fighters.length===2&&duel.fighters[0].id!==duel.fighters[1].id&&
+      visible(ring,focus,focus),503,'Invalid trial position')
+    if(!visible(duel?ring:r,focus,a.goal))return {}
+  }
   if(a.travel&&!gates(w.regions,r.id).some(g=>g.to===a.travel&&visible(r,h,g)))return {}
   if(a.prey!==undefined){
     const b=r.beasts[a.prey]
