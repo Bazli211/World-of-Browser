@@ -23,6 +23,8 @@
     "matchups": "node tests/matchups.mjs",
     "browser": "node tests/browser.mjs && node tests/host-browser.mjs && npm run persistence:browser",
     "persistence:browser": "node tests/persistence/browser.mjs",
+    "persistence:profile": "node tools/persistence/profile.mjs",
+    "persistence:build": "node tools/persistence/build.mjs",
     "host": "node host/server.mjs",
     "duels": "node tests/duels.mjs",
     "balance": "node tests/balance.mjs",

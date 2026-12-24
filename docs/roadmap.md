@@ -1,6 +1,6 @@
 # Candidate milestones
 
-F05-D.1 is a review candidate on [ci/wob-f05-d-expeditions](https://github.com/Bazli211/World-of-Browser/tree/ci/wob-f05-d-expeditions). Keep main at [0.5.2 RC2](https://github.com/Bazli211/World-of-Browser/commit/f77cda2762687042c23c62124e7ca920f21c0cce) until the owner approves promotion. Use Node 24, the four pinned trees and the [verification commands](verification.md). Run the offline game from index.html. Export before changing builds. Stop hosted rooms and copy their files too. Roll back with the prior HTML, matching host and untouched export. F05-A.1 adds automatic backups for political changes within envelope v3.
+[F05-E](persistence.md) is under review on [ci/wob-f05-e-persistence](https://github.com/Bazli211/World-of-Browser/tree/ci/wob-f05-e-persistence). Its independently verified base is F05-D.1 on [ci/wob-f05-d-expeditions](https://github.com/Bazli211/World-of-Browser/tree/ci/wob-f05-d-expeditions). Keep main at [0.5.2 RC2](https://github.com/Bazli211/World-of-Browser/commit/f77cda2762687042c23c62124e7ca920f21c0cce) until the owner approves promotion. Use Node 24, the four pinned trees and the [verification commands](verification.md). Run the offline game from index.html. Export before changing builds. Stop hosted rooms and copy their files too. Roll back with the prior HTML, matching host and untouched export. F05-A.1 adds automatic backups for political changes within envelope v3.
 
 ## F04.2 · Personal title bids and gate transitions
 
@@ -136,3 +136,9 @@ The [D7 review target](https://github.com/Bazli211/World-of-Browser/commit/ab885
 | F | Interrupt reads, replay ongoing trips and restore the return journey after closing a bridge |
 
 The authored build measures 191,422 bytes, 156 bytes above D7 and 13,378 below 200 KiB. No combat values or NPC preferences changed. The corrected 40-world Warden result is six bridge visits and zero crossings. The extended 52-world checks record nine visits and zero crossings. Hunter destination variety remains a future gameplay task. Repeat the [isolation checks](verification.md#f05-d1--expedition-integrity) with real generated saves in F05-E.
+
+## F05-E · Generated world persistence
+
+The [offline review harness](persistence.md) exercises E0 through E6 against D.1-F. The production game remains Classic. E0 pins the eight control journeys. E1 and E2 rebuild geography from versioned descriptors and sparse edits. E3 and E4 restore intentions, discoveries and every completed simulation step. E5 adds [IndexedDB recovery and portable copies](checkpoints.md). E6 covers compatibility, scale and audit evidence.
+
+Do not advance main until owner approval. F05-F still owns scoped hosted synchronization and F05-G owns integration into playable worlds under the size limit. Physical-device LAN remains deferred.

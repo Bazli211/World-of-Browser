@@ -3,6 +3,7 @@
 import { bounded, ensure, ground, inside, MAX_REGIONS, only, spec } from '../regions.ts'
 import type { Region, World } from '../engine.ts'
 import { landscape } from '../landscape.ts'
+import { fromSynthetic } from './migrate.ts'
 import { skillVersion } from '../skills.ts'
 import { surfaceBodies, restoreChanges } from './surface.ts'
 import { stageRegion, closeCrossings } from '../generated.ts'
@@ -103,17 +104,19 @@ function parse(s:string){
 // must never misclassify a future, extended inventory as a damaged v1 slot.
 export function recognize(m:any){
   if(!m||typeof m!=='object')throw Error('Missing manifest')
-  supported(m.format==='wob-generated-1'&&m.version===1&&m.ruleset==='Classic','Unsupported generated save version or ruleset')
+  const predecessor=m.format==='wob-generated-synthetic-0'&&m.version===0
+  supported((predecessor||m.format==='wob-generated-1'&&m.version===1)&&m.ruleset==='Classic','Unsupported generated save version or ruleset')
   supported(same(m.schemas,{...schemas,skills:skillVersion}),'Unsupported generated save schemas')
   if(Array.isArray(m.files))for(const f of m.files)
     if(f?.revision!==undefined)supported(f.revision===1,'Unsupported body revision '+f.revision)
+  return predecessor
 }
 export type LoadOptions={signal?:AbortSignal,progress?:(done:number,total:number)=>void}
 export async function decode(raw:string,options:LoadOptions={}):Promise<World>{
   options.signal?.throwIfAborted()
   ensure(typeof raw==='string'&&raw.length<=FILE_LIMIT&&lengthOf(raw)<=FILE_LIMIT,'File too large')
   const record=parse(raw)
-  recognize(record?.manifest)
+  const predecessor=recognize(record?.manifest)
   only(record,'manifest checksum bodies')
   const {manifest:m,checksum,bodies}=record
   only(m,'format version worldId tick ruleset schemas files')
@@ -122,15 +125,14 @@ export async function decode(raw:string,options:LoadOptions={}):Promise<World>{
   ensure(checksum===await digest(JSON.stringify(m)),'Damaged manifest')
   await Promise.all(m.files.map(async(f:FileMeta,i:number)=>{
     only(f,'id kind revision bytes hash')
-    supported(f.revision===1,'Unsupported body revision '+f.revision)
     ensure(f.id===(['world','maps'][i]??'surface-'+(i-2))&&f.kind===(['simulation','geography'][i]??'changes')&&f.revision===1&&
       f.bytes===sizes[i]&&f.hash===await digest(bodies[i]),'Missing, damaged or incompatible body '+i)
   }))
   const w:World=parse(bodies[0]),maps=parse(bodies[1])
-  supported(same(m.schemas,{...schemas,skills:skillVersion}),'Unsupported generated save schemas')
   ensure(w.worldId===m.worldId&&w.tick===m.tick&&w.skillVersion===skillVersion,'Inconsistent identity or schema')
   ensure(Array.isArray(w.regions)&&bounded(w.regions.length,2,MAX_REGIONS)&&Array.isArray(maps)&&maps.length===w.regions.length)
   ensure(Array.isArray(w.heroes)&&bounded(w.heroes.length,1,12)&&Array.isArray(w.addons)&&w.addons.length<=6&&w.addons.every(a=>Array.isArray(a.bosses)&&a.bosses.length<=4))
+  if(predecessor)fromSynthetic(w)
   let total=0,done=0,cursor=2
   const plans=w.regions.map((r,i)=>{
     const d=maps[i]
