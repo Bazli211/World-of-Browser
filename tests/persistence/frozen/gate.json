@@ -1,0 +1,138 @@
+[
+  {
+    "seed": 1,
+    "at": 200,
+    "before": [
+      "wob.frontier:basin",
+      "wob.frontier:basin"
+    ],
+    "after": [
+      "",
+      ""
+    ],
+    "nextTrip": 700,
+    "firstMoveDifference": 204,
+    "normalEntry": 216,
+    "replacedEntry": 717,
+    "matchedSteps": 800
+  },
+  {
+    "seed": 21,
+    "at": 202,
+    "before": [
+      "wob.frontier:basin",
+      "wob.frontier:basin"
+    ],
+    "after": [
+      "",
+      ""
+    ],
+    "nextTrip": 702,
+    "firstMoveDifference": 204,
+    "normalEntry": 216,
+    "replacedEntry": 717,
+    "matchedSteps": 800
+  },
+  {
+    "seed": 53,
+    "at": 208,
+    "before": [
+      "wob.frontier:basin",
+      "wob.frontier:basin"
+    ],
+    "after": [
+      "",
+      ""
+    ],
+    "nextTrip": 708,
+    "firstMoveDifference": 210,
+    "normalEntry": 222,
+    "replacedEntry": 720,
+    "matchedSteps": 800
+  },
+  {
+    "seed": 77,
+    "at": 204,
+    "before": [
+      "wob.frontier:basin",
+      "wob.frontier:basin"
+    ],
+    "after": [
+      "",
+      ""
+    ],
+    "nextTrip": 704,
+    "firstMoveDifference": 207,
+    "normalEntry": 219,
+    "replacedEntry": 717,
+    "matchedSteps": 800
+  },
+  {
+    "seed": 99,
+    "at": 204,
+    "before": [
+      "wob.frontier:basin",
+      "wob.frontier:basin"
+    ],
+    "after": [
+      "",
+      ""
+    ],
+    "nextTrip": 704,
+    "firstMoveDifference": 207,
+    "normalEntry": 219,
+    "replacedEntry": 717,
+    "matchedSteps": 800
+  },
+  {
+    "seed": 101,
+    "at": 204,
+    "before": [
+      "wob.frontier:basin",
+      "wob.frontier:basin"
+    ],
+    "after": [
+      "",
+      ""
+    ],
+    "nextTrip": 704,
+    "firstMoveDifference": 207,
+    "normalEntry": 219,
+    "replacedEntry": 717,
+    "matchedSteps": 800
+  },
+  {
+    "seed": 20261225,
+    "at": 202,
+    "before": [
+      "wob.frontier:basin",
+      "wob.frontier:basin"
+    ],
+    "after": [
+      "",
+      ""
+    ],
+    "nextTrip": 702,
+    "firstMoveDifference": 204,
+    "normalEntry": 216,
+    "replacedEntry": 711,
+    "matchedSteps": 800
+  },
+  {
+    "seed": 4294967295,
+    "at": 200,
+    "before": [
+      "wob.frontier:basin",
+      "wob.frontier:basin"
+    ],
+    "after": [
+      "",
+      ""
+    ],
+    "nextTrip": 700,
+    "firstMoveDifference": 204,
+    "normalEntry": 216,
+    "replacedEntry": 714,
+    "matchedSteps": 800
+  }
+]

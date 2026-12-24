@@ -1,0 +1,58 @@
+[
+  {
+    "seed": 1,
+    "at": 200,
+    "entry": 216,
+    "steps": 800,
+    "sha256": "8a4785a215242120806e345147ddfbd8cdff448b77820d1bf68cda5c28bb2c42"
+  },
+  {
+    "seed": 21,
+    "at": 202,
+    "entry": 216,
+    "steps": 800,
+    "sha256": "f8cb7e3d18b3ac3d9c3db798a674662690f85453c65a67450459b14cc0852762"
+  },
+  {
+    "seed": 53,
+    "at": 208,
+    "entry": 222,
+    "steps": 800,
+    "sha256": "23f1d5ecc0766efa878d044f9d0d3136241d9989cf551e0db1d031d1fc21c2c9"
+  },
+  {
+    "seed": 77,
+    "at": 204,
+    "entry": 219,
+    "steps": 800,
+    "sha256": "ee5d89f6ec4ae3ca386bd1834fb3e5369e3a4ab09c48ec280f8ea1cf3b1d3b38"
+  },
+  {
+    "seed": 99,
+    "at": 204,
+    "entry": 219,
+    "steps": 800,
+    "sha256": "4a992826a4969b4214fcb11bffea60a925f4b4ea2f2237de14b27bde5016b0f0"
+  },
+  {
+    "seed": 101,
+    "at": 204,
+    "entry": 219,
+    "steps": 800,
+    "sha256": "f9853de838bdf2bb4f1d16bb11eb95008ca1874fde62b84c1a2e4d2eee068d54"
+  },
+  {
+    "seed": 20261225,
+    "at": 202,
+    "entry": 216,
+    "steps": 800,
+    "sha256": "6d3dd932e1b93e6db7c447fa4d31073c160a0443ad5212407893c6dc29b7eb96"
+  },
+  {
+    "seed": 4294967295,
+    "at": 200,
+    "entry": 216,
+    "steps": 800,
+    "sha256": "e885746f8b98e2e1b5946a2dd84232184ad86c24f1569af63b16a00495ec3b07"
+  }
+]
