@@ -23,7 +23,7 @@
     "civ:extended": "node tests/civ-legacy.mjs && node tests/civ-upgrade.mjs && node tests/pinned.mjs && node tests/rollback.mjs && node tests/civ-stress.mjs && node tests/civ-performance.mjs",
     "matchups": "node tests/matchups.mjs",
     "browser": "node tests/browser.mjs && node tests/host-browser.mjs && npm run test:large-browser && npm run persistence:browser",
-    "test:large-browser": "node tests/large/browser.mjs",
+    "test:large-browser": "node tests/large/browser.mjs && node tests/large/input-browser.mjs",
     "persistence:browser": "node tests/persistence/browser.mjs",
     "persistence:profile": "node tools/persistence/profile.mjs",
     "persistence:build": "node tools/persistence/build.mjs",
