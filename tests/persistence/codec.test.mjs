@@ -49,3 +49,16 @@ test('E1 reject missing content, version drift and damaged geography without tou
   tick(w)
   assert.equal(w.tick,1)
 })
+
+test('E5 never invent missing history, revive removed sites or accept an unreachable objective',async()=>{
+  const {w,r}=basin()
+  while(w.tick<200)tick(w)
+  const raw=await encode(w)
+  await assert.rejects(decode(await rewrite(raw,v=>v.heroes[0].exploration.stays=[])),/history/)
+  await assert.rejects(decode(await rewrite(raw,(_,maps)=>maps[2].objective={x:0,y:0})),/objective/)
+  await assert.rejects(decode(await rewrite(raw,v=>v.regions[2].pack.region.species.push({
+    id:'wob.frontier:spire',name:'Bunny',hp:20,damage:1,speed:10,xp:1,glyph:'b',sprite:0
+  }))),/landmark/)
+  ground(r).sites.pop()
+  await assert.rejects(encode(w),/site catalogue/)
+})

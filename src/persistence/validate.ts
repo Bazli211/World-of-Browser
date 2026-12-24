@@ -31,6 +31,9 @@ export function validateGenerated(w:World):void{
     }
     if(index){
       ensure(index.ready&&index.router&&!index.router.restricted&&r.pack&&r.id===r.pack.id+':basin')
+      const sites=new Set(index.sites?.map(s=>s.id))
+      ensure(d.species.every(b=>!sites.has(b.id)),'Generated landmark ID conflict')
+      ensure(!index.objective||index.staticSame?.(index.objective),'Unreachable fixed objective')
       ensure(r.terrain.length===0&&bounded(r.width,128,1000)&&bounded(r.height,128,1000))
       authored.push({id:r.id,pack:r.pack,width:d.width,height:d.height,terrain:r.pack.region.layout})
     }else{

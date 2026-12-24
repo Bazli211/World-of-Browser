@@ -48,6 +48,7 @@ test('E2 reject malformed cells, closure order, padding, stale revision, lost bo
   closeCrossings(w,r,closed)
   const q={x:20,y:4,tile:':'}
   assert.equal(p.read(q.x,q.y),'.')
+  assert.throws(()=>editSurface(w,r,[q,{...q,tile:'.'}]),/Conflicting/)
   const prior=r[reader]
   r[reader]=Object.assign((x,y)=>x===21?undefined:prior(x,y),{ground:ground(r)})
   assert.throws(()=>editSurface(w,r,[q,{...q,x:21}]))

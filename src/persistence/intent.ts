@@ -9,6 +9,7 @@ import type { World, Hero, Region } from '../engine.ts'
 function itinerary(w:World,h:Hero){
   const {target,stays}=h.exploration
   only(h.exploration,'recent target stays')
+  ensure(stays.length>0,'Missing travel history')
   let previous=0
   for(const s of stays){
     only(s,'id at')

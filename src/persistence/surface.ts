@@ -36,13 +36,20 @@ export function editSurface(w:World,r:Region,edits:Edit[]){
   const old=overlays.get(index)
   const plan=old?.plan??landscape(r.seed,r.width,r.height,r.pack!.id)
   const excluded=protectedTiles(w,r,plan),values=new Map(old?.values)
+  const seen=new Set<number>()
   for(const {x,y,tile} of edits){
     const base=check(plan,excluded,x,y,tile),key=address(x,y)
+    ensure(!seen.has(key),'Conflicting surface edits')
+    seen.add(key)
     ensure(source(x,y),'Missing terrain')
     if(tile===base)values.delete(key)
     else values.set(key,tile)
   }
   if(old){old.values=values;return}
+  attach(r,plan,values)
+}
+function attach(r:Region,plan:Plan,values:Map<number,string>){
+  const index=ground(r)!,source=r[reader]!
   const layer={plan,values}
   overlays.set(index,layer)
   r[reader]=Object.assign((x:number,y:number)=>{
@@ -73,8 +80,23 @@ export function changes(r:Region){
     parts.push({region:r.id,seed:r.seed,revision:0,part,closed:part?[]:r.roadblocks??[],chunks:chunks.slice(part*32,part*32+32)})
   return parts
 }
+// A changed surface swaps its map exactly once. Never key the cache only on
+// time, since edits or reopened crossings may be committed on the same tick.
+const encoded=new WeakMap<Ground,{identity:string,values?:Map<number,string>,parts:string[]}>()
+export function surfaceBodies(r:Region){
+  const index=ground(r)
+  if(!index){ensure(!Object.hasOwn(r,'roadblocks'));return []}
+  const values=overlays.get(index)?.values
+  const identity=JSON.stringify([r.id,r.seed,r.roadblocks])
+  const previous=encoded.get(index)
+  if(previous?.identity===identity&&previous.values===values)return previous.parts
+  const parts=changes(r).map(b=>JSON.stringify(b))
+  encoded.set(index,{identity,values,parts})
+  return parts
+}
 export function restoreChanges(w:World,r:Region,p:Plan,parts:RecordSet[]){
   let last=-1
+  const values=new Map<number,string>()
   const excluded=protectedTiles(w,r,p)
   for(const [i,rec] of parts.entries()){
     only(rec,'region seed revision part closed chunks')
@@ -82,7 +104,6 @@ export function restoreChanges(w:World,r:Region,p:Plan,parts:RecordSet[]){
     ensure(rec.region===r.id&&rec.seed===r.seed&&rec.revision===p.revision&&rec.part===i)
     ensure(Array.isArray(closed)&&closed.length<=(i?0:6)&&closed.every((id,j)=>typeof id==='string'&&(!j||id>closed[j-1])))
     ensure(Array.isArray(chunks)&&bounded(chunks.length,i===parts.length-1?0:32,32)&&(chunks.length||closed.length))
-    const edits:Edit[]=[]
     for(const block of chunks){
       only(block,'cx cy cells')
       const {cx,cy,cells}=block
@@ -94,10 +115,10 @@ export function restoreChanges(w:World,r:Region,p:Plan,parts:RecordSet[]){
         const [offset,tile]=item,x=cx*32+offset%32,y=cy*32+(offset>>5)
         ensure(check(p,excluded,x,y,tile)!==tile,'Redundant edit')
         previous=offset
-        edits.push({x,y,tile})
+        values.set(address(x,y),tile)
       }
     }
-    if(edits.length)editSurface(w,r,edits)
   }
+  if(values.size)attach(r,p,values)
   return parts[0].closed
 }

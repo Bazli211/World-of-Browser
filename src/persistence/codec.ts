@@ -4,7 +4,7 @@ import { bounded, ensure, ground, inside, MAX_REGIONS, only, spec } from '../reg
 import type { Region, World } from '../engine.ts'
 import { landscape } from '../landscape.ts'
 import { skillVersion } from '../skills.ts'
-import { changes, restoreChanges } from './surface.ts'
+import { surfaceBodies, restoreChanges } from './surface.ts'
 import { stageRegion, closeCrossings } from '../generated.ts'
 import { validateGenerated } from './validate.ts'
 import { validateIntent } from './intent.ts'
@@ -44,18 +44,26 @@ function descriptor(r:Region){
   const p=landscape(r.seed,r.width,r.height,r.pack!.id)
   ensure(index.ready&&index.router&&index.key===JSON.stringify([r.id,r.seed,2,0,r.width,r.height,'walk4',p.entry.x,p.entry.y]),
     'Unsupported generated map revision')
+  const active=index.sites??[]
+  ensure(active.length===p.sites.length&&active.every((s,i)=>{
+    const t=p.sites[i]
+    return s.id===t.id&&s.x===t.x&&s.y===t.y&&s.kind===t.kind&&s.name===t.name
+  })&&same(index.crossings,p.sites.filter(s=>s.kind==='bridge'||s.kind==='pass')),'Changed site catalogue')
   const objective=index.objective??null
   return {...describe(r,p),objective}
 }
 
 type FileMeta={id:string,kind:string,revision:number,bytes:number,hash:string}
+// Reuse only exact immutable strings from this world. A second, concurrent
+// call has its own captured packet and cannot replace an earlier manifest.
+const captured=new WeakMap<World,{body:string,hash:Promise<string>}[]>()
 export async function encode(w:World):Promise<string>{
   const pieces:string[]=[]
   const maps=w.regions.map(r=>{
-    const d=descriptor(r),parts=changes(r)
+    const d=descriptor(r),parts=surfaceBodies(r)
     if(!parts.length)return d
     ensure(ground(r),'Unexpected authored changes')
-    pieces.push(...parts.map(p=>JSON.stringify(p)))
+    pieces.push(...parts)
     return {...d,records:parts.length}
   })
   ensure(maps.some(m=>m.kind==='generated'),'Use the Classic save path for authored worlds')
@@ -63,9 +71,13 @@ export async function encode(w:World):Promise<string>{
   const {worldId,tick,skillVersion}=w
   const bodies=[JSON.stringify({...w,regions}),JSON.stringify(maps),...pieces]
   const sizes=measure(bodies)
+  const old=captured.get(w)
+  const hashes=bodies.map((body,i)=>old?.[i]?.body===body?old[i]:{body,hash:digest(body)})
   const files=await Promise.all(bodies.map(async(b,i)=>({
-    id:(['world','maps'][i]??'surface-'+(i-2)),kind:(['simulation','geography'][i]??'changes'),revision:1,bytes:sizes[i],hash:await digest(b)
+    id:(['world','maps'][i]??'surface-'+(i-2)),kind:(['simulation','geography'][i]??'changes'),revision:1,bytes:sizes[i],hash:await hashes[i].hash
   })))
+  // Cache only completed hashes. Transient crypto failures must be retryable.
+  if(captured.get(w)===old)captured.set(w,hashes)
   const manifest={format:'wob-generated-1',version:1,worldId,tick,ruleset:'Classic',schemas:{...schemas,skills:skillVersion},files}
   const raw=JSON.stringify({manifest,checksum:await digest(JSON.stringify(manifest)),bodies})
   ensure(lengthOf(raw)<=FILE_LIMIT)
@@ -87,20 +99,30 @@ function parse(s:string){
   ensure(JSON.stringify(data)===s,'Noncanonical or duplicated JSON field')
   return data
 }
+// Check discriminators before enforcing the current record shape. Recovery
+// must never misclassify a future, extended inventory as a damaged v1 slot.
+export function recognize(m:any){
+  if(!m||typeof m!=='object')throw Error('Missing manifest')
+  supported(m.format==='wob-generated-1'&&m.version===1&&m.ruleset==='Classic','Unsupported generated save version or ruleset')
+  supported(same(m.schemas,{...schemas,skills:skillVersion}),'Unsupported generated save schemas')
+  if(Array.isArray(m.files))for(const f of m.files)
+    if(f?.revision!==undefined)supported(f.revision===1,'Unsupported body revision '+f.revision)
+}
 export type LoadOptions={signal?:AbortSignal,progress?:(done:number,total:number)=>void}
 export async function decode(raw:string,options:LoadOptions={}):Promise<World>{
   options.signal?.throwIfAborted()
   ensure(typeof raw==='string'&&raw.length<=FILE_LIMIT&&lengthOf(raw)<=FILE_LIMIT,'File too large')
   const record=parse(raw)
+  recognize(record?.manifest)
   only(record,'manifest checksum bodies')
   const {manifest:m,checksum,bodies}=record
   only(m,'format version worldId tick ruleset schemas files')
-  supported(m.format==='wob-generated-1'&&m.version===1&&m.ruleset==='Classic','Unsupported generated save version or ruleset')
   const sizes=measure(bodies)
   ensure(Array.isArray(m.files)&&m.files.length===bodies.length&&sizes.length>=2,'Incomplete checkpoint')
   ensure(checksum===await digest(JSON.stringify(m)),'Damaged manifest')
   await Promise.all(m.files.map(async(f:FileMeta,i:number)=>{
     only(f,'id kind revision bytes hash')
+    supported(f.revision===1,'Unsupported body revision '+f.revision)
     ensure(f.id===(['world','maps'][i]??'surface-'+(i-2))&&f.kind===(['simulation','geography'][i]??'changes')&&f.revision===1&&
       f.bytes===sizes[i]&&f.hash===await digest(bodies[i]),'Missing, damaged or incompatible body '+i)
   }))
