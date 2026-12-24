@@ -1,6 +1,8 @@
 // Only an experimental region can supply the navigation hook. Keep actor
 // decisions on the transaction draft, separate from disposable graph caches.
-import {camp,dist,ensure,ground,live} from './regions.ts'
+import {choose,visit} from './discovery.ts'
+import type {Survey} from './discovery.ts'
+import {camp,dist,ensure,ground,live,gates} from './regions.ts'
 import {maxHP} from './engine.ts'
 import type {Hero,World,Region,Action} from './engine.ts'
 import type {XY} from './regions.ts'
@@ -8,7 +10,7 @@ import type {routes} from './routes.ts'
 
 export type Router=ReturnType<typeof routes>
 export type Trip={
-  region:string,origin:XY,target:XY,phase:'out'|'back',started:number,
+  survey?:Survey,region:string,origin:XY,target:XY,phase:'out'|'back',started:number,
   revision:number,waiting:string,retry:number,attempts:number,
   purpose:string,reason:string,previous:XY,progress:number,moves:number,arrived:number
 }
@@ -30,6 +32,15 @@ export function navigate(w:World,r:Region,h:Hero):Action|undefined{
   const index=ground(r)!
   if(!h.trip&&!h.journey&&w.tick<h.nextTrip&&index.objective&&index.same(index.objective,h))
     assign(w,h,index.objective)
+  if(!h.trip&&!h.journey&&!index.objective&&h.visits&&w.tick<h.nextTrip&&index.sites?.length&&
+      gates(w.regions,r.id).some(g=>!dist(g,h))){
+    const survey={heading:-1,segments:0,site:'',label:'',why:''}
+    const goal=choose(r,h,survey)
+    if(goal){
+      assign(w,h,goal,h.persona==='Warden'?'patrol':h.persona==='Hunter'?'scout habitat':'explore')
+      h.trip!.survey=survey
+    }
+  }
   const t=h.trip
   if(!t)return
   if(t.region!==r.id){cancelTrip(w,h,'left region');return}
@@ -48,7 +59,16 @@ export function navigate(w:World,r:Region,h:Hero):Action|undefined{
     t.retry=0;t.attempts=0;t.reason='retreat';t.origin=point(camp(r,h.homeCamp));t.phase='back'
   }else if(t.phase==='out'){
     if(duty)t.reason='crown duty'
-    else if(!dist(h,t.target))t.arrived=w.tick
+    else if(!dist(h,t.target)){
+      if(t.survey&&!t.survey.site){
+        const ahead=choose(r,h,t.survey)
+        if(ahead)t.target=ahead
+        else t.reason='road exhausted'
+      }else{
+        t.arrived=w.tick
+        if(t.survey)visit(h,t.survey.site)
+      }
+    }
     if(t.arrived||t.reason){
       t.phase='back';t.retry=0;t.attempts=0
     }

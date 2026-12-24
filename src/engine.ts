@@ -14,6 +14,7 @@ import { plan, arrive } from './exploration.ts'
 import type { Exploration } from './exploration.ts'
 import { challenge, fight, duelFor } from './arena.ts'
 import type { Duel } from './arena.ts'
+import type {Notes} from './discovery.ts'
 import type {Trip} from './expeditions.ts'
 import type { XY, RegionMap, Pack } from './regions.ts'
 
@@ -25,7 +26,7 @@ export type Hero=XY & {
   id:number, name:string, race:number, faction:number, affinity:number, mode:Mode, owned:boolean,
   level:number, xp:number, kills:number, points:number, power:number, guard:number, hp:number,
   move:number, cooldown:number, burst:number, trial:number, wins:number, falls:number, face:number,
-  trip?:Trip,build:Build,homeCamp:number,skill:string,life:Life,regionId:string, exploration:Exploration, persona:string, journey:string, nextTrip:number, visits:number,
+  notes?:Notes,trip?:Trip,build:Build,homeCamp:number,skill:string,life:Life,regionId:string, exploration:Exploration, persona:string, journey:string, nextTrip:number, visits:number,
   mastery:number, path:string, ore:number, gold:number, potions:number, blade:number, renown:number,
   contract:null|{place:string,progress:number}, memories:string[]
 }

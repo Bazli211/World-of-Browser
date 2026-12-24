@@ -71,7 +71,8 @@ export function stageRegion(w:World,old:Region,terrain:{
     const same=index.same
     index.same=(to,from)=>same(to,from)&&(!router.restricted||router.connected(from??entry,to))
     const crossings=sites.filter(s=>s.id&&(s.kind==='bridge'||s.kind==='pass'))
-    Object.assign(index,{crossings})
+    Object.assign(index,{crossings,sites:sites.filter(s=>s.id&&s.name&&s.kind).map(s=>
+      ({x:s.x,y:s.y,id:s.id,name:s.name,kind:s.kind}))})
   }
   if(terrain.objective)Object.assign(index,{objective:{...terrain.objective}})
   r[reader]=Object.assign((x:number,y:number)=>{
