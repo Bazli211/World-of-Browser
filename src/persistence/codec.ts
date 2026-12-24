@@ -1,0 +1,141 @@
+// Generated checkpoints have no authority over Classic slots or a running world.
+// Everything reachable from the caller is reduced to strings before the first await.
+import { bounded, ensure, ground, inside, MAX_REGIONS, only, spec } from '../regions.ts'
+import type { Region, World } from '../engine.ts'
+import { landscape } from '../landscape.ts'
+import { skillVersion } from '../skills.ts'
+import { stageRegion } from '../generated.ts'
+import { validateGenerated } from './validate.ts'
+
+export const FILE_LIMIT=9000000
+const utf8=new TextEncoder()
+export const lengthOf=(s:string)=>utf8.encode(s).byteLength
+export async function digest(s:string){
+  const bytes=await crypto.subtle.digest('SHA-256',utf8.encode(s))
+  return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('')
+}
+export function measure(bodies:string[]){
+  ensure(Array.isArray(bodies)&&bounded(bodies.length,1,65),'Invalid file count')
+  let total=0
+  return bodies.map(b=>{
+    ensure(typeof b==='string'&&b.length<=512000,'Oversize or missing record')
+    const n=lengthOf(b)
+    ensure((total+=n)<=4096000,'Checkpoint exceeds the storage budget')
+    return n
+  })
+}
+const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b)
+function supported(ok:boolean,message:string){
+  if(!ok)throw new DOMException(message,'NotSupportedError')
+}
+const schemas={simulation:3,geography:1,changes:1,politics:3,content:1}
+function describe(r:Region,p:ReturnType<typeof landscape>){
+  const {id,seed,version,width,height,revision,entry,sites,habitats}=p
+  ensure(r.pack&&r.id===id&&r.seed===seed&&r.width===width&&r.height===height&&r.terrain.length===0,'Map identity changed')
+  return {kind:'generated',id,pack:r.pack.id,packVersion:r.pack.version,generator:'wob.base:basin',
+    version,seed,width,height,revision,movement:'walk4',entry,sites,habitats,camps:spec(r).camps,link:r.pack.link}
+}
+function descriptor(r:Region){
+  const index=ground(r)
+  if(!index)return {kind:'authored',id:r.id}
+  const p=landscape(r.seed,r.width,r.height,r.pack!.id)
+  ensure(index.ready&&index.router&&index.key===JSON.stringify([r.id,r.seed,2,0,r.width,r.height,'walk4',p.entry.x,p.entry.y]),
+    'Unsupported generated map revision')
+  const objective=index.objective??null
+  return {...describe(r,p),objective}
+}
+
+type FileMeta={id:string,kind:string,revision:number,bytes:number,hash:string}
+export async function encode(w:World):Promise<string>{
+  const maps=w.regions.map(descriptor)
+  ensure(maps.some(m=>m.kind==='generated'),'Use the Classic save path for authored worlds')
+  ensure(w.regions.every(r=>!Object.hasOwn(r,'roadblocks')),'Closures require a changes record')
+  const {worldId,tick,skillVersion}=w
+  const bodies=[JSON.stringify(w),JSON.stringify(maps)]
+  const sizes=measure(bodies)
+  const files=await Promise.all(bodies.map(async(b,i)=>({
+    id:['world','maps'][i],kind:['simulation','geography'][i],revision:1,bytes:sizes[i],hash:await digest(b)
+  })))
+  const manifest={format:'wob-generated-1',version:1,worldId,tick,ruleset:'Classic',schemas:{...schemas,skills:skillVersion},files}
+  const raw=JSON.stringify({manifest,checksum:await digest(JSON.stringify(manifest)),bodies})
+  ensure(lengthOf(raw)<=FILE_LIMIT)
+  return raw
+}
+
+// Reject duplicate JSON keys and non-canonical representations. Bound recursion
+// before handing any data to serializers, validators or a terrain builder.
+function parse(s:string){
+  const data=JSON.parse(s)
+  function visit(v:any,depth:number){
+    ensure(depth<=48,'Record too deeply nested')
+    if(v&&typeof v==='object')for(const k of Object.keys(v)){
+      ensure(k!=='__proto__'&&k!=='prototype'&&k!=='constructor')
+      visit(v[k],depth+1)
+    }
+  }
+  visit(data,0)
+  ensure(JSON.stringify(data)===s,'Noncanonical or duplicated JSON field')
+  return data
+}
+export type LoadOptions={signal?:AbortSignal,progress?:(done:number,total:number)=>void}
+export async function decode(raw:string,options:LoadOptions={}):Promise<World>{
+  options.signal?.throwIfAborted()
+  ensure(typeof raw==='string'&&raw.length<=FILE_LIMIT&&lengthOf(raw)<=FILE_LIMIT,'File too large')
+  const record=parse(raw)
+  only(record,'manifest checksum bodies')
+  const {manifest:m,checksum,bodies}=record
+  only(m,'format version worldId tick ruleset schemas files')
+  supported(m.format==='wob-generated-1'&&m.version===1&&m.ruleset==='Classic','Unsupported generated save version or ruleset')
+  const sizes=measure(bodies)
+  ensure(Array.isArray(m.files)&&m.files.length===bodies.length&&sizes.length===2,'Incomplete checkpoint')
+  ensure(checksum===await digest(JSON.stringify(m)),'Damaged manifest')
+  await Promise.all(m.files.map(async(f:FileMeta,i:number)=>{
+    only(f,'id kind revision bytes hash')
+    ensure(f.id===['world','maps'][i]&&f.kind===['simulation','geography'][i]&&f.revision===1&&
+      f.bytes===sizes[i]&&f.hash===await digest(bodies[i]),'Missing, damaged or incompatible body '+i)
+  }))
+  const w:World=parse(bodies[0]),maps=parse(bodies[1])
+  supported(same(m.schemas,{...schemas,skills:skillVersion}),'Unsupported generated save schemas')
+  ensure(w.worldId===m.worldId&&w.tick===m.tick&&w.skillVersion===skillVersion,'Inconsistent identity or schema')
+  ensure(Array.isArray(w.regions)&&bounded(w.regions.length,2,MAX_REGIONS)&&Array.isArray(maps)&&maps.length===w.regions.length)
+  ensure(Array.isArray(w.heroes)&&bounded(w.heroes.length,1,12)&&Array.isArray(w.addons)&&w.addons.length<=6&&w.addons.every(a=>Array.isArray(a.bosses)&&a.bosses.length<=4))
+  let total=0,done=0
+  const plans=w.regions.map((r,i)=>{
+    const d=maps[i]
+    ensure(!Object.hasOwn(r,'roadblocks')&&Array.isArray(r.beasts)&&r.beasts.length<=128)
+    ensure(Array.isArray(r.bolts)&&r.bolts.length<=256&&Array.isArray(r.terrain)&&r.terrain.length<=48)
+    if(d.kind==='authored'){
+      ensure(same(d,{kind:'authored',id:r.id})&&bounded(r.width,1,80)&&bounded(r.height,1,48))
+      return
+    }
+    supported(!!i&&d.generator==='wob.base:basin'&&d.version===2,'Unavailable generator '+d.generator+' revision '+d.version)
+    const p=landscape(d.seed,d.width,d.height,d.pack,d.version)
+    const objective=d.objective
+    if(objective!==null){only(objective,'x y');ensure(inside(r,objective))}
+    ensure(same(d,{...describe(r,p),objective}),'Generated descriptor or pinned map changed for '+r.id)
+    const slices=2*Math.ceil(r.width/32)*Math.ceil(r.height/32)
+    total+=slices
+    return {terrain:objective?{...p,objective}:p,slices}
+  })
+  ensure(total,'Missing generated geography')
+  options.progress?.(0,total)
+  let start=performance.now()
+  for(const [i,plan] of plans.entries())if(plan){
+    const stage=stageRegion(w,w.regions[i],plan.terrain,false,'restore')
+    for(let left=plan.slices;left;left--){
+      options.signal?.throwIfAborted()
+      ensure(stage.slice()===(left===1),'Missing terrain page during reconstruction')
+      done++
+      if(!(done%16)&&performance.now()-start>=8){
+        options.progress?.(done,total)
+        await new Promise(resolve=>setTimeout(resolve,0))
+        start=performance.now()
+      }
+    }
+    stage.commit()
+  }
+  validateGenerated(w)
+  options.progress?.(done,total)
+  options.signal?.throwIfAborted()
+  return w
+}

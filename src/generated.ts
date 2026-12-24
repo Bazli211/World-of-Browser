@@ -50,7 +50,8 @@ export function stageRegion(w:World,old:Region,terrain:{
   routing?:boolean,id?:string,seed:number,version:number,revision:number,width:number,height:number,
   entry:XY,sites:readonly (XY & {id?:string,kind?:string,name?:string})[],objective?:XY,page:(x:number,y:number)=>Uint8Array|undefined,
   read:(x:number,y:number)=>string|undefined
-},initial=false){
+},initial=false,mode:'replace'|'restore'='replace'){
+  ensure(mode!=='restore'||!initial,'Cannot repopulate a checkpoint')
   const i=w.regions.indexOf(old),at=w.tick
   ensure(i>=0&&(terrain.id===undefined||terrain.id===old.id),'Wrong terrain region')
   const {seed,version,revision,width,height,entry,sites,page,read}=terrain
@@ -110,7 +111,7 @@ export function stageRegion(w:World,old:Region,terrain:{
         if(r.roadblocks?.length)applyCrossings(w,r,r.roadblocks)
       }catch(error){failed=true;throw error}
       // Gate chains can cross this region even when both endpoints are elsewhere.
-      for(const h of w.heroes){h.journey='';h.exploration.target=''}
+      if(mode!=='restore')for(const h of w.heroes){h.journey='';h.exploration.target=''}
       w.regions[i]=r
       ground(old)?.invalidate?.()
       return r
