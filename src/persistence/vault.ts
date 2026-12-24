@@ -18,6 +18,7 @@ const uuid=()=>crypto.randomUUID()
 const validId=(id:string)=>typeof id==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id)
 const check=(ok:unknown,message='Stale writer or damaged checkpoint')=>{if(!ok)throw Error(message)}
 const rootKey=(id:string,slot:number)=>id+'/root/'+slot
+const bodyKey=(id:string,k:string)=>typeof k==='string'&&k.startsWith(id+'/body/')&&validId(k.slice(id.length+6))
 const entry=(id:string)=>'@id/'+id
 
 // Invalid bytes on a successful read can be classified as damage. Storage
@@ -73,6 +74,40 @@ async function abandoned(rows:Rows,id:string,slot:number,basis:string){
     if(Array.isArray(refs))for(const key of refs)keys.delete(key)
   }
   return keys
+}
+
+// No active stage: a displaced generation may have missed its final cleanup.
+// First rule out surplus using just the two reference lists. Only the slow
+// path hashes and reconstructs both worlds. Never authorize work from fallback.
+async function displaced(rows:Rows,id:string,epoch:string,s:Fence){
+  const none=new Set<string>(),current=s.root
+  if(!current||rows.has(id+'/stage')||s.high!==current.serial||
+    s.head!==json({id,epoch,serial:current.serial,hash:current.hash}))return none
+  const other=1-current.slot,header=rows.get(rootKey(id,other))
+  if(!header||header.length>512000)return none
+  let old:Root
+  try{old=JSON.parse(header)}catch{return none}
+  if(!Array.isArray(old?.refs)||old.refs.length>65)return none
+  const keep=new Set([...current.refs,...old.refs])
+  const unused=new Set<string>()
+  for(const key of rows.keys()){
+    if(bodyKey(id,key)){
+      if(!keep.has(key))unused.add(key)
+    }else if(key!==id+'/head'&&key!==rootKey(id,0)&&key!==rootKey(id,1))return none
+  }
+  if(!unused.size)return none
+  const a=await physical(rows,id,current.slot),b=await physical(rows,id,other)
+  if(!a||!b||a.raw!==s.raw||b.root.serial>=current.serial||
+    b.root.manifest.worldId!==current.manifest.worldId||b.root.manifest.tick>current.manifest.tick)return none
+  for(const {root,raw} of [a,b]){
+    if(Object.keys(root).sort().join()!=='checksum,hash,id,manifest,refs,schema,serial,slot'||
+      !root.refs.every(k=>bodyKey(id,k))||new Set(root.refs).size!==root.refs.length)return none
+    try{await decode(raw)}catch(e){
+      if(e instanceof DOMException)throw e
+      return none
+    }
+  }
+  return unused
 }
 
 async function inspect(rows:Rows,id:string){
@@ -272,7 +307,7 @@ export class Vault {
     // Reuse only exact byte matches. Even a damaged shared body is never
     // repaired in place. New bodies live at unique, immutable addresses.
     const byValue=new Map<string,string>()
-    for(const [k,v] of before)if(k.startsWith(id+'/body/'))byValue.set(v,k)
+    for(const [k,v] of before)if(bodyKey(id,k))byValue.set(v,k)
     const refs=bodies.map(v=>byValue.get(v)??id+'/body/'+uuid())
     const meta={schema:1,id,serial,slot,refs,manifest,checksum}
     const root={...meta,hash:await digest(json(meta))}
@@ -282,7 +317,7 @@ export class Vault {
     let stagedRoot:Root|Stage=root
     if(s.root){
       const basis=await basisOf(before,id)
-      const previous=await abandoned(before,id,slot,basis)
+      const previous=before.has(stage)?await abandoned(before,id,slot,basis):await displaced(before,id,epoch,s)
       // Carry ownership forward if this retry reuses a staged body verbatim.
       const owned=refs.flatMap((key,i)=>!before.has(key)||previous.has(key)?[i]:[])
       for(const key of previous)if(!refs.includes(key))retire.add(key)
@@ -292,6 +327,7 @@ export class Vault {
     s.staging=json(stagedRoot)
     await this.phase('stage',id,()=>this.db.run(id+'/',true,m=>{
       same(m,before,id)
+      fence(m,id,s)
       for(const key of retire)m.delete(key)
       refs.forEach((ref,i)=>{
         check(!m.has(ref)||m.get(ref)===bodies[i],'Immutable body key collision')
@@ -338,7 +374,7 @@ export class Vault {
       await this.phase('cleanup',id,()=>this.db.run(id+'/',true,m=>{
         same(m,durable.rows,id)
         check(!m.has(stage))
-        for(const k of m.keys())if(k.startsWith(id+'/body/')&&!keep.has(k))m.delete(k)
+        for(const k of m.keys())if(bodyKey(id,k)&&!keep.has(k))m.delete(k)
       }))
     }catch{cleanupPending=true}
     return {world,receipt:{tick:world.tick,serial,source:'latest',writes,cleanupPending}}

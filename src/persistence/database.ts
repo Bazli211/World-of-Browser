@@ -9,8 +9,11 @@ export interface Database{
 }
 
 function diff(before:Rows,after:Rows,put:(key:string,value:string)=>void,remove:(key:string)=>void){
+  // Release obsolete bodies before requesting space for their replacements
+  // in this same transaction. Publication still removes its marker last.
+  for(const key of before.keys())if(!after.has(key)&&key.includes('/body/'))remove(key)
   for(const [key,value] of after)if(before.get(key)!==value)put(key,value)
-  for(const key of before.keys())if(!after.has(key))remove(key)
+  for(const key of before.keys())if(!after.has(key)&&!key.includes('/body/'))remove(key)
 }
 
 export class MemoryStore implements Database {
