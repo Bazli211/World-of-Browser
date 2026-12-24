@@ -1,3 +1,4 @@
+import {checkAtlas} from './geography/atlas-browser.mjs'
 // Native Chrome input dispatch against a disposable copy of the offline build.
 // The harness controls time, makes repeatable setups and observes the actual
 // intent passed to tick(). It never calls a pointer handler or the inverse.
@@ -232,6 +233,7 @@ try{
   assert.equal(await js("localStorage.getItem('wob.world.v3.b')"),packed)
   assert.equal(await js("modules.storage.slots.every(k=>!!localStorage.getItem(k))"),true)
   console.log('PASS · original 0.5.1 save downloaded from the upgraded game',Buffer.byteLength(old),'bytes')
+  await checkAtlas(dir,js,send)
 }finally{
   socket?.close()
   if(child.exitCode===null){const closed=once(child,'close');child.kill();await closed}

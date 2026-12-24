@@ -96,3 +96,11 @@ The eastern objective is a test option for a single excursion. F05-D still owns 
 ## F05-C1.1 · Lair occupancy follow-up
 
 The [boss preservation repair](https://github.com/Bazli211/World-of-Browser/commit/d9fef69268c3ec4b43bc54adc786a5e48846b5a0) passed independent review. The separate [lair checks](verification.md#f05-c11--occupied-lair-checks) cover installation, respawn and collision handling before experimental geography becomes playable. The standalone candidate measures 191,069 bytes, leaving 13,731 bytes under 200 KiB. Keep the current transaction model. Generated saves and independent destination discovery remain separate milestones.
+
+## F05-C2 · Seeded basin candidate
+
+The [reviewed lair candidate](https://github.com/Bazli211/World-of-Browser/commit/fd9563c26a35f31e60e7dac8ffa4e3e90141ba18) already contains C1.1-A through E, expansion boss preservation and occupied lair recovery. Keep the synthetic v1 benchmark and its original failures reproducible.
+
+[Generator v2](../src/landscape.ts) adds a regional plan, seam crossings, stable feature ownership and habitat records. The separate [Frontier Atlas](verification.md#f05-c2--basin-and-atlas) lets reviewers inspect the actual seeded terrain. Existing packs, combat, host, save formats and the shipped game remain unchanged. The candidate still needs release approval.
+
+F05-D comes next. Use the crossing pairs to connect local walking groups, let autonomous travellers select destinations and verify actual movement, re-planning and encounter ownership. A connected site alone does not prove that a traveller can find a long route. Keep generated saves, hosted large regions and general play gated on E, F and G respectively. Habitat pressure, recovery and migration become simulation rules in F09.
