@@ -9,7 +9,7 @@ Run with Node.js 24 from the repository root. No npm install is required. Run `n
 | `npm run balance` | Two policies, two camps, two races, four elements, 16 seeds | 512 of 512 reached level 3 |
 | `npm run succession` | Start with an incumbent human ruler and let the former player challenge them | 16 of 16 displaced the ruler by tick 3,837 |
 | `npm run exploration` | Eight synthetic regions arranged as a chain and branches, 60,000 ticks each | All three autonomous heroes explored every region in each topology, with 1,200 checked restores |
-| `node tests/soak.mjs 60000` | Two regions and 100 in-game days per seed | 960,000 ticks, 9,600 checked restores and 16 of 16 former heroes crowned |
+| `npm run soak` or `node tests/soak.mjs 60000` | Two regions and 100 in-game days per seed | 960,000 ticks, 9,600 checked restores and 16 of 16 former heroes crowned |
 | `npm run duels` | Both bot assignments and title roles, 259 arena start times | 198,912 arena results, 3,072 full-world cross-checks, 722 replay matches |
 | `npm run expansion` | Wayfarer installed from a fresh start in each of 16 worlds | All 48 autonomous heroes learned Quickening, maxed Crosswind, equipped it and cast it |
 | `npm run pack` | Validate and embed the bundled pack on a fresh Vale | Three regions, including the optional 80 × 48 fixture |

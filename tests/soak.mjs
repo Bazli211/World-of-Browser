@@ -2,7 +2,7 @@ import {open,bundled} from '../src/regions.ts'
 import {install,createWorld,tick,switchHero,player,region,day} from '../src/engine.ts'
 import {decode} from '../src/storage.ts'
 import assert from 'node:assert/strict'
-const ticks=Number(process.argv[2]||6000)
+const ticks=Number(process.argv[2]||60000)
 let crowns=0,kills=0,size=0,first=[]
 for(let seed=1;seed<=16;seed++){
   let w=createWorld(seed,'Rowan',seed%2,seed%4)
