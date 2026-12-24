@@ -67,22 +67,23 @@ async function interrupt({demo,encode,digest,tick,openVault,check},legacy){
   return cases
 }
 
-async function underQuota({tick,digest,check},row){
-  const db=new modules['persistence/database'].IndexedStore('retry-test')
-  const v=new modules['persistence/vault'].Vault(db)
-  const id=row.id,prior=await v.read(id)
-  check(await digest(prior.raw)===row.hash,'Restart changed recovered checkpoint')
-  let phase='takeover',failure
-  try{
-    const writer=await v.takeover(id)
-    phase='save'
-    for(let i=0;i<16;i++)tick(writer.world)
-    await writer.save(writer.world)
-  }catch(e){failure=e.name}
-  check(failure==='QuotaExceededError','Expected native quota rejection at '+phase+', got '+failure)
-  check((await v.read(id)).raw===prior.raw,'Quota damaged prior checkpoint')
-  v.close()
-  return {phase,failure}
+async function resume({tick,digest,check,openVault},row){
+  const v=await openVault('retry-test')
+  const writer=await v.takeover(row.id)
+  check(await digest(writer.raw)===row.hash,'Restart changed recovered checkpoint')
+  const snapshot=()=>v.db.run(row.id+'/',false,m=>JSON.stringify([...m]))
+  const before=await snapshot()
+  for(let i=0;i<16;i++)tick(writer.world)
+  window.attemptLimitedSave=async()=>{
+    let phase='',failure=''
+    v.hook=name=>{phase=name}
+    try{await writer.save(writer.world)}catch(e){failure=e.name+' '+e.message}
+    v.hook=()=>{}
+    const unchanged=before===await snapshot()&&(await v.read(row.id)).raw===writer.raw
+    v.close()
+    return {phase,failure,unchanged}
+  }
+  return {tick:writer.tick,records:JSON.parse(before).length}
 }
 
 async function repair({tick,encode,digest,openVault,check},cases){
@@ -126,16 +127,23 @@ export async function recovery(chrome,dir,url){
     cases=await a.run(interrupt,false)
     print('INTERRUPT',cases.map(({id,...rest})=>rest))
   })
-  // No write allowance cached from the previous process. Limit only this
-  // disposable loopback origin. Closing the DevTools session clears the cap.
+  // Chrome can report zero usage at cold startup. Verify the actual stored
+  // bytes and acquire ownership before limiting the origin so the failed
+  // transaction is a checkpoint, not an ownership change or startup probe.
   await chrome(profile,async tab=>{
-    const settings=await tab(url,{blocked:true})
-    await settings.invoke('Storage.overrideQuotaForOrigin',{origin,quotaSize:1})
-    const info=await settings.invoke('Storage.getUsageAndQuota',{origin})
-    assert.ok(info.overrideActive&&info.usage>1,JSON.stringify(info))
     const a=await tab(url)
-    const outcome=await a.run(underQuota,cases[0])
-    print('QUOTA',{usage:info.usage,quota:info.quota,...outcome})
+    const prior=await a.run(resume,cases[0])
+    assert.ok(prior.records>0&&prior.tick===cases[0].tick)
+    await a.invoke('Storage.overrideQuotaForOrigin',{origin,quotaSize:1})
+    const info=await a.invoke('Storage.getUsageAndQuota',{origin})
+    assert.ok(info.overrideActive&&info.quota===1,JSON.stringify(info))
+    // Let the earlier write allowance expire with all connections closed.
+    await new Promise(resolve=>setTimeout(resolve,35000))
+    const outcome=await a.run(()=>window.attemptLimitedSave())
+    print('QUOTA',{...prior,usage:info.usage,quota:info.quota,...outcome})
+    assert.match(outcome.failure,/^QuotaExceededError/)
+    assert.equal(outcome.phase,'stage:before')
+    assert.equal(outcome.unchanged,true)
   })
   await chrome(profile,async tab=>{
     const a=await tab(url)
