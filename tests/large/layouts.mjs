@@ -96,3 +96,19 @@ for(const layout of ['together','apart','regions','arena'])for(const flip of [fa
 }
 assert.equal(rows.length,process.argv[2]?32:128)
 for(const k of ['steps','checkpoints','views','arena'])console.log('F7_TOTAL',k,rows.reduce((n,r)=>n+r[k],0))
+
+// The original F05-F replay (e9bbc7b, run 51563710223) uses directions,
+// never arena goals. Preserve every row including the checkpoint hash.
+// Group by layout so parallel and serial invocations verify the same bytes.
+const baseline={
+  together:'11e69a327697e405007bdaeb8c6fe0b345ead917ece984ab5d45dfa39c8088b5',
+  apart:'aa06e3ecd36985ef3715c28fe52b9edbba70e4af67c5691dd6809cf50f5f6753',
+  regions:'194516f6c46efe7aa15ce03b4021970e4464f25481a912f8393463586a694110',
+  arena:'1fa480d758eca5e94a7bf269b8ee78efeccfc8f09d5565157f37d6edde4aef76'
+}
+for(const layout of new Set(rows.map(r=>r.layout))){
+  const group=rows.filter(r=>r.layout===layout)
+  const digest=createHash('sha256').update(json(group)).digest('hex')
+  assert.equal(digest,baseline[layout],'F05-F replay drift in '+layout)
+  console.log('F1_PARITY',layout,group.length,digest)
+}
