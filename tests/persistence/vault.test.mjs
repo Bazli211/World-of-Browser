@@ -21,6 +21,9 @@ function pause(v,name){
 
 test('E5 each read, write, flip, selection and cleanup interruption chooses a complete generation',async t=>{
   const matrix=await faultMatrix()
+  // E.1-F preserves all independently checked responses at each fault point.
+  assert.equal(matrix.length,190)
+  assert.equal(await digest(JSON.stringify(matrix)),'be1b4122a81b3f126cb5a35a68d526e69a5fc9473b753a3694e6c96086551cdc')
   for(const mode of ['save','import']){
     const cases=matrix.filter(r=>r.mode===mode)
     assert.ok(cases.length>40)
@@ -308,4 +311,33 @@ test('E5 repeated aborts keep at most one failed stage, interrupted imports leav
   assert.ok(!view.writable)
   assert.equal((await view.read(id)).tick,205)
   await assert.rejects(view.takeover(id),/read only/)
+})
+
+test('E.1-F takeover at all 12 save boundaries while repairing the older copy',async t=>{
+  for(const phase of ['prepare','stage','verify','publish','receipt','cleanup'])for(const side of ['before','after']){
+    const {db,v,s,w,id}=await setup()
+    tick(w)
+    await s.save(w)
+    db.rows.delete(JSON.parse(db.rows.get(id+'/root/1')).refs[0])
+    const stop=pause(v,phase+':'+side)
+    tick(w)
+    const old=s.save(w).then(r=>r.tick,()=>false)
+    await stop.entered
+    const next=new Vault(db)
+    try{
+      const writer=await next.takeover(id)
+      const published=phase==='publish'?side==='after':['receipt','cleanup'].includes(phase)
+      assert.equal(writer.tick,published?202:201)
+      for(let n=0;n<16;n++)tick(writer.world)
+      await writer.save(writer.world)
+      const rows=new Map(db.rows)
+      stop.resume()
+      const ack=await old
+      if(ack)assert.equal(ack,202)
+      await assert.rejects(s.save(w),/Stale/)
+      assert.deepEqual(db.rows,rows)
+      assert.equal((await v.read(id)).raw,await encode(writer.world))
+      t.diagnostic(phase+':'+side+' resumed at '+writer.tick)
+    }finally{stop.resume()}
+  }
 })

@@ -142,3 +142,7 @@ The authored build measures 191,422 bytes, 156 bytes above D7 and 13,378 below 2
 The [offline review harness](persistence.md) exercises E0 through E6 against D.1-F. The production game remains Classic. E0 pins the eight control journeys. E1 and E2 rebuild geography from versioned descriptors and sparse edits. E3 and E4 restore intentions, discoveries and every completed simulation step. E5 adds [IndexedDB recovery and portable copies](checkpoints.md). E6 covers compatibility, scale and audit evidence.
 
 Do not advance main until owner approval. F05-F still owns scoped hosted synchronization and F05-G owns integration into playable worlds under the size limit. Physical-device LAN remains deferred.
+
+## F05-E.1 · Persistence recovery hardening
+
+The [recovery tests](verification.md#f05-e1--interrupted-checkpoint-recovery) combine damaged checkpoints, interrupted publication, writer changes and limited quota. Only the staging header changes. Published checkpoints, Classic saves and portable files retain their formats. The [recovery guide](checkpoints.md) covers pre-repair leftovers and loss of shared records. The soak shortcut now uses the full release duration. Independent review precedes F05-F. Main stays gated.
