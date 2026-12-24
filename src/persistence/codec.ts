@@ -7,6 +7,7 @@ import { skillVersion } from '../skills.ts'
 import { changes, restoreChanges } from './surface.ts'
 import { stageRegion, closeCrossings } from '../generated.ts'
 import { validateGenerated } from './validate.ts'
+import { validateIntent } from './intent.ts'
 
 export const FILE_LIMIT=9000000
 const utf8=new TextEncoder()
@@ -153,6 +154,7 @@ export async function decode(raw:string,options:LoadOptions={}):Promise<World>{
     const closed=restoreChanges(w,r,plan.terrain,plan.parts)
     if(closed.length)closeCrossings(w,r,closed)
   }
+  validateIntent(w)
   options.progress?.(done,total)
   options.signal?.throwIfAborted()
   return w
