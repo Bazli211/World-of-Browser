@@ -6,6 +6,7 @@ import {arrive} from '../../src/exploration.ts'
 import {ground,open} from '../../src/regions.ts'
 import {closeCrossings} from '../../src/generated.ts'
 import {landscape} from '../../src/landscape.ts'
+import {crossings as trace} from './crossings.mjs'
 import {basin,across} from './fixtures.mjs'
 
 function start(seed=21,fault={}){
@@ -18,19 +19,21 @@ function start(seed=21,fault={}){
   Object.assign(h,a,{regionId:r.id});arrive(w,h)
   assign(w,h,b)
   const crossings=kind=>p.sites.filter(s=>s.kind===kind)
-  return {w,h,r,a,b,crossings,router:ground(r).router}
+  return {w,h,r,a,b,p,crossings,router:ground(r).router}
 }
-function run({w,h,a,b,crossings},kind){
-  const crossed=new Set()
+function run({w,h,a,b,p},kind){
+  const track=trace(p,kind)
+  track.observe(h,w.tick)
   let reached=false
   for(let i=0;i<15000&&h.trip;i++){
     tick(w)
     if(h.x===b.x&&h.y===b.y)reached=true
-    for(const s of crossings(kind))if(s.x===h.x&&s.y===h.y)crossed.add(s.id)
+    track.observe(h,w.tick)
   }
   assert.ok(!h.trip&&reached)
   assert.deepEqual([h.x,h.y],[a.x,a.y])
-  return [...crossed]
+  assert.deepEqual(track.events.map(e=>e.east),[true,false])
+  return [...new Set(track.events.map(e=>e.id))]
 }
 for(const seed of [21,20261224,4294967294])test('D3 close the selected crossing in flight, seed '+seed,()=>{
   const trip=start(seed),{w,h,r,router,crossings,b}=trip
