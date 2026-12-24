@@ -45,12 +45,12 @@ function checkActions(w:World,old:Region,r:Region){
 }
 
 export function stageRegion(w:World,old:Region,terrain:{
-  seed:number,version:number,revision:number,width:number,height:number,
-  entry:XY,sites:XY[],objective?:XY,page:(x:number,y:number)=>Uint8Array|undefined,
+  id?:string,seed:number,version:number,revision:number,width:number,height:number,
+  entry:XY,sites:readonly XY[],objective?:XY,page:(x:number,y:number)=>Uint8Array|undefined,
   read:(x:number,y:number)=>string|undefined
 },initial=false){
   const i=w.regions.indexOf(old),at=w.tick
-  ensure(i>=0)
+  ensure(i>=0&&(terrain.id===undefined||terrain.id===old.id),'Wrong terrain region')
   const {seed,version,revision,width,height,entry,sites,page,read}=terrain
   const r:Region={...old,width,height,seed,terrain:[],beasts:initial?[]:old.beasts}
   const defs=bossesIn(w,r),capacity=spec(r).capacity

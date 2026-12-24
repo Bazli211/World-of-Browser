@@ -10,7 +10,7 @@ type Edge={sides:Uint16Array,names:Uint32Array}
 const WALL=-1
 const unavailable=()=>{throw Error('Connectivity unavailable')}
 
-export function prepareGround(p:Plan,version:number,entry:XY,required:XY[],source:Source,
+export function prepareGround(p:Plan,version:number,entry:XY,required:readonly XY[],source:Source,
   read:(x:number,y:number)=>string|undefined,mode:Mode='sparse',order?:number[]){
   const {width:w,height:h}=p
   ensure([w,h].every(v=>Number.isInteger(v)&&v>0&&v<=1000)&&inside(p,entry)&&required.every(q=>inside(p,q)))
