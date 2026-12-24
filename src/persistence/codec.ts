@@ -4,7 +4,8 @@ import { bounded, ensure, ground, inside, MAX_REGIONS, only, spec } from '../reg
 import type { Region, World } from '../engine.ts'
 import { landscape } from '../landscape.ts'
 import { skillVersion } from '../skills.ts'
-import { stageRegion } from '../generated.ts'
+import { changes, restoreChanges } from './surface.ts'
+import { stageRegion, closeCrossings } from '../generated.ts'
 import { validateGenerated } from './validate.ts'
 
 export const FILE_LIMIT=9000000
@@ -47,14 +48,21 @@ function descriptor(r:Region){
 
 type FileMeta={id:string,kind:string,revision:number,bytes:number,hash:string}
 export async function encode(w:World):Promise<string>{
-  const maps=w.regions.map(descriptor)
+  const pieces:string[]=[]
+  const maps=w.regions.map(r=>{
+    const d=descriptor(r),parts=changes(r)
+    if(!parts.length)return d
+    ensure(ground(r),'Unexpected authored changes')
+    pieces.push(...parts.map(p=>JSON.stringify(p)))
+    return {...d,records:parts.length}
+  })
   ensure(maps.some(m=>m.kind==='generated'),'Use the Classic save path for authored worlds')
-  ensure(w.regions.every(r=>!Object.hasOwn(r,'roadblocks')),'Closures require a changes record')
+  const regions=w.regions.map(({roadblocks,...body})=>body)
   const {worldId,tick,skillVersion}=w
-  const bodies=[JSON.stringify(w),JSON.stringify(maps)]
+  const bodies=[JSON.stringify({...w,regions}),JSON.stringify(maps),...pieces]
   const sizes=measure(bodies)
   const files=await Promise.all(bodies.map(async(b,i)=>({
-    id:['world','maps'][i],kind:['simulation','geography'][i],revision:1,bytes:sizes[i],hash:await digest(b)
+    id:(['world','maps'][i]??'surface-'+(i-2)),kind:(['simulation','geography'][i]??'changes'),revision:1,bytes:sizes[i],hash:await digest(b)
   })))
   const manifest={format:'wob-generated-1',version:1,worldId,tick,ruleset:'Classic',schemas:{...schemas,skills:skillVersion},files}
   const raw=JSON.stringify({manifest,checksum:await digest(JSON.stringify(manifest)),bodies})
@@ -87,11 +95,11 @@ export async function decode(raw:string,options:LoadOptions={}):Promise<World>{
   only(m,'format version worldId tick ruleset schemas files')
   supported(m.format==='wob-generated-1'&&m.version===1&&m.ruleset==='Classic','Unsupported generated save version or ruleset')
   const sizes=measure(bodies)
-  ensure(Array.isArray(m.files)&&m.files.length===bodies.length&&sizes.length===2,'Incomplete checkpoint')
+  ensure(Array.isArray(m.files)&&m.files.length===bodies.length&&sizes.length>=2,'Incomplete checkpoint')
   ensure(checksum===await digest(JSON.stringify(m)),'Damaged manifest')
   await Promise.all(m.files.map(async(f:FileMeta,i:number)=>{
     only(f,'id kind revision bytes hash')
-    ensure(f.id===['world','maps'][i]&&f.kind===['simulation','geography'][i]&&f.revision===1&&
+    ensure(f.id===(['world','maps'][i]??'surface-'+(i-2))&&f.kind===(['simulation','geography'][i]??'changes')&&f.revision===1&&
       f.bytes===sizes[i]&&f.hash===await digest(bodies[i]),'Missing, damaged or incompatible body '+i)
   }))
   const w:World=parse(bodies[0]),maps=parse(bodies[1])
@@ -99,7 +107,7 @@ export async function decode(raw:string,options:LoadOptions={}):Promise<World>{
   ensure(w.worldId===m.worldId&&w.tick===m.tick&&w.skillVersion===skillVersion,'Inconsistent identity or schema')
   ensure(Array.isArray(w.regions)&&bounded(w.regions.length,2,MAX_REGIONS)&&Array.isArray(maps)&&maps.length===w.regions.length)
   ensure(Array.isArray(w.heroes)&&bounded(w.heroes.length,1,12)&&Array.isArray(w.addons)&&w.addons.length<=6&&w.addons.every(a=>Array.isArray(a.bosses)&&a.bosses.length<=4))
-  let total=0,done=0
+  let total=0,done=0,cursor=2
   const plans=w.regions.map((r,i)=>{
     const d=maps[i]
     ensure(!Object.hasOwn(r,'roadblocks')&&Array.isArray(r.beasts)&&r.beasts.length<=128)
@@ -112,12 +120,17 @@ export async function decode(raw:string,options:LoadOptions={}):Promise<World>{
     const p=landscape(d.seed,d.width,d.height,d.pack,d.version)
     const objective=d.objective
     if(objective!==null){only(objective,'x y');ensure(inside(r,objective))}
-    ensure(same(d,{...describe(r,p),objective}),'Generated descriptor or pinned map changed for '+r.id)
+    const meta={...describe(r,p),objective}
+    const count=Object.hasOwn(d,'records')?d.records:0
+    ensure(bounded(count,0,32)&&cursor+count<=sizes.length,'Incomplete terrain')
+    const parts=bodies.slice(cursor,cursor+count).map(parse)
+    cursor+=count
+    ensure(same(d,count?{...meta,records:count}:meta),'Generated descriptor or pinned map changed for '+r.id)
     const slices=2*Math.ceil(r.width/32)*Math.ceil(r.height/32)
     total+=slices
-    return {terrain:objective?{...p,objective}:p,slices}
+    return {terrain:objective?{...p,objective}:p,slices,parts}
   })
-  ensure(total,'Missing generated geography')
+  ensure(total&&cursor===sizes.length,'Missing or extra generated geography')
   options.progress?.(0,total)
   let start=performance.now()
   for(const [i,plan] of plans.entries())if(plan){
@@ -135,6 +148,11 @@ export async function decode(raw:string,options:LoadOptions={}):Promise<World>{
     stage.commit()
   }
   validateGenerated(w)
+  for(const [i,plan] of plans.entries())if(plan?.parts.length){
+    const r=w.regions[i]
+    const closed=restoreChanges(w,r,plan.terrain,plan.parts)
+    if(closed.length)closeCrossings(w,r,closed)
+  }
   options.progress?.(done,total)
   options.signal?.throwIfAborted()
   return w

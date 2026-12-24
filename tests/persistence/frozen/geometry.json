@@ -1,0 +1,68 @@
+[
+  {
+    "seed": 0,
+    "width": 128,
+    "height": 128,
+    "closureSets": 64,
+    "staticChecks": 1048576,
+    "dynamicChecks": 7607,
+    "blocked": 212992,
+    "pockets": 3520,
+    "temporarilyCutOff": 90660
+  },
+  {
+    "seed": 53,
+    "width": 133,
+    "height": 157,
+    "closureSets": 64,
+    "staticChecks": 1336384,
+    "dynamicChecks": 8952,
+    "blocked": 238400,
+    "pockets": 3648,
+    "temporarilyCutOff": 119673
+  },
+  {
+    "seed": 91,
+    "width": 192,
+    "height": 160,
+    "closureSets": 64,
+    "staticChecks": 1966080,
+    "dynamicChecks": 11962,
+    "blocked": 318016,
+    "pockets": 4416,
+    "temporarilyCutOff": 175512
+  },
+  {
+    "seed": 20261225,
+    "width": 151,
+    "height": 171,
+    "closureSets": 64,
+    "staticChecks": 1652544,
+    "dynamicChecks": 10481,
+    "blocked": 307712,
+    "pockets": 5632,
+    "temporarilyCutOff": 146870
+  },
+  {
+    "seed": 2147483649,
+    "width": 177,
+    "height": 189,
+    "closureSets": 64,
+    "staticChecks": 2140992,
+    "dynamicChecks": 12785,
+    "blocked": 357504,
+    "pockets": 4864,
+    "temporarilyCutOff": 194789
+  },
+  {
+    "seed": 4294967295,
+    "width": 223,
+    "height": 159,
+    "closureSets": 64,
+    "staticChecks": 2269248,
+    "dynamicChecks": 13367,
+    "blocked": 402304,
+    "pockets": 8640,
+    "temporarilyCutOff": 201600
+  }
+]
