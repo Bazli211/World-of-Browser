@@ -10,7 +10,8 @@ import {join} from 'node:path'
 import {setTimeout as sleep} from 'node:timers/promises'
 import {pathToFileURL} from 'node:url'
 import {build} from '../../tools/persistence/build.mjs'
-import {recovery} from './browser-recovery.mjs'
+import {cleanupBrowser} from './browser-cleanup.mjs'
+import {control,recovery} from './browser-recovery.mjs'
 import {decode} from '../../src/persistence/codec.ts'
 import expected from './frozen/expected.json' with {type:'json'}
 
@@ -303,7 +304,9 @@ async function replay({openVault,digest,tick,check},id,ref){
 }
 
 const dir=mkdtempSync(join(tmpdir(),'wob-e5-')),html=join(dir,'archive.html')
+let previous
 const server=createServer((req,res)=>{
+  if(req.url==='/e1'&&previous){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});res.end(previous);return}
   if(req.url!=='/'){res.writeHead(404);res.end();return}
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'})
   res.end(readFileSync(html))
@@ -313,6 +316,9 @@ try{
   server.listen(0,'127.0.0.1')
   await once(server,'listening')
   const origins={file:pathToFileURL(html).href,http:'http://127.0.0.1:'+server.address().port+'/'}
+  const historical=control(dir,true)
+  if(historical)previous=readFileSync(new URL(historical))
+  await cleanupBrowser(chrome,dir,origins.http,readFileSync(html),previous)
   await recovery(chrome,dir,origins.http)
   for(const [origin,url] of Object.entries(origins)){
     const profile=join(dir,origin)

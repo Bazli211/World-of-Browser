@@ -7,11 +7,11 @@ import {mkdirSync,readFileSync} from 'node:fs'
 import {join,resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 
-const pinned='9340d46892d41f5d942c9451ffd42d6eec9e9e28'
-function control(dir){
-  let page=process.env.WOB_E_CONTROL
+export function control(dir,e1=false){
+  const pinned=e1?'e9d3d4fc27504ec897e8e5620ad99cd70acb6524':'9340d46892d41f5d942c9451ffd42d6eec9e9e28'
+  let page=e1?process.env.WOB_E1_CONTROL:process.env.WOB_E_CONTROL
   if(!page&&process.env.GITHUB_ACTIONS==='true'){
-    const cwd=join(dir,'control')
+    const cwd=join(dir,e1?'e1':'control')
     mkdirSync(cwd)
     const git=(...args)=>execFileSync('git',args,{cwd,encoding:'utf8',timeout:45000}).trim()
     git('init','-q')
@@ -23,7 +23,7 @@ function control(dir){
   }
   if(!page)return
   assert.equal(createHash('sha256').update(readFileSync(page)).digest('hex'),
-    '7e973d9cf8d2afc4d77215645a9eae3109ba46e24c70b2d5b19210c578dd0d37')
+    e1?'d732002b962a0e908558a7efb3f82f0c5db7c37d8f690f4b022f7dda9b50a898':'7e973d9cf8d2afc4d77215645a9eae3109ba46e24c70b2d5b19210c578dd0d37')
   return pathToFileURL(resolve(page)).href
 }
 
