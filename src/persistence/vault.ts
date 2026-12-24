@@ -47,7 +47,7 @@ async function physical(rows:Rows,id:string,slot:number,key=rootKey(id,slot)){
   return {root:r,raw:json({manifest:r.manifest,checksum:r.checksum,bodies})}
 }
 
-// A stage can outlive its tab. Only its own fresh allocations are disposable.
+// A stage can outlive its tab. Only exclusive records are disposable.
 // Bind the claim to both exact headers (even a truncated one), independent of
 // the writer epoch. Publication consumes the claim in the same transaction.
 type Stage=Root&{basis:string,owned:number[]}
@@ -297,10 +297,11 @@ export class Vault {
     return session
   }
 
-  private async commit(id:string,epoch:string,s:Fence,packet:string,options?:Options){
+  private async commit(id:string,epoch:string,s:Fence,packet:string,options?:Options,retry?:Rows):Promise<{world:World,receipt:Receipt}>{
     const {manifest,checksum,bodies}:Packet=JSON.parse(packet)
     const before=await this.phase('prepare',id,()=>this.snapshot(id))
     fence(before,id,s)
+    if(retry)same(before,retry,id)
     if(s.root)check(manifest.worldId===s.root.manifest.worldId&&manifest.tick>=s.root.manifest.tick,'Wrong world or older tick')
     const serial=s.high+1,slot=1-(s.root?.slot??0),stage=id+'/stage'
     check(Number.isSafeInteger(serial),'Checkpoint serial exhausted')
@@ -318,23 +319,48 @@ export class Vault {
     if(s.root){
       const basis=await basisOf(before,id)
       const previous=before.has(stage)?await abandoned(before,id,slot,basis):await displaced(before,id,epoch,s)
-      // Carry ownership forward if this retry reuses a staged body verbatim.
+      // A reused surplus body becomes exclusive to this pending stage too.
       const owned=refs.flatMap((key,i)=>!before.has(key)||previous.has(key)?[i]:[])
       for(const key of previous)if(!refs.includes(key))retire.add(key)
       const pending={...meta,basis,owned}
       stagedRoot={...pending,hash:await digest(json(pending))}
     }
     s.staging=json(stagedRoot)
-    await this.phase('stage',id,()=>this.db.run(id+'/',true,m=>{
-      same(m,before,id)
-      fence(m,id,s)
-      for(const key of retire)m.delete(key)
-      refs.forEach((ref,i)=>{
-        check(!m.has(ref)||m.get(ref)===bodies[i],'Immutable body key collision')
-        m.set(ref,bodies[i])
+    let quotaAbort=false
+    try{
+      await this.phase('stage',id,()=>this.db.run(id+'/',true,m=>{
+        same(m,before,id)
+        fence(m,id,s)
+        for(const key of retire)m.delete(key)
+        refs.forEach((ref,i)=>{
+          check(!m.has(ref)||m.get(ref)===bodies[i],'Immutable body key collision')
+          m.set(ref,bodies[i])
+        })
+        m.set(stage,json(stagedRoot))
+      },false,()=>{quotaAbort=true}))
+    }catch(error){
+      // Only a confirmed storage abort can enter this path. Never retry
+      // imports, lost receipts, or saves with an existing stage.
+      if(!quotaAbort||retry||!s.root||before.has(stage)||!retire.size)throw error
+      const clean=await this.phase('recheck',id,async()=>{
+        const snapshot=await this.snapshot(id)
+        same(snapshot,before,id)
+        fence(snapshot,id,s)
+        const eligible=await displaced(snapshot,id,epoch,s)
+        for(const key of retire)check(eligible.has(key)&&!refs.includes(key))
+        return snapshot
       })
-      m.set(stage,json(stagedRoot))
-    }))
+      await this.phase('reclaim',id,()=>this.db.run(id+'/',true,m=>{
+        same(m,clean,id)
+        fence(m,id,s)
+        check(!m.has(stage))
+        for(const key of retire)m.delete(key)
+      }))
+      for(const key of retire)clean.delete(key)
+      // A fresh prepare must see precisely the committed remainder. The
+      // original immutable packet survives any intervening simulation ticks.
+      return this.commit(id,epoch,s,packet,options,clean)
+    }
     const {staged,world}=await this.phase('verify',id,async()=>{
       const staged=await this.snapshot(id)
       if(s.root){

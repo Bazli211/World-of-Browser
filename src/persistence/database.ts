@@ -4,7 +4,7 @@
 type Rows=Map<string,string>
 type Apply<T>=(rows:Rows)=>T
 export interface Database{
-  run<T>(prefix:string,write:boolean,apply:Apply<T>,catalogue?:boolean):Promise<T>
+  run<T>(prefix:string,write:boolean,apply:Apply<T>,catalogue?:boolean,quotaAbort?:()=>void):Promise<T>
   close():void
 }
 
@@ -29,7 +29,7 @@ export class MemoryStore implements Database {
     return size
   }
 
-  async run<T>(prefix:string,write:boolean,apply:Apply<T>,catalogue=false){
+  async run<T>(prefix:string,write:boolean,apply:Apply<T>,catalogue=false,quotaAbort?:()=>void){
     const before=new Map<string,string>()
     for(const [k,v] of this.rows)if(k.startsWith(prefix)||catalogue&&k.startsWith('@')){
       this.fault?.('read:before',k)
@@ -49,7 +49,10 @@ export class MemoryStore implements Database {
         this.fault?.('delete:after',key)
       })
       const size=this.bytes(next)
-      if(size>this.quota)throw new DOMException('Storage quota exceeded','QuotaExceededError')
+      if(size>this.quota){
+        quotaAbort?.()
+        throw new DOMException('Storage quota exceeded','QuotaExceededError')
+      }
       this.peak=Math.max(this.peak,size)
       this.rows=next
     }
@@ -65,7 +68,7 @@ export class IndexedStore implements Database {
   constructor(name:string){this.name=name}
   close(){this.closed=true}
 
-  run<T>(prefix:string,write:boolean,apply:Apply<T>,catalogue=false):Promise<T>{
+  run<T>(prefix:string,write:boolean,apply:Apply<T>,catalogue=false,quotaAbort?:()=>void):Promise<T>{
     return new Promise((resolve,reject)=>{
       if(this.closed)throw Error('Storage closed')
       // Each phase reopens the database. Never infer commit from request success.
@@ -80,7 +83,11 @@ export class IndexedStore implements Database {
         let result:T,failure:unknown
         try{
           const tx=db.transaction('records',write?'readwrite':'readonly',{durability:'strict'})
-          tx.onabort=()=>reject(failure??tx.error??Error('Storage transaction aborted'))
+          tx.onabort=()=>{
+            // A failed request or lost completion signal is not a confirmed abort.
+            if(!failure&&tx.error?.name==='QuotaExceededError')quotaAbort?.()
+            reject(failure??tx.error??Error('Storage transaction aborted'))
+          }
           tx.oncomplete=()=>resolve(result)
           const store=tx.objectStore('records'),before=new Map<string,string>()
           const prefixes=catalogue?[prefix,'@']:[prefix]
