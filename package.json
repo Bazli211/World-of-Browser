@@ -27,6 +27,7 @@
     "persistence:profile": "node tools/persistence/profile.mjs",
     "persistence:build": "node tools/persistence/build.mjs",
     "host": "node host/server.mjs",
+    "host:large": "node host/large/server.mjs",
     "duels": "node tests/duels.mjs",
     "balance": "node tests/balance.mjs",
     "succession": "node tests/succession.mjs",
