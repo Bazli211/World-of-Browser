@@ -1,6 +1,6 @@
 # Candidate milestones
 
-F05-D is a review candidate on [ci/wob-f05-d-expeditions](https://github.com/Bazli211/World-of-Browser/tree/ci/wob-f05-d-expeditions). Keep main at [0.5.2 RC2](https://github.com/Bazli211/World-of-Browser/commit/f77cda2762687042c23c62124e7ca920f21c0cce) until the owner approves promotion. Use Node 24, the four pinned trees and the [verification commands](verification.md). Run the offline game from index.html. Export before changing builds. Stop hosted rooms and copy their files too. Roll back with the prior HTML, matching host and untouched export. F05-A.1 adds automatic backups for political changes within envelope v3.
+F05-D.1 is a review candidate on [ci/wob-f05-d-expeditions](https://github.com/Bazli211/World-of-Browser/tree/ci/wob-f05-d-expeditions). Keep main at [0.5.2 RC2](https://github.com/Bazli211/World-of-Browser/commit/f77cda2762687042c23c62124e7ca920f21c0cce) until the owner approves promotion. Use Node 24, the four pinned trees and the [verification commands](verification.md). Run the offline game from index.html. Export before changing builds. Stop hosted rooms and copy their files too. Roll back with the prior HTML, matching host and untouched export. F05-A.1 adds automatic backups for political changes within envelope v3.
 
 ## F04.2 · Personal title bids and gate transitions
 
@@ -120,4 +120,19 @@ Start from [C2](https://github.com/Bazli211/World-of-Browser/commit/415de4a1eb77
 | D6 | News and memories reconstruct an actual discovery and return after cache eviction |
 | D7 | Test snapshot recovery, four page modes, roster limits and C2 replay comparisons |
 
-The [walking rules](architecture.md#f05-d--experimental-expeditions) apply to the experimental v2 loader. The authored game still measures 191,266 bytes. This leaves 13,534 bytes within 200 KiB. It excludes the experimental modules and separate atlas. The [checks](verification.md#f05-d--expedition-checks) distinguish assigned routes from spontaneous discovery. F05-E must define save validation and migration for plan identity, changes, trips and observations. F05-F must validate scoped hosting. F05-G still owns playable rollout and its build budget.
+The [walking rules](architecture.md#f05-d--experimental-expeditions) apply to the experimental v2 loader. The D7 authored game measured 191,266 bytes. That left 13,534 bytes within 200 KiB. It excludes the experimental modules and separate atlas. The [checks](verification.md#f05-d--expedition-checks) distinguish assigned routes from spontaneous discovery. F05-E must define save validation and migration for plan identity, changes, trips and observations. F05-F must validate scoped hosting. F05-G still owns playable rollout and its build budget.
+
+## F05-D.1 · Expedition integrity
+
+The [D7 review target](https://github.com/Bazli211/World-of-Browser/commit/ab885a537ab92449cc580e77bc6bc08e7386bfad) could stop time when an isolated lair or camp became due. First contact with a bridge also inflated the Warden crossing count. Keep release and F05-E gated on review of this repair.
+
+| Stage | Scope |
+|---|---|
+| A | Check original walking connectivity and current tile validity for fixed recovery sites |
+| B | Preserve isolated boss timers, lair separation and kill credit |
+| C | Recover a fallen hero at the registered camp exactly once |
+| D | Measure bridge contact, passage to the opposite bank and discoveries beyond it separately |
+| E | Gate progress and exact recovery on 48 independent scenarios with both restoration paths |
+| F | Interrupt reads, replay ongoing trips and restore the return journey after closing a bridge |
+
+The authored build measures 191,422 bytes, 156 bytes above D7 and 13,378 below 200 KiB. No combat values or NPC preferences changed. The corrected 40-world Warden result is six bridge visits and zero crossings. The extended 52-world checks record nine visits and zero crossings. Hunter destination variety remains a future gameplay task. Repeat the [isolation checks](verification.md#f05-d1--expedition-integrity) with real generated saves in F05-E.
