@@ -1,4 +1,5 @@
 // Launch the unmodified standalone file. Instrument the browser, not the engine.
+import {visit} from './spire.mjs'
 import {chrome} from '../large/chrome.mjs'
 import {encode,decode} from '../../src/persistence/codec.ts'
 import {mkdtemp,rm,readdir,readFile,writeFile} from 'node:fs/promises'
@@ -71,8 +72,20 @@ async function field(tab,mobile){
   if(mobile)await t.invoke('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1})
   assert.equal(await t.evaluate("document.querySelector('#size').value"),'256')
   await t.evaluate("localStorage.setItem('wob.world.v3.civ3.a','kept')")
+  await wait(t,"document.querySelector('#tools [data-icon=book]')?.dataset.drawn==='1'")
   await capture(t,mobile?'phone-start':'start')
+  if(mobile){
+    await tap(t,'#tools [data-act=guide]',true)
+    await wait(t,"document.querySelector('#modal').open")
+    await tap(t,'[data-act="close"]',true)
+    await tap(t,'#heroName',true)
+    assert.equal(await t.evaluate("document.activeElement.id"),'heroName')
+    await t.evaluate("const nameField=document.querySelector('#heroName');nameField.select()")
+    await t.invoke('Input.insertText',{text:'Alexandria North'})
+    await t.evaluate("document.activeElement.blur()")
+  }
   await start(t,mobile?256:1000,mobile)
+  if(mobile)assert.match(await t.evaluate("document.querySelector('#name').innerText"),/Alexandria North/)
   assert.match(await t.evaluate('questions.join(" ")'),/storage unavailable/i)
   await walk(t,'[data-act="gate-wob.frontier:basin"]',mobile)
   await wait(t,basin)
@@ -111,6 +124,7 @@ async function field(tab,mobile){
 const root=await mkdtemp(join(tmpdir(),'wob-standard-'))
 try{
   await chrome(join(root,'camera'),async tab=>{for(const mobile of [false,true])await field(tab,mobile)})
+  await visit(join(root,'Sun-Spire-3073.wob.json'))
   await storage(join(root,'verified'))
   console.log('G_BROWSER PASS')
 }finally{await rm(root,{recursive:true,force:true})}
@@ -215,5 +229,15 @@ async function storage(profile){
     assert.match(await a.evaluate(label+'.innerText'),/Recovered/)
     await tap(a,choose);await wait(a,basin);await wait(a,saved)
     console.log('G_STORAGE',JSON.stringify({receipt,copies:count,restart:true,takeover:true,fallback:true,portable:true}))
+    await tap(a,'#menuButton');await wait(a,saved)
+    await tap(a,'[data-act="home"]');await wait(a,"!document.querySelector('#title').hidden")
+    await file(a,join(root,'Sun-Spire-3073.wob.json'))
+    await wait(a,basin);await wait(a,saved)
+    await walk(a,'[data-act="trail-12"]')
+    await wait(a,"/^799, 760 ·/.test(document.querySelector('#tip').textContent)")
+    await capture(a,'spire')
+    await key(a,'m')
+    await wait(a,"document.querySelector('#modal').innerText.includes('✓ Sun Spire')")
+    console.log('G_SPIRE imported handoff and walked to 799,760')
   })
 }

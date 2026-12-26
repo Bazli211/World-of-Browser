@@ -8,6 +8,7 @@ new Script(js)
 if(/<\/script/i.test(js))throw Error('Unexpected script terminator')
 const html=read('src/shell.html')
   .replace('World of Browser · The Vale','World of Browser · Basin')
+  .replace('aria-label="Field guide"></button>','aria-label="Field guide"><canvas width="16" height="16" aria-hidden="true" data-icon="book"></canvas></button>')
   .replace('<head>',`<head>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'">`)
   .replace('/*STYLE*/',()=>read('src/game.css')+'\n'+read('src/standard.css'))

@@ -7,6 +7,7 @@
   "scripts": {
     "build:standard": "node tools/standard.mjs",
     "test:standard": "npm run build:standard && node --test tests/standard/*.test.mjs",
+    "profile:standard": "node --expose-gc tests/standard/profile.mjs && node tests/large/profile.mjs --standard",
     "host:standard": "node host/large/standard.mjs",
     "build": "node build.mjs",
     "test": "node --test tests/*.test.mjs",

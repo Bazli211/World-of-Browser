@@ -7,7 +7,8 @@ import {gunzipSync,gzipSync} from 'node:zlib'
 import {cpus} from 'node:os'
 import {writeFileSync,readFileSync} from 'node:fs'
 import {monitorEventLoopDelay} from 'node:perf_hooks'
-import {Room,manifest,protocol} from '../../host/large/room.mjs'
+import {sharedGame} from '../../host/large/standard.mjs'
+import {Room,manifest,protocol as previous,standardProtocol} from '../../host/large/room.mjs'
 import {entry} from '../../host/large/entry.mjs'
 import {frontier} from '../../host/large/world.mjs'
 import {serve} from '../../host/large/server.mjs'
@@ -16,6 +17,7 @@ import {encode} from '../../src/persistence/codec.ts'
 import {pair} from './oracle.mjs'
 import baseline from './reference.json' with {type:'json'}
 
+const standard=process.argv.includes('--standard'),protocol=standard?standardProtocol:previous
 const rows=[],cold=[],stalls=[]
 const clock=()=>performance.now()
 function stats(list){
@@ -23,9 +25,10 @@ function stats(list){
   const p=n=>v[Math.ceil(n*v.length)-1]
   return {n:v.length,mean:v.reduce((x,y)=>x+y,0)/v.length,p50:p(.5),p95:p(.95),p99:p(.99),max:v.at(-1)}
 }
-function log(name,data){console.log('F7_'+name,JSON.stringify(data))}
+function log(name,data){console.log((standard?'G7_':'F7_')+name,JSON.stringify(data))}
 async function profile(seed,layout,size){
-  const mixed=!!size,w=mixed?frontier(seed,size):pair(seed),room=new Room(w)
+  const mixed=!!size,w=standard?sharedGame(seed,size||128):mixed?frontier(seed,size):pair(seed)
+  const room=new Room(w,undefined,standard)
   const server=serve(room),bindings=[],states=[],count=mixed?601:150
   const cpu=new WeakMap()
   let work=0
@@ -123,12 +126,13 @@ async function profile(seed,layout,size){
     }
   }finally{server.close();server.closeAllConnections()}
 }
-const page=entry()
+const page=entry(protocol)
 log('ENV',{node:process.version,cpu:cpus()[0].model,os:process.platform,classic:readFileSync('index.html').length,
   client:Buffer.byteLength(page),gzip:gzipSync(page,{level:1}).length})
 for(const seed of [1,21,53])for(const layout of ['together','apart'])await profile(seed,layout,0)
-for(const seed of [1,21,53])for(const size of [128,1000])await profile(seed,'mixed',size)
-for(const [layout,size] of [['together',0],['apart',0],['mixed',128],['mixed',1000]]){
+const sizes=standard?[128,256,1000]:[128,1000]
+for(const seed of [1,21,53])for(const size of sizes)await profile(seed,'mixed',size)
+for(const [layout,size] of [['together',0],['apart',0],...sizes.map(n=>['mixed',n])]){
   const subset=rows.filter(r=>r.size===size&&r.layout===layout)
   const result={layout,size}
   for(const key of ['gzip','request','headers','decoded','elapsed','sim','processing'])result[key]=stats(subset.map(r=>r[key]))
@@ -139,6 +143,10 @@ for(const [layout,size] of [['together',0],['apart',0],['mixed',128],['mixed',10
   result.unpacedKBs=result.gzip.mean/result.elapsed.mean
   if(!size)result.ratio=result.gzip.mean/baseline.classic.find(r=>r.layout===layout).gzip.mean
   log('PROFILE',result)
+  if(standard){
+    assert.equal(subset.length,size?1800:300)
+    assert.ok(result.processing.p95<=10&&result.processing.p99<=25&&!result.missed,'Two-seat processing budget exceeded')
+  }
 }
 log('COLD',{first:stats(cold.map(c=>c.first)),ms:stats(cold.map(c=>c.ms)),longestActiveLoopMs:Math.max(...stalls)})
-if(process.argv[2])writeFileSync(process.argv[2],JSON.stringify({cold,rows}))
+if(process.argv[2]&&!process.argv[2].startsWith('--'))writeFileSync(process.argv[2],JSON.stringify({cold,rows}))

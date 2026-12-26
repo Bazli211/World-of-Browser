@@ -8,8 +8,10 @@ import {openVault} from '../../host/large/vault.mjs'
 import {frontier} from '../../host/large/world.mjs'
 import {client} from './client.mjs'
 import {encode,decode} from '../../src/persistence/codec.ts'
+import {sharedGame} from '../../host/large/standard.mjs'
+const standard=process.argv.includes('--standard'),loops=standard?2000:100
 function full(){
-  const w=frontier(21,128)
+  const w=standard?sharedGame(21,128):frontier(21,128)
   for(let i=0;i<5;i++)assert(switchHero(w,{name:'Scout'+i,race:i%2,affinity:i%4},'auto'))
   assert(switchHero(w,{id:1},'auto'))
   for(let i=0;i<2;i++){
@@ -24,11 +26,11 @@ function full(){
 }
 await decode(await encode(full()))
 const path=await mkdtemp(join(tmpdir(),'frontier-stress-'))
-const v=await openVault(path,{create:full}),{room}=v
+const v=await openVault(path,{create:full,standard}),{room}=v
 const clients=[],memory=[],durations=[]
 let maxEncoded=0,maxQueued=0,peak=0,maxStaging=0
 try{
-  for(let n=1;n<=100;n++){
+  for(let n=1;n<=loops;n++){
     const now=n*1000
     for(const i of [1,0]){
       const old=clients[i],c=clients[i]=client(room,i,now,old?.control)
@@ -63,9 +65,9 @@ try{
   }
   const expected=await encode(room.w)
   await v.close(false)
-  const restored=await openVault(path)
+  const restored=await openVault(path,{standard})
   assert.equal(await encode(restored.room.w),expected)
   await restored.close(false)
-  console.log('F7_RETENTION',JSON.stringify({rotations:100,reconnects:100,roster:12,peak,maxEncoded,maxQueued,maxStaging,memory,
-    p95:durations.sort((a,b)=>a-b)[94],max:durations.at(-1)}))
+  console.log(standard?'G7_RETENTION':'F7_RETENTION',JSON.stringify({rotations:loops,reconnects:loops,roster:12,peak,maxEncoded,maxQueued,maxStaging,memory,
+    p95:durations.sort((a,b)=>a-b)[Math.ceil(.95*loops)-1],p50:durations[loops/2-1],p99:durations[Math.ceil(.99*loops)-1],max:durations.at(-1)}))
 }finally{await rm(path,{recursive:true,force:true})}

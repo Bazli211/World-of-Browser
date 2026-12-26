@@ -43,6 +43,8 @@ jobs:
         run: npm run civ:extended
       - name: Check foreground and background workloads
         run: npm run profile && npm run background
+      - name: Measure Standard rosters and paired requests
+        run: npm run profile:standard
   verify:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -79,6 +81,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Verify Classic and Standard in both extraction orders
+        shell: powershell
+        run: |
+          node tools/standard.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Standard build failed' }
+          ./desktop/verify-editions.ps1
       - name: Load the extracted game and test hosted reconnection in Windows Chrome
         shell: powershell
         run: |
@@ -104,5 +112,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: World-of-Browser-Windows
-          path: desktop/out/World-of-Browser.exe
+          path: |
+            desktop/out/World-of-Browser.exe
+            desktop/out/World-of-Browser-Standard.exe
           retention-days: 14
