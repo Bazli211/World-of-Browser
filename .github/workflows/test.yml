@@ -55,6 +55,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - uses: actions/checkout@v4
+        with:
+          ref: dcab72cbf08a670495b8379aee6e7f28e12bc049
+          path: .g0
+          persist-credentials: false
+      - name: Reproduce the original expedition rollback on the pinned host
+        run: WOB_G0=.g0 node --test tests/standard/handoff-control.mjs
       - name: Reproduce build and test simulation and UI
         run: npm run check
       - name: Verify autonomous pack progression, duel balance, succession and long simulations
