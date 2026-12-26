@@ -39,7 +39,7 @@ export async function settle(room,deadline){
   for(let i=0;i<500&&!room.pause&&room.durable!==deadline;i++)await sleep(10)
   assert.ok(room.pause||room.durable===deadline,'Timed out waiting for scheduled publication')
 }
-export async function cross(v){
+export async function cross(v,{stay=false,manual=false}={}){
   const {room}=v,{w}=room,guest=w.heroes[3]
   const a=client(room,0),b=client(room,1)
   a.poll(0);b.poll(0)
@@ -47,14 +47,16 @@ export async function cross(v){
   assert.ok(b.state.view.gates.some(g=>g.to===home))
   let arrived
   const deadline=w.tick+50-w.tick%50
-  for(let n=1;w.tick<deadline;n++){
+  for(let n=1;manual?n<=60:w.tick<deadline;n++){
     const now=n*100
-    const input={n,ctx:b.state.view.ctx,a:arrived?{dx:0,dy:0,attack:false}:{travel:home}}
+    const input={n,ctx:b.state.view.ctx,a:stay||arrived?{dx:0,dy:0,attack:false}:{travel:home}}
     a.poll(now);b.poll(now,{input})
-    assert.ok(v.step(now));b.poll(now)
+    assert.ok(manual?room.step(now):v.step(now));b.poll(now)
     if(guest.regionId===home)arrived??=w.tick
+    if(manual&&(stay?n===5:arrived))break
   }
-  assert.ok(arrived)
-  await settle(room,deadline)
+  assert.equal(guest.regionId,stay?w.regions[1].id:home)
+  if(!stay)assert.ok(arrived)
+  if(!manual)await settle(room,deadline)
   return {arrived,deadline}
 }
