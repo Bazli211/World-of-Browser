@@ -64,8 +64,13 @@ jobs:
         run: WOB_G0=.g0 node --test tests/standard/handoff-control.mjs
       - name: Recover rooms originally written by the pinned host
         run: WOB_G0=.g0 node --test tests/standard/handoff-legacy.mjs
+      - uses: actions/checkout@v4
+        with:
+          ref: c6db13c0ad1b96b78ce2cff67707bb96a1cbcb1b
+          path: .rc1
+          persist-credentials: false
       - name: Reproduce build and test simulation and UI
-        run: npm run check
+        run: WOB_RC1=.rc1 npm run check
       - name: Verify autonomous pack progression, duel balance, succession and long simulations
         run: npm run test:simulation
       - name: Exercise standalone file in Chrome

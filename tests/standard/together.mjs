@@ -8,6 +8,7 @@ import {join} from 'node:path'
 import {chrome} from '../large/chrome.mjs'
 import {openVault} from '../../host/large/vault.mjs'
 import {serve} from '../../host/large/server.mjs'
+import {fixture as pairFixture} from '../encounters/paired.mjs'
 import {sharedGame} from '../../host/large/standard.mjs'
 import {encode} from '../../src/persistence/codec.ts'
 
@@ -25,7 +26,7 @@ async function sync(){
   }
 }
 async function start(desktop,mobile,folder='room',restore){
-  vault=await openVault(join(dir,folder),{standard:true,restore,create:()=>sharedGame(1,256),approve:async seats=>{
+  vault=await openVault(join(dir,folder),{standard:true,restore,create:()=>['edges','bridge'].includes(folder)?pairFixture(folder):sharedGame(1,256),approve:async seats=>{
     assert.deepEqual(seats.map(s=>s.name),['Rowan','Arden'])
     return true
   }})
@@ -107,6 +108,53 @@ try{
     for(const t of tabs)assert.equal(await t.evaluate('state.view.self.build.slots[0]'),'wob.base:block')
     assert.match(await tabs[1].evaluate("el('routes').textContent"),/✓ Ash Camp/)
     console.log('G_PAIR',JSON.stringify({tick:room.w.tick,joined:true,level:heroes().map(h=>h.level),oneLostReply:true,visits:[false,true],restart:true}))
+    await stop()
+
+    // Fresh range worlds. Verify opposite edges and one response loss per
+    // browser at the same crossing. Advance only the authoritative clock.
+    await start(desktop,mobile,'edges')
+    for(const [i,t] of tabs.entries()){
+      assert.equal(await t.evaluate("!!state.view.entities.h"+(i?1:4)),false)
+      assert.equal(await t.evaluate("JSON.stringify(state.view).includes('ranges')"),false)
+    }
+    await stop()
+    await start(desktop,mobile,'bridge')
+    const basinRegion=room.w.regions[1]
+    const ids=await Promise.all(tabs.map(t=>t.evaluate("Object.keys(state.view.entities).filter(k=>k.startsWith('b')).sort()")))
+    assert.deepEqual(ids[0],ids[1])
+    const target=basinRegion.beasts.find(b=>b.x===heroes()[0].x+4&&b.y===heroes()[0].y)
+    assert(ids[0].includes('b'+target.id))
+    await both(t=>t.invoke('Input.dispatchKeyEvent',{type:'keyDown',key:' '}))
+    await wait(()=>room.seats.every(s=>s.held?.a.attack),'shared attack')
+    const lost=new Set()
+    server.prependListener('request',(req,res)=>{
+      const i=room.seats.findIndex(s=>req.headers.authorization==='Bearer '+s.token)
+      if(!target.spawn||i<0||lost.has(i))return
+      lost.add(i)
+      res.end=body=>{res.write(body.subarray(0,body.length>>1));setTimeout(()=>res.destroy(),60)}
+    })
+    steps(30,()=>target.spawn)
+    const due=target.spawn
+    assert.equal(due,basinRegion.clock+34)
+    await wait(()=>room.seats.every(s=>s.gen>=2),'both lost replies')
+    await both(t=>t.invoke('Input.dispatchKeyEvent',{type:'keyUp',key:' '}))
+    await wait(()=>room.seats.every(s=>!s.held?.a.attack),'released attack')
+    await sync()
+    assert.equal(lost.size,2)
+    const rewards=()=>heroes().map(h=>[h.kills,h.xp,h.gold,h.mastery])
+    const paid=rewards()
+    assert.equal(paid[0][0]+paid[1][0],1)
+    steps(34)
+    assert.equal(target.spawn,0)
+    assert.deepEqual(rewards(),paid)
+    await sync()
+    assert(await vault.save())
+    const snap=await encode(room.w)
+    await stop()
+    await start(desktop,mobile,'bridge')
+    assert.equal(await encode(room.w),snap)
+    assert.deepEqual(rewards(),paid)
+    console.log('G2_BROWSER',JSON.stringify({lost:lost.size,due,paid,edges:true,restart:room.w.tick}))
     await stop()
 
     // Recreate the reviewed solo handoff. Only the guest browser sends the
