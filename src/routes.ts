@@ -140,8 +140,7 @@ export function routes(width:number,height:number,page:Source,base?:{edges:Uint1
           // the length of the approach. An alternate axis is a last resort.
           let rank:number
           if(!axis)rank=Math.abs(vertical?y0+y-to.y:x0+x-to.x)
-          else if(vertical)rank=dy[d]===axis?Math.abs(x-16):Infinity
-          else rank=dx[d]===axis?0:1
+          else rank=(vertical?dy[d]:dx[d])===axis?0:1
           if(!rank)return point(dir)
           if(other<0||rank<score){other=dir;score=rank}
           continue
