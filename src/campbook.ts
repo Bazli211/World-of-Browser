@@ -13,9 +13,20 @@ export function campbook(status:(s:string)=>void){
   let db:Store|undefined,writer:Writer|undefined,task:Promise<boolean>|undefined
   let busy=false,failed=false
   const ready=openVault('wob-standard-v1').then(v=>db=v,()=>undefined)
-  async function list(){
+  // Decode at most four worlds at a time, sequentially. A broken copy must
+  // not hide healthy ones. A fresh read still precedes any writer takeover.
+  async function list(offset=0){
     await ready
-    return db?await db.list():[]
+    const all=db?(await db.list()).reverse():[]
+    const copies=[]
+    for(const id of all.slice(offset,offset+4)){
+      try{
+        const {world,tick,source}=await db!.read(id)
+        const label=player(world).name+' · Seed '+world.seed+' · Tick '+tick+(source==='fallback'?' · Recovered':'')
+        copies.push({id,label})
+      }catch{copies.push({id,label:'Unreadable · inspect copy'})}
+    }
+    return {copies,more:offset+4<all.length}
   }
   async function activate(raw:string,ask:boolean,signal?:AbortSignal){
     await ready

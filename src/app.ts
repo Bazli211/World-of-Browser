@@ -100,12 +100,16 @@ function runBook(work:()=>Promise<void>){
     dialog('Expedition paused','<p>'+html(message)+'</p><p>Try a different copy or import a Standard export. Classic files open in the original game.</p>'+btn('close','Back','primary'),false)
   })
 }
-function worlds(){
+function worlds(offset=0){
   runBook(async()=>{
-    const ids=await book.list()
-    dialog('Saved expeditions','<p>Choose a copy to inspect its hero, seed and tick before taking control.</p><div class="stack">'+
-      (ids.length?ids.reverse().map((id,i)=>btn('world-'+id,'Copy '+(ids.length-i)+' · '+html(id.slice(0,8)))).join(''):'<p>No local expeditions found. You can import a portable save.</p>')+
-      btn('import','Import a copy')+'</div>',false)
+    el('error').textContent='Checking local checkpoints…'
+    try{
+      const {copies,more}=await book.list(offset)
+      dialog('Saved expeditions','<p>Check your hero and last verified tick. Taking control pauses saving in other tabs.</p><div class="stack">'+
+        (copies.length?copies.map(({id,label})=>btn('world-'+id,html(label)+'<small>'+html(id.slice(0,8))+'</small>')).join(''):'<p>No readable list. Start a new expedition or import a portable save.</p>')+
+        (offset?btn('copies-'+(offset-4),'Previous'):'')+(more?btn('copies-'+(offset+4),'Next'):'')+
+        btn('import','Import a copy')+'</div>',false)
+    }finally{el('error').textContent=''}
   })
 }
 let generation:AbortController|undefined
@@ -127,6 +131,7 @@ function begin(name:string){
 function bookAction(id:string){
   if(id==='stopDrawing'){generation?.abort();return true}
   if(book.busy)return true
+  if(id.startsWith('copies-')){worlds(Number(id.slice(7)));return true}
   if(id==='worlds'){worlds();return true}
   if(id.startsWith('world-')){
     runBook(async()=>{const w=await book.resume(id.slice(6));if(w)start(w)})
@@ -153,6 +158,7 @@ function bookAction(id:string){
     })
     return true
   }
+  if(id==='import'&&modal.open)modal.close()
   if(id==='retrySave'&&world){void book.save(world,true);return true}
   if(['addpack','moonrise','install','bundled','confirmImport'].includes(id))return true
   return false

@@ -1,6 +1,7 @@
 // Launch the unmodified standalone file. Instrument the browser, not the engine.
 import {chrome} from '../large/chrome.mjs'
-import {mkdtemp,rm} from 'node:fs/promises'
+import {encode,decode} from '../../src/persistence/codec.ts'
+import {mkdtemp,rm,readdir,readFile,writeFile} from 'node:fs/promises'
 import {join,resolve} from 'node:path'
 import {tmpdir} from 'node:os'
 import {pathToFileURL} from 'node:url'
@@ -110,5 +111,104 @@ async function field(tab,mobile){
 const root=await mkdtemp(join(tmpdir(),'wob-standard-'))
 try{
   await chrome(join(root,'camera'),async tab=>{for(const mobile of [false,true])await field(tab,mobile)})
+  await storage(join(root,'verified'))
   console.log('G_BROWSER PASS')
 }finally{await rm(root,{recursive:true,force:true})}
+
+async function storage(profile){
+  const choose='[data-act^="world-"]',menu='[data-act="worlds"]',label="document.querySelector('[data-act^=world-]')"
+  const tick="Number(document.querySelector('#saved').textContent.match(/[0-9]+/)?.[0])"
+  async function file(t,path){
+    const {root}=await t.invoke('DOM.getDocument')
+    const {nodeId}=await t.invoke('DOM.querySelector',{nodeId:root.nodeId,selector:'#import'})
+    await t.invoke('DOM.setFileInputFiles',{nodeId,files:[path]})
+  }
+  const download=join(root,'downloads')
+  let receipt,portable
+  await chrome(profile,async(tab,call)=>{
+    await call('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:download})
+    const a=await tab(url,opts)
+    await a.evaluate("localStorage.setItem('wob.world.v3.civ3.a','original')")
+    await start(a,128)
+    await walk(a,'[data-act="gate-wob.frontier:basin"]')
+    await wait(a,basin)
+    await tap(a,'#menuButton')
+    await wait(a,saved)
+    receipt=await a.evaluate(tick)
+    assert.ok(receipt>=11)
+    await tap(a,'[data-act="export"]')
+    for(let n=0;n<120;n++){
+      await sleep(60)
+      const name=(await readdir(download).catch(()=>[])).find(s=>s.endsWith('.json'))
+      if(name){portable=join(download,name);break}
+    }
+    assert.ok(portable)
+    const raw=await readFile(portable,'utf8'),w=await decode(raw)
+    assert.equal(w.tick,receipt)
+    assert.equal(await encode(w),raw)
+    const b=await tab(url,opts)
+    await tap(b,menu);await wait(b,label)
+    const text=await b.evaluate(label+'.innerText')
+    assert.ok(text.includes('Rowan')&&text.includes('Seed 1')&&text.includes('Tick '+receipt))
+    await tap(b,choose);await wait(b,basin);await wait(b,saved)
+    await tap(b,'#menuButton');await wait(b,saved)
+    await a.invoke('Page.bringToFront')
+    await tap(a,'[data-act="retrySave"]')
+    await wait(a,"document.querySelector('#saved').textContent.startsWith('Unsaved')")
+    await a.close()
+    await b.invoke('Page.bringToFront')
+    await tap(b,'[data-act="home"]')
+    await wait(b,"!document.querySelector('#title').hidden")
+    // A deliberately malformed file and a cancelled import cannot add copies.
+    const broken=join(root,'truncated.json')
+    await writeFile(broken,raw.slice(0,-20))
+    await file(b,broken)
+    await wait(b,"document.querySelector('#modal').innerText.includes('Expedition paused')")
+    await tap(b,'[data-act="close"]')
+    const count=await b.evaluate('questions.length')
+    await b.evaluate('answers.push(false)')
+    await file(b,portable);await wait(b,'questions.length>'+count)
+    await tap(b,menu);await wait(b,label)
+    assert.equal(await b.evaluate("document.querySelectorAll('[data-act^=world-]').length"),1)
+    await tap(b,'[data-act="close"]')
+    await file(b,portable);await wait(b,basin);await wait(b,saved)
+    await tap(b,'#menuButton');await wait(b,saved)
+    assert.equal(await b.evaluate("localStorage.getItem('wob.world.v3.civ3.a')"),'original')
+    await b.close()
+  })
+  await chrome(profile,async tab=>{
+    const a=await tab(url,opts)
+    await tap(a,menu);await wait(a,label)
+    assert.equal(await a.evaluate("document.querySelectorAll('[data-act^=world-]').length"),2)
+    await tap(a,choose);await wait(a,basin);await wait(a,saved)
+    assert.ok(await a.evaluate(tick)>=receipt)
+    await tap(a,'#menuButton');await wait(a,saved)
+    await tap(a,'[data-act="home"]')
+    await wait(a,"!document.querySelector('#title').hidden")
+    // Damage the latest root of each of the disposable copies only.
+    const count=await a.evaluate(`(async()=>{
+      const db=await new Promise((ok,no)=>{const r=indexedDB.open('wob-standard-v1');r.onsuccess=()=>ok(r.result);r.onerror=no})
+      const tx=db.transaction('records','readwrite'),s=tx.objectStore('records'),q=s.openCursor()
+      const latest={}
+      return await new Promise((ok,no)=>{
+        q.onsuccess=()=>{
+          const c=q.result
+          if(c){
+            if(c.key.includes('/root/')){
+              const r=JSON.parse(c.value)
+              if(!latest[r.id]||latest[r.id].serial<r.serial)latest[r.id]={key:c.key,serial:r.serial}
+            }
+            c.continue()
+          }else for(const {key} of Object.values(latest))s.put('broken',key)
+        }
+        tx.onabort=no
+        tx.oncomplete=()=>{db.close();ok(Object.keys(latest).length)}
+      })
+    })()`)
+    assert.equal(count,2)
+    await tap(a,menu);await wait(a,label)
+    assert.match(await a.evaluate(label+'.innerText'),/Recovered/)
+    await tap(a,choose);await wait(a,basin);await wait(a,saved)
+    console.log('G_STORAGE',JSON.stringify({receipt,copies:count,restart:true,takeover:true,fallback:true,portable:true}))
+  })
+}
