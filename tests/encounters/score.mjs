@@ -38,7 +38,7 @@ export function evaluate(route,a,b){
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
   const [start,...files]=process.argv.slice(2)
-  assert([1,101,201].includes(+start))
+  assert([1,101,201,401].includes(+start))
   const data=files.flatMap(file=>readFileSync(file,'utf8').trim().split('\n').map(JSON.parse))
   const output={}
   for(const [name,rows] of Object.entries(Object.groupBy(data,r=>r.route))){
@@ -50,6 +50,8 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
     }
     const control=get('legacy'),candidate=get('encounters')
     output[name]={control,candidate,...evaluate(name,control,candidate)}
+    const pauses=sets.encounters.filter(r=>r.pause).map(r=>[r.seed,r.pause])
+    if(pauses.length){output[name].pauses=pauses;output[name].issues.push('walk paused')}
   }
   console.log(JSON.stringify(output,null,2))
 // A score report can be complete and still contain a failed trip. Keep stdout

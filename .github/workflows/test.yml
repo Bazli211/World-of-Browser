@@ -156,3 +156,34 @@ jobs:
             desktop/out/World-of-Browser.exe
             desktop/out/World-of-Browser-Standard.exe
           retention-days: 14
+
+  trails:
+    if: github.ref == 'refs/heads/ci/wob-f05-g21-stabilization'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        first: [1, 101, 201, 401]
+        group: [core, sites, large]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/checkout@v4
+        with:
+          ref: c6db13c0ad1b96b78ce2cff67707bb96a1cbcb1b
+          path: .rc1
+          persist-credentials: false
+      - name: Compare the RC1 and G.2.1 itineraries
+        run: node tests/encounters/confirm.mjs ${{ matrix.first }} ${{ matrix.group }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: routes-${{ matrix.first }}-${{ matrix.group }}
+          path: cohort/
+          if-no-files-found: error
+          retention-days: 14

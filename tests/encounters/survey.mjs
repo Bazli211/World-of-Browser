@@ -6,6 +6,7 @@ const probe=process.env.PLAIN?null:await import('./observe.mjs')
 const mod=p=>import(pathToFileURL(resolve(process.env.ROOT||'.',p)))
 const {prepareFrontier,signpost}=await mod('src/frontier.ts')
 const {ground,clear,dist,species,gates}=await mod('src/regions.ts')
+const {trailWatch}=await mod('src/trails.ts')
 const {tick,player}=await mod('src/engine.ts')
 const {sharedGame}=await mod('host/large/standard.mjs')
 export const routes={
@@ -44,6 +45,8 @@ export function journey(seed,route,policy='legacy'){
   const goal=find(site)
   for(let i=0;i<idle;i++)tick(w)
   function trip(){
+    const watch=process.env.WOB_WATCH&&policy==='encounters'?trailWatch():null
+    let pause
     let entered=null,arrival=null,home=null,firstNear=null,firstFall=null,peakChase=0
     const full=segment(),out=segment(),back=segment(),near=segment(),start=w.tick,clock=r.clock
     const actors={},slots=new Set(),kinds=new Set(),lives=new Set(),fx=hash(),checkpoints=[]
@@ -93,11 +96,15 @@ export function journey(seed,route,policy='legacy'){
         checkpoints.push([s.id,w.tick])
         if(!targets.length)arrival=w.tick
       }
+      if(watch&&!pause){
+        const issue=watch.observe(w,arrival?undefined:targets[0],arrival?gate.to:undefined)
+        if(issue)pause={tick:w.tick,x:h.x,y:h.y,issue}
+      }
       if(h.trip?.reason)seen.push([w.tick,h.trip.reason])
     }
     probe?.listen(null)
     const complete=!!(arrival&&home),all=full.read()
-    return {seed,route,policy,size,site,start,clock,endClock:r.clock,entered,arrival,home,complete,falls:h.falls-hp,firstFall,
+    return {seed,route,policy,size,site,start,pause,clock,endClock:r.clock,entered,arrival,home,complete,falls:h.falls-hp,firstFall,
       firstNear,near:near.read(),full:all,out:out.read(),back:back.read(),gap:complete?all.gap:12000,
       checkpoints,peakChase,ids:[...slots],species:[...kinds],lives:[...lives],actors,events,retreats:seen,
       digest:hash().update(JSON.stringify(w)).digest('hex'),fx:fx.digest('hex'),rng:r.rng}

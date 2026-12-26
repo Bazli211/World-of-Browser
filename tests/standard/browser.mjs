@@ -26,8 +26,8 @@ CanvasRenderingContext2D.prototype.drawImage=function(source,...args){
 }
 `
 const opts={selector:'#creator',preload,offline:true}
-async function wait(t,expr){
-  const until=Date.now()+25000
+async function wait(t,expr,timeout=25000){
+  const until=Date.now()+timeout
   do{if(await t.evaluate('!!('+expr+')'))return;await sleep(40)}while(Date.now()<until)
   throw Error('Waiting for '+expr+' · '+await t.evaluate('document.body.innerText.slice(-460)'))
 }
@@ -233,7 +233,20 @@ async function storage(profile,size){
     console.log('G_STORAGE',JSON.stringify({size,receipt,copies:count,restart:true,takeover:true,fallback:true,portable:true}))
     await tap(a,'#menuButton');await wait(a,saved)
     await tap(a,'[data-act="home"]');await wait(a,"!document.querySelector('#title').hidden")
-    if(size===256)return
+    if(size===256){
+      await file(a,resolve('tests/encounters/Rowan-207-return-803.wob.json'))
+      await wait(a,basin);await wait(a,saved)
+      await wait(a,"/^116, 8 ·/.test(document.querySelector('#tip').textContent)")
+      await walk(a,'[data-act="gate-wob.base:vale"]')
+      await a.invoke('Input.dispatchKeyEvent',{type:'keyDown',key:' ',code:'Space'})
+      await wait(a,"document.querySelector('#place').textContent==='The Vale'",90000)
+      await a.invoke('Input.dispatchKeyEvent',{type:'keyUp',key:' ',code:'Space'})
+      await tap(a,'#menuButton');await wait(a,saved)
+      const returned=await a.evaluate(tick)
+      assert(returned>803)
+      console.log('G21_CHROME seed 207 returned to the Vale and saved',returned)
+      return
+    }
     await file(a,join(root,'Sun-Spire-3073.wob.json'))
     await wait(a,basin);await wait(a,saved)
     await walk(a,'[data-act="trail-12"]')
