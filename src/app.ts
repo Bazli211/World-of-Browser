@@ -19,6 +19,7 @@ import { background, paint, paintArena } from './world.ts'
 import type { Visual } from './world.ts'
 
 /* #standard
+import { siteList } from './trails.ts'
 import { signpost } from './frontier.ts'
 import { campbook } from './campbook.ts'
 import { ground, reachable } from './regions.ts'
@@ -115,26 +116,6 @@ function begin(name:string){
     el('error').textContent=''
     if(fresh)start(fresh)
   })
-}
-function siteList(w:World){
-  const r=region(w),h=player(w),sites=ground(r)?.sites
-  const reports=w.heroes.filter(a=>a.mode==='auto'&&a.owned).map(a=>{
-    const t=a.trip
-    return '<small>'+html(a.name)+' · '+html(spec(region(w,a)).name)+' · '+
-      html(t?(t.phase==='back'?'Returning':t.survey?.label||t.purpose):a.journey?'Heading to a gate':'Roaming')+'</small>'
-  }).join(' ')
-  const expedition=h.notes?.visited.includes('wob.frontier:spire')
-  const instruction=sites?(expedition?'Sun Spire reached. Travel to the Vale to finish your return.':'Choose a trail. Move manually to cancel.') :
-    expedition&&r===w.regions[0]?'Sun Spire visited · You made it back to the Vale.':'Travel to Basin from the Vale. Open M there to follow a marked trail.'
-  const intro='<div class="fieldnote">'+instruction+reports+'</div>'
-  if(!sites)return intro
-  const marked=sites.filter(s=>s.kind!=='gate')
-  const count=marked.filter(s=>h.notes?.visited.includes(s.id)).length
-  return intro+'<h3>Basin trails · '+count+' / '+marked.length+'</h3><p>Walk across a bridge, through a pass and on to Sun Spire. Each place you reach gets a check mark.</p>'+sites.map((s,i)=>{
-    if(s.kind==='gate')return ''
-    const action=!dist(h,s)?'Here':reachable(r,s,h)?btn('trail-'+i,'Walk'):'Closed'
-    return '<div class="row"><div><b>'+(h.notes?.visited.includes(s.id)?'✓ ':'')+html(s.name)+'</b><small>'+html(s.kind)+' · '+s.x+', '+s.y+'</small></div>'+action+'</div>'
-  }).join('')
 }
 function bookAction(id:string){
   if(book.busy)return true
@@ -679,7 +660,7 @@ function atlas(){
   const h=player(w)
   dialog('World atlas','<p>Tile '+h.x+', '+h.y+' · Z cycles zoom. Move manually to cancel travel.</p><small>My route · '+h.exploration.recent.map(id=>html(spec(w.regions.find(t=>t.id===id)!).name)).join(' → ')+'</small>'+
 /* #standard
-    siteList(w)+w.regions.map(area=>{
+    siteList(w,html,btn)+w.regions.map(area=>{
 #classic */
     w.regions.map(area=>{
 // #end
