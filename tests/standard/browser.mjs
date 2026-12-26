@@ -245,6 +245,40 @@ async function storage(profile,size){
       const returned=await a.evaluate(tick)
       assert(returned>803)
       console.log('G21_CHROME seed 207 returned to the Vale and saved',returned)
+      // Start a real trail from the reviewed portable world. No world or
+      // simulation access from the test. Require forward progress past x=22.
+      await tap(a,'[data-act="home"]')
+      await wait(a,"!document.querySelector('#title').hidden")
+      await file(a,resolve('tests/encounters/Rowan-301-east-11.wob.json'))
+      await wait(a,basin)
+      await wait(a,saved)
+      const tip="document.querySelector('#tip').textContent"
+      await wait(a,"/^14, 8 ·/.test("+tip+")")
+      await walk(a,'[data-act="trail-12"]')
+      await wait(a,tip+".includes('Sun Spire')")
+      const trace=[]
+      for(let i=0;i<10;i++){
+        const type=i%2?'keyUp':'keyDown'
+        await a.invoke('Input.dispatchKeyEvent',{type,key:' ',code:'Space'})
+        await sleep(1000)
+        const label=await a.evaluate(tip)
+        assert.match(label,/Sun Spire/)
+        assert.equal(await a.evaluate("document.querySelector('#modal').open"),false)
+        trace.push([type,label])
+      }
+      await wait(a,"parseInt("+tip+")>=40")
+      await capture(a,'walk301')
+      await key(a,'a')
+      await wait(a,tip+".includes('M · Basin trails')")
+      await sleep(400)
+      const stop=await a.evaluate(tip)
+      await sleep(700)
+      assert.equal(await a.evaluate(tip),stop)
+      await tap(a,'#menuButton')
+      await wait(a,saved)
+      const at=await a.evaluate(tick)
+      assert(at>65)
+      console.log('G22_KEYS',JSON.stringify({trace,stop,at}))
       return
     }
     await file(a,join(root,'Sun-Spire-3073.wob.json'))
