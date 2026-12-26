@@ -29,6 +29,26 @@ Rowan and Mira start at level one. Earn points by hunting, then learn, equip and
 
 The room defaults to `.wob-standard`, seed 21 and size 256. Set `WOB_ROOM` to a fresh directory and set `WOB_SEED` and `WOB_SIZE` before starting a different world. Existing rooms resume their own settings. For recovery, set `WOB_RESTORE` to a portable file and choose a new room folder. Inspect the proposed Host and Guest before typing `YES`. Use only compatible worlds with owned hero 1 active and owned hero 4 roaming, whose players agree to those seats. This does not assign arbitrary solo characters to a friend. A room export imported into solo becomes a separate world where a former guest can act autonomously.
 
+### Taking over a traveller
+
+Approving the seats reserves the guest even before a browser connects. If that hero is on an expedition, the host ends the trip in the room copy using the same rules as solo reclamation. The hero keeps their position, progress and discoveries. A new memory follows the usual six-entry limit. Other travellers continue their own journeys. Opening the original solo export still resumes its original trip.
+
+For an older room, stop the previous host and copy the entire directory first. Open the copy with the updated host. If the newest verified checkpoint has an active guest expedition, the host saves the correction at that same tick before accepting connections. The prior verified checkpoint stays available in the other slot. If this write fails, preserve the folder, check free space and permissions, then restart. A reconnect will not repeat the cancellation. The host cannot reconstruct unsaved ticks from a previously failed session. An invalid trip in a different region still fails import.
+
+To roll back this change, stop the updated host and use the untouched pre-upgrade copy with its matching files. The old host (`dcab72c`) can still lose unsaved progress when a guest travels during a trip. Avoid continuing affected rooms there.
+
+### Replaying the handoff
+
+With Node 24 and an unmodified F05-G checkout at `../g0` (`dcab72cbf08a670495b8379aee6e7f28e12bc049`), run the following from the candidate in a POSIX shell.
+
+```sh
+WOB_G0=../g0 node --test tests/standard/handoff-control.mjs tests/standard/handoff-legacy.mjs
+node --test tests/standard/handoff*.test.mjs
+node tests/standard/together.mjs
+```
+
+The first command reproduces the old failure and upgrades actual old rooms. The second checks manual saves, scheduled saves, disk errors and character state. The last requires Chrome and exercises the guest route, autosave, export and restart with separate desktop and mobile-sized sessions.
+
 ## Implementation and rollback
 
 The build resolves edition markers before bundling. Both editions share the fixed-step simulation. Standard draws the current camera window over the generated terrain reader. The cache keys on the terrain reader, visible rectangle, ASCII setting and roadblocks. Future in-place tile edits must invalidate it too. The world holds sparse changes and discoveries. Camera surfaces, player clicks and route caches are transient.

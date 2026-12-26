@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import {once} from 'node:events'
 import {setTimeout as sleep} from 'node:timers/promises'
-import {mkdtemp,rm} from 'node:fs/promises'
+import {arden,settle} from './handoff.mjs'
+import {mkdtemp,rm,readFile,writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {chrome} from '../large/chrome.mjs'
@@ -23,8 +24,11 @@ async function sync(){
       " && state.view.self.id==="+room.seats[i].id+" && Object.keys(state.view.pages).length<=9"),'sync '+i)
   }
 }
-async function start(desktop,mobile){
-  vault=await openVault(join(dir,'room'),{standard:true,create:()=>sharedGame(1,256)})
+async function start(desktop,mobile,folder='room',restore){
+  vault=await openVault(join(dir,folder),{standard:true,restore,create:()=>sharedGame(1,256),approve:async seats=>{
+    assert.deepEqual(seats.map(s=>s.name),['Rowan','Arden'])
+    return true
+  }})
   room=vault.room;server=serve(room);server.listen(0,'127.0.0.1');await once(server,'listening')
   const link=i=>'http://127.0.0.1:'+server.address().port+'/#'+room.seats[i].token
   tabs=[await desktop(link(0)),await mobile(link(1),{mobile:true})]
@@ -103,6 +107,39 @@ try{
     for(const t of tabs)assert.equal(await t.evaluate('state.view.self.build.slots[0]'),'wob.base:block')
     assert.match(await tabs[1].evaluate("el('routes').textContent"),/✓ Ash Camp/)
     console.log('G_PAIR',JSON.stringify({tick:room.w.tick,joined:true,level:heroes().map(h=>h.level),oneLostReply:true,visits:[false,true],restart:true}))
+    await stop()
+
+    // Recreate the reviewed solo handoff. Only the guest browser sends the
+    // route, then let the vault autosave without a compensating final save.
+    const source=join(dir,'arden.json'),backup=join(dir,'back-home.json'),original=await arden()
+    await writeFile(source,original)
+    await start(desktop,mobile,'handoff',source)
+    const home=room.w.regions[0].id
+    assert.equal(heroes()[1].trip,undefined)
+    assert.equal(await tabs[1].evaluate('state.view.area.id'),basin)
+    await click(tabs[1],'routes','To vale')
+    await wait(()=>room.seats[1].held?.a.travel===home,'Arden returns')
+    const now=performance.now()
+    let arrived
+    for(let i=0;i<18;i++){
+      assert.ok(vault.step(now))
+      if(heroes()[1].regionId===home)arrived??=room.w.tick
+    }
+    assert.equal(arrived,286)
+    await settle(room,300)
+    assert.equal(room.durable,300)
+    assert.ok(!room.pause)
+    await sync()
+    assert.equal(await tabs[1].evaluate('state.view.area.id'),home)
+    await vault.exportTo(backup)
+    await stop()
+    await start(desktop,mobile,'handoff')
+    assert.equal(room.w.tick,300)
+    assert.equal(heroes()[1].name,'Arden')
+    assert.equal(await tabs[1].evaluate('state.view.area.id'),home)
+    assert.ok(await encode(room.w)===await readFile(backup,'utf8'))
+    assert.ok(await readFile(source,'utf8')===original)
+    console.log('G1_CHROME',JSON.stringify({guest:heroes()[1].name,arrived,durable:room.durable,restart:room.w.tick,region:home,exportMatches:true}))
     await stop()
   }))
 }finally{
