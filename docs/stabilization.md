@@ -1,0 +1,5 @@
+# G.2.1 · Navigation and recurrence
+
+Keep 86e7e28 as the negative control. Run `WOB_G2=.g2 node tests/encounters/stops.mjs` with that checkout in .g2. The two synthetic Rowan exports were regenerated from the original Standard bundle and matched the review copies byte for byte. The baseline covers both 118 returns, the million-tile 118 outbound, the 207 return and the 17 no-attack oscillation. The original road test uses only attack from tick 55 on tile (36, 8). It paid for 49 separate lives in slot 3 on seed 207.
+
+Seeds 1–24, 101–124 and 201–224 are disclosed regression sets. Use 401–424 for fresh confirmation after freezing changes. Reserve 301–324 for independent review. Preserve the existing G.2 scorecard, the 16 slots, home vectors, damage and rewards. The scorer prints the full comparison and exits unsuccessfully on a failed route gate. Compare the eight stationary cases (201 through 222 by threes), camps, gate, crossing patrols and active hunting for 6,000 ticks each. Record level-three counts and review active gains above 25%. Neither is an automatic rejection threshold.

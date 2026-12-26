@@ -76,6 +76,13 @@ jobs:
           ref: c6db13c0ad1b96b78ce2cff67707bb96a1cbcb1b
           path: .rc1
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 86e7e286f9d09ca2efef74c3c9bfea4599239751
+          path: .g2
+          persist-credentials: false
+      - name: Reproduce five original stops and both G.2 saves
+        run: WOB_G2=.g2 node tests/encounters/stops.mjs
       - name: Reproduce build and test simulation and UI
         run: WOB_RC1=.rc1 npm run check
       - name: Verify autonomous pack progression, duel balance, succession and long simulations

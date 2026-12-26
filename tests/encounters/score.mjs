@@ -52,4 +52,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
     output[name]={control,candidate,...evaluate(name,control,candidate)}
   }
   console.log(JSON.stringify(output,null,2))
+// A score report can be complete and still contain a failed trip. Keep stdout
+// machine-readable, and let acceptance automation fail without hiding the rows.
+  if(Object.values(output).some(row=>row.issues.length))process.exitCode=1
 }
