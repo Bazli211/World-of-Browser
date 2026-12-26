@@ -11,6 +11,8 @@ export const sample=name=>readFileSync(new URL('Rowan-301-'+name+'.wob.json',imp
 export function buttons(e,seed,mode){
   let state=seed,held=false,left=0
   return (w,h,r,arrival)=>{
+    if(mode==='tap6')return (w.tick-11)%6===0
+    if(typeof mode==='number')return Math.floor((w.tick-11)/mode)%2===0
     if(mode==='near')return r.beasts.some(b=>!b.spawn&&e.dist(h,b)<=6)
     if(mode==='return'&&!arrival)return true
     if(!left){
@@ -56,9 +58,18 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
   const control=process.argv[2]==='--control'
   if(control)assert(process.env.WOB_G21,'Provide the df12931 checkout')
   const e=await modules(control?process.env.WOB_G21:'.')
-  const rows=[await run(e,301,'import')]
-  for(const seed of [321,324])rows.push(await run(e,seed,'near'))
-  for(const mode of ['return','jitter'])for(let seed=301;seed<=324;seed++)rows.push(await run(e,seed,mode))
+  const rows=[]
+  if(process.argv[2]==='--mixed'){
+    for(const mode of [10,'near','tap6',5,20])
+      for(let seed=301;seed<=324;seed++)rows.push(await run(e,seed,mode))
+    assert.equal(rows.length,120)
+  }else{
+    assert(!process.argv[2]||control)
+    rows.push(await run(e,301,'import'))
+    for(const seed of [321,324])rows.push(await run(e,seed,'near'))
+    for(const mode of ['return','jitter'])for(let seed=301;seed<=324;seed++)rows.push(await run(e,seed,mode))
+    assert.equal(rows.length,51)
+  }
   const raw=rows.map(row=>JSON.stringify(row)+'\n').join('')
   process.stdout.write(raw)
   if(control){

@@ -68,6 +68,9 @@ for(const policy of ['legacy','encounters']){
   if(mode==='seats'){
     for(const race of [0,1])for(let i=0;i<4;i++)for(const guest of [false,true])
       console.log(JSON.stringify(seats(+seed,policy,race,i,guest)))
+  }else if(mode==='patrol'){
+    for(const kind of ['loop','visible','hunt'])
+      console.log(JSON.stringify(measure(create(+seed,256,policy),policy,kind)))
   }else for(const kind of mode==='visible'?['visible']:['vale-gate','ash-camp','elm-camp','loop','hunt'])
     console.log(JSON.stringify(measure(create(+seed,256,policy),policy,kind)))
 }

@@ -207,3 +207,10 @@ jobs:
         run: WOB_G21=.g21 node tests/encounters/transitions.mjs --control
       - name: Require all 51 walks to return on the candidate
         run: node tests/encounters/transitions.mjs
+      - name: Hold, tap, release or fight on proximity over 120 round trips
+        run: node tests/encounters/transitions.mjs --mixed
+      - name: Compare patrols, nearby hunting and unrestricted hunting over 6000 ticks
+        run: |
+          for seed in 301 304 307 310 313 316 319 322; do
+            node tests/encounters/fairness.mjs patrol "$seed"
+          done
