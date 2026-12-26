@@ -187,3 +187,21 @@ jobs:
           path: cohort/
           if-no-files-found: error
           retention-days: 14
+  navigation:
+    if: github.ref == 'refs/heads/ci/wob-f05-g22-navigation'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/checkout@v4
+        with:
+          ref: df12931ecdd714de8948cf978bb46f1d23c0b147
+          path: .g21
+          persist-credentials: false
+      - name: Reproduce 51 mixed-input stops against G.2.1
+        run: WOB_G21=.g21 node tests/encounters/transitions.mjs --control
