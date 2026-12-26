@@ -70,7 +70,7 @@ export function serve(room,{lan,address='127.0.0.1',tls,html=entry()}={}){
   return server
 }
 
-async function main(){
+export async function main(create,folder='.wob-large'){
   const args=process.argv.slice(2),env=process.env
   requireThat(!args.length||args.length===2&&args[0]==='--lan-test'&&!!args[1],400,'Use --lan-test <private IPv4>')
   const lan=args.length?selectLan(args[1]):null
@@ -79,7 +79,7 @@ async function main(){
   const address=lan?.address||env.WOB_HOST||'127.0.0.1',port=Number(env.WOB_PORT||8787)
   requireThat(Number.isInteger(port)&&port>0&&port<=65535)
   requireThat(process.stdout.isTTY,400,'Run in a private terminal for invitation links.')
-  const vault=await openVault(env.WOB_ROOM||'.wob-large',{restore:env.WOB_RESTORE})
+  const vault=await openVault(env.WOB_ROOM||folder,{create,restore:env.WOB_RESTORE})
   const {room}=vault
   const server=serve(room,{address,tls,lan})
   server.listen(port,address,()=>{

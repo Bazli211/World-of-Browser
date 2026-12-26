@@ -4,7 +4,10 @@ import {Script} from 'node:vm'
 import {protocol,manifest} from './room.mjs'
 const read=name=>readFileSync(new URL(name,import.meta.url),'utf8').replaceAll('\r\n','\n')
 export function entry(){
+  const skills=[...JSON.parse(read('../../content/skills.json')).nodes,...JSON.parse(read('../../content/packs/wayfarer.json')).tree.nodes]
+  const kinds=Object.fromEntries(skills.map(n=>[n.id,n.kind]))
   const code=['"use strict"', 'const protocol='+JSON.stringify(protocol)+',manifest='+JSON.stringify(manifest),
+    'const slotKinds='+JSON.stringify(kinds),
     stripTypeScriptTypes(read('../../src/camera.ts')),read('pages.mjs'),read('wire.mjs'),read('client.js')]
     .join('\n').replace(/^import .*$/gm,'').replace(/^export /gm,'')
   new Script(code)

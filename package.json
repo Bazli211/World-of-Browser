@@ -5,9 +5,12 @@
   "type": "module",
   "engines": { "node": ">=24" },
   "scripts": {
+    "build:standard": "node tools/standard.mjs",
+    "test:standard": "npm run build:standard && node --test tests/standard/*.test.mjs",
+    "host:standard": "node host/large/standard.mjs",
     "build": "node build.mjs",
     "test": "node --test tests/*.test.mjs",
-    "check": "node build.mjs --check && npm test && npm run persistence && npm run test:large-host",
+    "check": "node build.mjs --check && npm test && npm run persistence && npm run test:large-host && npm run test:standard",
     "test:large-host": "node --test tests/large/*.test.mjs",
     "persistence": "node tests/persistence/frozen/replay.mjs && node tests/persistence/frozen/replay.mjs --adapter ./tests/persistence/round-trip.mjs && node --test tests/persistence/*.test.mjs",
     "test:simulation": "npm run matchups && npm run balance && npm run duels && npm run succession && npm run expansion && npm run exploration && npm run soak && npm run pack -- content/packs/ember.json content/packs/moonrise.json content/packs/wayfarer.json content/packs/reedwater.json",

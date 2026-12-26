@@ -9,6 +9,10 @@ import type { XY } from './regions.ts'
 import type { World, Effect } from './engine.ts'
 import { rng, disk, box, glow, sprite } from './art.ts'
 
+/* #standard
+import { ground } from './regions.ts'
+const windows=new WeakMap<HTMLCanvasElement,string>()
+#end */
 type C = CanvasRenderingContext2D
 const foe=[
   ['...00000...','..0223320..','.023442220.','02222222220','03122122230','03122122230','02222222220','.011111110.','..0000000..'],
@@ -22,16 +26,42 @@ function glyph(c:C,s:string,x:number,y:number,colour:string,size=14){
   c.font='bold '+size+'px monospace'
   c.textAlign='center';c.fillStyle=colour;c.fillText(s,x,y)
 }
+/* #standard
+export function background(w:World,ascii:boolean,frame?:Frame,surface?:HTMLCanvasElement) {
+#classic */
 export function background(w:World,ascii:boolean) {
+// #end
   const rmap=region(w),W=rmap.width,H=rmap.height
   const biome=spec(rmap).biome,hot=biome==='cinder',ice=biome==='frost'
+/* #standard
+  const base=surface??document.createElement('canvas')
+  if(!frame&&ground(rmap))return base
+  const x0=frame?.x??0,y0=frame?.y??0,cols=frame?.cols??W,rows=frame?.rows??H
+  base.width=cols*16;base.height=rows*16
+#classic */
   const base=document.createElement('canvas')
   base.width=W*16;base.height=H*16
+// #end
   const c=base.getContext('2d')!
+/* #standard
+  c.translate(-x0*16,-y0*16)
+  let rand=rng(rmap.seed)
+  const r=(n:number)=>Math.floor(n*rand())
+  function cell(i:number,j:number){
+    if(frame)rand=rng(rmap.seed^Math.imul(i,73856093)^Math.imul(j,19349663))
+    return tile(rmap,{x:i,y:j})
+  }
+#classic */
   const rand=rng(rmap.seed), r=(n:number)=>Math.floor(n*rand())
+// #end
   const colours:Record<string,string>={'#':'#61a562','O':'#b69da5','~':'#59bcde','=':'#dea869',',':'#5c9662','.':'#345245',':':'#b69368'}
+/* #standard
+  for(let j=y0;j<Math.min(H,y0+rows+1);j++)for(let i=x0;i<x0+cols;i++){
+    const x=i*16,y=j*16,k=cell(i,j)
+#classic */
   for(let j=0;j<H;j++)for(let i=0;i<W;i++){
     const x=i*16,y=j*16,k=rmap.terrain[j][i]
+// #end
     if(ascii){box(c,x,y,16,16,'#111724');glyph(c,k,x+8,y+13,colours[k]);continue}
     const road=k===':'||k==='=', water=k==='~', purple=hot||!ice&&i>=Math.ceil(W/2)
     const grass=hot?['#482e3a','#502e3b','#54343e','#9c4a3c','#342036']:ice?['#427184','#466f81','#517c8c','#9ec8cf','#2d5666']:purple?['#53435a','#554458','#5c4658','#775467','#41354f']:['#30534a','#34554b','#385b4c','#517353','#2b493f']
@@ -59,8 +89,13 @@ export function background(w:World,ascii:boolean) {
       }
     }
   }
+/* #standard
+  if(!ascii)for(let j=y0;j<Math.min(H,y0+rows+1);j++)for(let i=x0;i<x0+cols;i++){
+    const x=i*16,y=j*16,k=cell(i,j),purple=hot||!ice&&i>=Math.ceil(W/2)
+#classic */
   if(!ascii)for(let j=0;j<H;j++)for(let i=0;i<W;i++){
     const x=i*16,y=j*16,k=rmap.terrain[j][i],purple=hot||!ice&&i>=Math.ceil(W/2)
+// #end
     if(k==='#'){
       disk(c,x+8,y+13,8,3,'#19162c77')
       if(hot){
@@ -95,6 +130,16 @@ export function background(w:World,ascii:boolean) {
 export type Visual=Effect & {time:number}
 export function paint(c:C,base:HTMLCanvasElement,w:World,v:Frame,ascii:boolean,now:number,effects:Visual[],goal?:XY){
   const rmap=region(w)
+/* #standard
+  const paged=ground(rmap)
+  if(paged){
+    const key=[v.x,v.y,v.cols,v.rows,ascii,rmap.roadblocks].join('/')
+    if(windows.get(base)!==key){
+      background(w,ascii,v,base)
+      windows.set(base,key)
+    }
+  }
+#end */
   const left=v.x*16,top=v.y*16,x0=Math.max(0,left),y0=Math.max(0,top)
   const width=Math.min(c.canvas.width,base.width),height=Math.min(c.canvas.height,base.height)
   const near=(p:XY)=>p.x>=v.x-2&&p.x<v.x+v.cols+2&&p.y>=v.y-2&&p.y<v.y+v.rows+2
@@ -102,6 +147,10 @@ export function paint(c:C,base:HTMLCanvasElement,w:World,v:Frame,ascii:boolean,n
   if(left<0||top<0)box(c,0,0,c.canvas.width,c.canvas.height,'#13101c')
   c.translate(-left,-top)
   c.beginPath();c.rect(x0,y0,width,height);c.clip()
+/* #standard
+  if(paged)c.drawImage(base,x0,y0)
+  else
+#end */
   c.drawImage(base,x0,y0,width,height,x0,y0,width,height)
   const step=Math.floor(now/180)
   if(!ascii)for(let i=0;i<data.factions.length;i++){
@@ -122,6 +171,15 @@ export function paint(c:C,base:HTMLCanvasElement,w:World,v:Frame,ascii:boolean,n
       box(c,x+1,y+15,15,2,'#89f5ea')
     }
   }
+/* #standard
+  for(const s of paged?.sites??[]){
+    if(!near(s)||s.kind==='camp'||s.kind==='gate'||rmap.roadblocks?.includes(s.id))continue
+    const x=s.x*16,y=s.y*16
+    const symbol=s.kind==='bridge'?'=':s.kind==='habitat'?'*':s.kind==='pass'?'^':s.kind==='settlement'?'+':'◆'
+    if(!ascii){disk(c,x+8,y+8,7,7,'#282031');disk(c,x+8,y+8,6,6,'#49304b')}
+    glyph(c,symbol,x+8,y+13,'#ffe392')
+  }
+#end */
   if(goal){
     c.strokeStyle='#ffd376';c.strokeRect(goal.x*16+.5,goal.y*16+.5,15,15)
   }

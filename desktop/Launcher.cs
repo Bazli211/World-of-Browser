@@ -14,7 +14,11 @@ internal static class Launcher
         {
             string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WorldOfBrowser");
             Directory.CreateDirectory(dir);
+#if STANDARD
+            string path = Path.Combine(dir, "Standard.html");
+#else
             string path = Path.Combine(dir, "index.html");
+#endif
             string temp = Path.Combine(dir, Path.GetRandomFileName());
             using (Stream src = Assembly.GetExecutingAssembly().GetManifestResourceStream("World.html"))
             using (FileStream dest = new FileStream(temp, FileMode.CreateNew, FileAccess.Write))

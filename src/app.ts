@@ -18,6 +18,11 @@ import type { Frame } from './camera.ts'
 import { background, paint, paintArena } from './world.ts'
 import type { Visual } from './world.ts'
 
+/* #standard
+import { signpost } from './frontier.ts'
+import { campbook } from './campbook.ts'
+import { ground, reachable } from './regions.ts'
+#end */
 const el=(id:string)=>document.getElementById(id)!
 const canvas=(id:string)=>el(id) as HTMLCanvasElement
 const modal=el('modal') as HTMLDialogElement
@@ -44,7 +49,11 @@ let route:string|undefined
 let next:Action={},held=new Set<string>(),last=0,lag=0,artFrame=0,noticeUntil=0
 const names=['Rowan','Isla','Caspian','Arden','Zara','Kestrel','Emrys','Rhea','Elio','Nyra','Iris','Galen','Sorrel','Aster','Lyn','Vale']
 const randomName=()=>names.filter(n=>n!==draft&&!world?.heroes.some(h=>h.name===n)).sort(()=>Math.random()-.5)[0]||'Hero'
+/* #standard
+const paused=()=>book.busy||modal.open||!screenTitle.hidden||document.hidden
+#classic */
 const paused=()=>modal.open||!screenTitle.hidden||document.hidden
+// #end
 function tone(freq=440,length=.08){
   if(!music)return
   try{
@@ -77,6 +86,89 @@ function animateHero(t:number){
 }
 const owner=()=>world?player(world):undefined
 const recoveryLink=()=>copies.length?btn('previous','Previous version saves','link'):''
+/* #standard
+const book=campbook(message=>{
+  el('saved').textContent=message
+  if(modal.open&&document.getElementById('checkpoint'))el('checkpoint').textContent=message
+  el('saved').dataset.warn=/Unsaved|Portable/.test(message)?'yes':'no'
+})
+function runBook(work:()=>Promise<void>){
+  clearInput()
+  void book.run(work,message=>{
+    dialog('Expedition paused','<p>'+html(message)+'</p><p>Try a different copy or import a Standard export. Classic files open in the original game.</p>'+btn('close','Back','primary'),false)
+  })
+}
+function worlds(){
+  runBook(async()=>{
+    const ids=await book.list()
+    dialog('Saved expeditions','<p>Choose a copy to inspect its hero, seed and tick before taking control.</p><div class="stack">'+
+      (ids.length?ids.reverse().map((id,i)=>btn('world-'+id,'Copy '+(ids.length-i)+' · '+html(id.slice(0,8)))).join(''):'<p>No local expeditions found. You can import a portable save.</p>')+
+      btn('import','Import a copy')+'</div>',false)
+  })
+}
+function begin(name:string){
+  const seed=Number((el('seed') as HTMLInputElement).value)
+  const size=Number((el('size') as HTMLSelectElement).value)
+  runBook(async()=>{
+    el('error').textContent='Drawing Basin…'
+    const fresh=await book.create(seed,size,name,race,affinity,s=>el('error').textContent=s)
+    el('error').textContent=''
+    if(fresh)start(fresh)
+  })
+}
+function siteList(w:World){
+  const r=region(w),h=player(w),sites=ground(r)?.sites
+  const reports=w.heroes.filter(a=>a.mode==='auto'&&a.owned).map(a=>{
+    const t=a.trip
+    return '<small>'+html(a.name)+' · '+html(spec(region(w,a)).name)+' · '+
+      html(t?(t.phase==='back'?'Returning':t.survey?.label||t.purpose):a.journey?'Heading to a gate':'Roaming')+'</small>'
+  }).join(' ')
+  const expedition=h.notes?.visited.includes('wob.frontier:spire')
+  const instruction=sites?(expedition?'Sun Spire reached. Travel to the Vale to finish your return.':'Choose a trail. Move manually to cancel.') :
+    expedition&&r===w.regions[0]?'Sun Spire visited · You made it back to the Vale.':'Travel to Basin from the Vale. Open M there to follow a marked trail.'
+  const intro='<div class="fieldnote">'+instruction+reports+'</div>'
+  if(!sites)return intro
+  const marked=sites.filter(s=>s.kind!=='gate')
+  const count=marked.filter(s=>h.notes?.visited.includes(s.id)).length
+  return intro+'<h3>Basin trails · '+count+' / '+marked.length+'</h3><p>Walk across a bridge, through a pass and on to Sun Spire. Each place you reach gets a check mark.</p>'+sites.map((s,i)=>{
+    if(s.kind==='gate')return ''
+    const action=!dist(h,s)?'Here':reachable(r,s,h)?btn('trail-'+i,'Walk'):'Closed'
+    return '<div class="row"><div><b>'+(h.notes?.visited.includes(s.id)?'✓ ':'')+html(s.name)+'</b><small>'+html(s.kind)+' · '+s.x+', '+s.y+'</small></div>'+action+'</div>'
+  }).join('')
+}
+function bookAction(id:string){
+  if(book.busy)return true
+  if(id==='worlds'){worlds();return true}
+  if(id.startsWith('world-')){
+    runBook(async()=>{const w=await book.resume(id.slice(6));if(w)start(w)})
+    return true
+  }
+  if(id.startsWith('trail-')&&world){
+    const r=region(world),h=player(world),site=ground(r)?.sites?.[Number(id.slice(6))]
+    if(site&&reachable(r,site,h)&&!duelFor(world,h)){
+      clearInput();goal={x:site.x,y:site.y};modal.close()
+      notify('Walking to '+site.name+' · Move to cancel')
+    }
+    return true
+  }
+  if(id==='export'&&world){
+    const w=world
+    runBook(async()=>download(await book.encode(w),'Basin-'+w.seed+'-'+w.tick))
+    return true
+  }
+  if(id==='home'&&world){
+    const w=world
+    runBook(async()=>{
+      if(!await book.save(w,true)&&!confirm('Progress has not been saved. Return to title and discard unsaved changes? Cancel to export first.'))return
+      cached=world=undefined;shifted=false;affinity=0;showTitle()
+    })
+    return true
+  }
+  if(id==='retrySave'&&world){void book.save(world,true);return true}
+  if(['addpack','moonrise','install','bundled','confirmImport'].includes(id))return true
+  return false
+}
+#end */
 function showTitle(creating=false){
   if(modal.open)modal.close()
   screenTitle.hidden=false;el('play').hidden=true
@@ -90,16 +182,31 @@ function showTitle(creating=false){
   }else{
     const choice=(items:{name:string}[],act:string,selected:number)=>items.map((n,i)=>
       '<button type="button" data-act="'+act+i+'"'+pressed(i===selected)+'>'+pic(n.name)+n.name+'</button>').join('')
+/* #standard
+    panel.innerHTML=heading(shifted?'A new legacy':'Explore the Basin')+
+#classic */
     panel.innerHTML=heading(shifted?'A new legacy':'Create your hero')+
+// #end
       '<form id="creator"><label for="heroName">Name</label><div class="input"><input id="heroName" value="'+html(draft)+'" maxlength="16" autocomplete="off" spellcheck="false" required>'+
       '<button type="button" title="Random name" aria-label="Random name" data-act="roll">'+pic('die')+'</button></div>'+
       '<div class="label">Race</div><div class="choices" id="races">'+choice(factions,'race',race)+'</div><p id="raceInfo" class="desc"></p>'+
       '<div class="label">Element</div><div class="choices elements" id="elements">'+choice(elements,'elem',affinity)+'</div><p id="elemInfo" class="desc"></p>'+
+/* #standard
+      (shifted?'':'<div id="basin"><label>Basin size<select id="size"><option value="128">128 × 128</option><option value="256" selected>256 × 256</option><option value="1000">1,000 × 1,000</option></select></label><label>Seed<input required type="number" min="0" max="4294967295" step="1" id="seed" value="'+Math.floor(Math.random()*4294967296)+'"></label></div>')+
+#end */
       '<p id="error" class="error" role="alert"></p><button class="primary" type="submit">'+(shifted?'Switch hero':'Enter the Vale')+' '+pic('arrow')+'</button></form>'+
+/* #standard
+      '<div class="sub">'+(shifted?btn('cancel','Cancel switch','link'):btn('worlds','Saved worlds','link')+' · '+btn('import','Import copy','link'))+'</div>'+
+      (shifted?'':'<small>Standard · Classic rules · M opens travel</small>')
+#classic */
       '<div class="sub">'+(shifted?btn('cancel','Cancel switch','link'):cached?btn('back','Keep current world','link'):btn('import','Import save','link'))+'</div>'+recoveryLink()
+// #end
     ;(el('heroName') as HTMLInputElement).oninput=e=>{draft=(e.target as HTMLInputElement).value}
     el('creator').onsubmit=e=>{
       e.preventDefault()
+/* #standard
+      if(book.busy)return
+#end */
       const name=draft.trim()
       if(!validName(name)){el('error').textContent='Start with a letter or number. Use up to 16 letters, spaces, digits, apostrophes or hyphens.';return}
       if(shifted&&world){
@@ -108,9 +215,13 @@ function showTitle(creating=false){
         }
         start(world)
       }else{
+/* #standard
+        begin(name)
+#classic */
         const fresh=createWorld(Math.floor(Math.random()*4294967296),name,race,affinity,globalThis.crypto?.randomUUID?.())
         install(fresh,bundled)
         start(fresh)
+// #end
       }
     }
     selectHero()
@@ -130,7 +241,11 @@ function notify(msg:string,duration=3000){
 }
 // Network transport exists only in the self-hosted page. The standalone file never connects.
 type Session={input:(a:Action)=>void,command:(id:string)=>void,start:(read:(raw:string)=>void,status:(message:string)=>void)=>void}
+/* #standard
+const session:Session|undefined=undefined
+#classic */
 const session=(window as Window & {wobSession?:Session}).wobSession
+// #end
 function receive(raw:string){
   const w=decode(raw),h=player(w)
   const prev=world,old=prev&&player(prev)
@@ -160,6 +275,9 @@ function clearInput(){
 }
 function persist(){
   if(session||!world||!screenTitle.hidden)return
+/* #standard
+  if(!book.busy)void book.save(world)
+#classic */
   try{
     save(localStorage,world,pending)
     if(pending){copies=originals(localStorage);pending=undefined}
@@ -168,9 +286,14 @@ function persist(){
     if(pending){try{copies=originals(localStorage)}catch{}}
     el('saved').textContent='Unsaved · Export';el('saved').style.color='#ffa686'
   }
+// #end
 }
 function start(w:World,terrain=background(w,ascii)){
+/* #standard
+  cached=w
+#classic */
   if(!session){cached=w;resumeSource=undefined;recovery=false;older=false}
+// #end
   world=w;shifted=false
   el('legacy').hidden=!!session
   if(modal.open)modal.close()
@@ -184,8 +307,16 @@ function start(w:World,terrain=background(w,ascii)){
   face.clearRect(0,0,16,16);icon(face,factions[h.race].name)
   el('attack').innerHTML=pic(elements[h.affinity]?.name??'crown')+'Attack <kbd>Space</kbd>'
   icons(el('attack'));tone(520,.3)
+/* #standard
+  update();draw(performance.now());void book.save(w)
+#classic */
   update();draw(performance.now());persist()
+// #end
+/* #standard
+  notify(w.tick===0?'Press M for Basin · Find Sun Spire and return home.':'Playing as '+h.name,5200)
+#classic */
   notify(w.tick===0?'Hunt monsters to reach level 3 and claim a crown.':'Playing as '+h.name,3200)
+// #end
   map.focus({preventScroll:true})
 }
 function change(id:string,text:string){
@@ -219,6 +350,14 @@ function update(){
   change('crowns',(w.crowns.includes(h.id)?'Ruler':ready(w,h)?'Challenge':'Crowns')+' <kbd>C</kbd>')
   el('crowns').classList.toggle('selected',ready(w,h)&&!w.crowns.includes(h.id))
   change('tip',d?'Dodge, hold Space to fire · Q within 3 tiles':window.innerWidth<=760?'Tap ground to move or a foe to hunt.':'WASD to move · Hold Space to attack · Click a foe to hunt · Esc for menu')
+/* #standard
+  const sites=ground(region(w))?.sites
+  if(!d&&sites){
+    const marker=goal&&sites.find(s=>!dist(s,goal!))
+    const destination=marker?html(marker.name)+' · '+(Math.abs(h.x-marker.x)+Math.abs(h.y-marker.y))+' tiles minimum':route?'Returning to the gate':'M · Basin trails'
+    change('tip',h.x+', '+h.y+' · '+destination)
+  }
+#end */
 }
 function draw(t:number){
   if(!world)return
@@ -255,7 +394,16 @@ function advance(t:number){
     update();return
   }
   if(prey!==undefined&&!quarry(region(w),prey))prey=undefined
+/* #standard
+  const sign=signpost(region(w),h)
+  if(sign){notify('Reached '+sign.name+' · M for trails');persist()}
+  if(goal&&!dist(goal,h))goal=undefined
+  if(goal&&!reachable(region(w),goal,h)){
+    goal=undefined;notify('No open route. Try another trail.')
+  }
+#classic */
   if(goal&&dist(goal,h)===0)goal=undefined
+// #end
   if(h.falls!==fall){clearInput();notify('Recovered at camp. Your progress is safe.')}
   else if(h.level!==lvl){tone(784,.45);notify('Level '+h.level+'! Open Skills to spend a point.')}
   else if(w.news[0]!==prior&&/title/.test(w.news[0].msg))notify(w.news[0].msg)
@@ -271,7 +419,16 @@ function frame(now:number){
     if(now-artFrame>66){animateHero(now);artFrame=now}
   }else if(!paused()){
     lag+=delta
+/* #standard
+    while(lag>=1000/HZ&&!paused()){
+      lag-=1000/HZ
+      try{advance(now)}catch(e){
+        dialog('Simulation paused','<p>'+html(String(e))+'</p>'+btn('export','Export world')+btn('close','Retry'),false)
+      }
+    }
+#classic */
     while(lag>=1000/HZ){lag-=1000/HZ;advance(now)}
+// #end
     if(now>noticeUntil&&el('notice').textContent)el('notice').textContent=''
     if(now-artFrame>32){draw(now);artFrame=now}
   }
@@ -286,7 +443,11 @@ function dialog(title:string,body:string,checkpoint=true){
   modal.scrollTop=0
 }
 function guide(){
+/* #standard
+  dialog('Field guide','<h3>Travel</h3><p>Open Travel with M or tap a blue gate (&gt;). The hero walks to the crossing. Click another tile to cancel. Gates connect regions in both directions. From the Vale, choose Basin. Press M again to walk to a bridge, pass or landmark. Reach Sun Spire and find the gate home. Use Legacy to check on your roaming heroes. Moonrise and Wayfarer are included.</p><h3>Win a crown</h3><p>Hunt the creatures with red marks to earn XP. At level 3, open Crowns to claim a vacant title or challenge its holder. You can keep playing as ruler.</p>'+
+#classic */
   dialog('Field guide','<h3>Travel</h3><p>Open Travel with M or tap a blue gate (&gt;). The hero walks to the crossing. Click another tile to cancel. Gates connect regions in both directions. Existing worlds can enable Ember Reach in Travel. Add Moonrise there to unlock new choices under Skills and Companions.</p><h3>Win a crown</h3><p>Hunt the creatures with red marks to earn XP. At level 3, open Crowns to claim a vacant title or challenge its holder. You can keep playing as ruler.</p>'+
+// #end
     '<h3>Explore and fight</h3><p>Move with WASD, arrows or a tap. Cross water on bridges. Click a creature to chase it and cast until it falls. Hold Space for the nearest clear shot within 6 tiles. Q releases a burst within 3 tiles every 6 seconds.</p>'+
     '<p>Humans hit harder at 4–6 tiles. Demons hit harder at 1–2 tiles. Trees and rocks block magic. Heal at your starting camp. Defeat returns you there with all progress intact.</p>'+
     '<h3>Skills</h3><p>Press K to spend level points on ranks or training. Select a learned skill and equip it. Tap the bar or use 1–3 to cast. A passive works only in P. A cast needs a clear target unless it protects you. Moving a skill keeps its cooldown.</p>'+
@@ -320,8 +481,16 @@ function menu(){
   }
   dialog('Paused','<p style="text-align:center">Day '+day(world!)+' · World '+world!.seed+'</p><div class="stack">'+
     btn('close','Resume','primary')+btn('guide','Field guide')+btn('pets','Companions')+btn('view',ascii?'Switch to pixel art':'Switch to ASCII')+
+/* #standard
+    btn('sound',music?'Mute sounds':'Enable sounds')+btn('export','Export world')+btn('retrySave','Save now')+
+#classic */
     btn('sound',music?'Mute sounds':'Enable sounds')+btn('export','Export world')+btn('import','Import world')+recoveryLink()+
+// #end
+/* #standard
+    btn('home','Save and return to title')+'</div><p><span id="checkpoint" role="status">'+html(el('saved').textContent)+'</span> · Keep a file backup before moving the game. Imports open from the title screen.</p>')
+#classic */
     btn('home','Save and return to title')+'</div><p>'+el('saved').textContent+'. '+(pending?'Upgrade save incomplete. Keep the original and export this world before closing.':'Export a copy before moving the HTML file or clearing browser data.')+'</p>')
+// #end
 }
 function chronicle(filter=''){
   const w=world!,groups=factionsIn(w),{log,archive}=w.civ
@@ -474,6 +643,12 @@ picker.onchange=async()=>{
   const file=picker.files?.[0]
   if(!file)return
   picker.value=''
+/* #standard
+  if(!screenTitle.hidden&&!shifted)runBook(async()=>{
+    const w=await book.load(file)
+    if(w)start(w)
+  })
+#classic */
   try{
     if(file.size>SAVE_LIMIT)throw Error()
     const source=await file.text(),candidate=decode(source)
@@ -485,6 +660,7 @@ picker.onchange=async()=>{
     const reason=error instanceof Error&&error.message==='Isolated walkable cell.'?'The map has an unreachable area. Try another export.':'The save could not be loaded or drawn.'
     dialog('Cannot import','<p>'+reason+' Your world is unchanged.</p>'+btn('close','Close','primary'),false)
   }
+// #end
 }
 const moves:Record<string,[number,number]>={w:[0,-1],s:[0,1],a:[-1,0],d:[1,0],arrowup:[0,-1],arrowdown:[0,1],arrowleft:[-1,0],arrowright:[1,0]}
 const packInput=el('packInput') as HTMLInputElement
@@ -502,19 +678,31 @@ function atlas(){
   const exits=gates(w.regions,r.id)
   const h=player(w)
   dialog('World atlas','<p>Tile '+h.x+', '+h.y+' · Z cycles zoom. Move manually to cancel travel.</p><small>My route · '+h.exploration.recent.map(id=>html(spec(w.regions.find(t=>t.id===id)!).name)).join(' → ')+'</small>'+
+/* #standard
+    siteList(w)+w.regions.map(area=>{
+#classic */
     w.regions.map(area=>{
+// #end
       const d=spec(area),here=area===r
       const count=w.heroes.filter(h=>h.regionId===area.id&&h.mode!=='dormant').length
       const action=here?'Here':exits.some(g=>g.to===area.id)?btn('gate-'+area.id,'Travel'):'Indirect'
+/* #standard
+      return '<div class="row"><div><b>'+html(d.name)+'</b><small>'+area.width+' × '+area.height+' · '+count+' present</small><small>'+html(banner(w,w.regions.indexOf(area)))+'</small>'+(area.pack?'<small>'+html(area.pack.id)+' · v'+area.pack.version+'</small>':'')+'</div>'+action+'</div>'
+#classic */
       return '<div class="row"><div><b>'+html(d.name)+'</b><small>'+d.width+' × '+d.height+' · '+count+' present</small><small>'+html(banner(w,w.regions.indexOf(area)))+'</small>'+(area.pack?'<small>'+html(area.pack.id)+' · v'+area.pack.version+'</small>':'')+'</div>'+action+'</div>'
+// #end
     }).join('')+w.addons.map(a=>'<h3>'+html(a.name)+'</h3>'+packSummary(a)+
       a.bosses.map(b=>{
         const area=w.regions.find(t=>t.id===b.region)!,beast=area.beasts.find(t=>t.boss===b.id)!
         return '<p>'+html(b.name)+' · '+html(spec(area).name)+' · '+(beast.spawn?'Recovering':beast.hp+' HP')+'</p>'+
           (area===r&&!beast.spawn?btn('hunt-'+beast.id,'Track boss'):'')
+/* #standard
+      }).join('')).join('')+'<p>Standard uses fixed content. Custom pack updates remain in Classic.</p>')
+#classic */
       }).join('')).join('')+(session?'<p>The host manages map packs.</p>':'<h3>Expansion packs</h3><p>Moonrise adds a faction, magic and a boss to the Vale. Find the new choices under Skills and Companions.</p><div class="stack">'+
     (w.regions.some(a=>a.pack?.id===bundled.id)?'':btn('bundled','Add Ember Reach'))+
     (w.addons.some(p=>p.id===moonrise.id)?'':btn('moonrise','Add Moonrise'))+btn('addpack','Import or update a pack')+'</div>'))
+// #end
 }
 function previewPack(p:Pack|Addon){
   try{
@@ -545,6 +733,9 @@ packInput.onchange=async()=>{
   }catch{dialog('Cannot add region','<p>Choose a pack JSON file under 32 KB.</p>',false)}
 }
 function action(id:string){
+/* #standard
+  if(bookAction(id))return
+#end */
   tone()
   if(world&&id.startsWith('node:')){
     selectedSkill=id.slice(5);skills(true);return
@@ -680,7 +871,11 @@ map.addEventListener('click',e=>{
   else notify('Blocked. Use paths and bridges.',1200)
 })
 window.addEventListener('keydown',e=>{
+/* #standard
+  if(paused()||e.ctrlKey||e.metaKey||e.altKey)return
+#classic */
   if(modal.open||!screenTitle.hidden||e.ctrlKey||e.metaKey||e.altKey)return
+// #end
   const k=e.key.toLowerCase()
   if(moves[k]||k===' '){
     e.preventDefault()
@@ -705,12 +900,16 @@ if(session){
   panel.textContent='Joining shared world…';resize()
   session.start(receive,status)
 }else{
+/* #standard
+
+#classic */
   try{
     const prior=load(localStorage)
     cached=prior?.w;older=prior?.fallback??false;recovery=prior?.recovered??false
     if(prior&&upgrading(prior.source))resumeSource=prior.source
     copies=originals(localStorage)
   }catch{ /* The export button still works without storage. */ }
+// #end
   showTitle()
 }
 icons();requestAnimationFrame(frame)

@@ -103,6 +103,14 @@ function render(next){
   for(const [id,o] of Object.entries(v.entities))if(o.glyph==='E')routes.push(['Hunt '+o.name,{prey:+id.slice(1),life:o.life}])
   if(json(routes)!==lastRoutes){lastRoutes=json(routes);buttons('routes',routes,to=>goal=typeof to==='string'?{travel:to}:to)}
   const kit=['guard','power','drink','buy','sell','forge','contract'].map(x=>[x,x]).concat(a.learn.map(n=>['Learn '+n.split(':').at(-1),'learn:'+n]))
+  if(!v.area.arena){
+    if(a.level>=3&&a.mastery>=12)kit.push(['Fury path','fury'],['Ward path','ward'])
+    for(const id of Object.keys(a.build.ranks)){
+      const targets=slotKinds[id]==='passive'?[3]:[0,1,2]
+      for(const i of targets)if(a.build.slots[i]!==id)
+        kit.push([id.split(':').at(-1)+' → '+(i===3?'P':i+1),'slot:'+i+':'+id])
+    }
+  }
   if(json(kit)!==lastKit){lastKit=json(kit);buttons('kit',kit,once)}
   draw()
   if(/^Save paused|^Terrain|^Simulation|^Closing/.test(next.notice))disable('Paused · host recovery')

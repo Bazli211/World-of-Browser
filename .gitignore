@@ -9,3 +9,6 @@ node_modules/
 *.key
 desktop/out/
 .wob-large/
+
+.wob-standard/
+/Standard.html

@@ -6,7 +6,9 @@ import {dirname, relative, resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {Script} from 'node:vm'
 
-function bundle(){
+import {edition} from '../edition.mjs'
+export function bundle(entry='src/persistence/harness.ts'){
+  const standard=entry==='src/app.ts'
   const done=new Set(),pending=new Set(),scripts=[],sizes={shared:0,geography:0,persistence:0,demo:0}
   const read=file=>readFileSync(file,'utf8').replaceAll('\r\n','\n')
   function append(file){
@@ -14,7 +16,7 @@ function bundle(){
     if(done.has(name))return name
     if(pending.has(name)||!/^\w+(?:\/\w+)*$/.test(name))throw Error('Unsupported dependency '+name)
     pending.add(name)
-    const source=read(file).replace(/^.*\/\/ @host\n/gm,'')
+    const source=edition(read(file),standard).replace(/^.*\/\/ @host\n/gm,'')
     let js=stripTypeScriptTypes(source)
       .replace(/ {2,}/g,(gap,i)=>source.slice(i,i+gap.length)===gap?gap:' ')
       .replace(/^import (\w+) from ['"](.+?\.json)['"] with .*$/gm,(_,id,path)=>
@@ -33,7 +35,7 @@ function bundle(){
     pending.delete(name)
     return name
   }
-  append(resolve('src/persistence/harness.ts'))
+  append(resolve(entry))
   return {sizes,js:'"use strict";\nconst modules=Object.create(null);\n'+scripts.join('')}
 }
 
