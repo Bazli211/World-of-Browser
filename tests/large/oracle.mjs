@@ -8,7 +8,9 @@ const url=new URL('../../src/engine.ts?reference',import.meta.url).href
 const hook=registerHooks({load(id,ctx,next){
   const module=next(id,ctx)
   if(id!==url)return module
-  const source=String(module.source).replace(/^.*\/\/ @host\r?\n/gm,'')
+  // The E.2 engine predates both host transactions and Standard ranges.
+  // Strip both opt-in hooks, then require the original pinned bytes.
+  const source=String(module.source).replace(/^.*\/\/ @(?:host|basin)\r?\n/gm,'')
   assert.equal(createHash('sha256').update(source).digest('hex'),'7dcc8983159c03e0cff34f1e53783075c657e10989b5fd20d0f8b4d406155e67')
   return {...module,source:'export const observed=new Map()\n'+source.replace('const fx:Effect[]=r.id===view?visible:[]','$&;observed.set(r.id,fx)')}
 }})
