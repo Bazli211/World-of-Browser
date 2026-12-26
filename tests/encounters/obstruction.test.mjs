@@ -100,3 +100,25 @@ test('A blocked seam on a peaceful North Bridge detour does not become a saved r
   assert.equal(r.roadblocks,undefined)
   assert.equal(await e.encode(w),await e.encode(copy))
 })
+
+for(const [seed,via] of [[404,[]],[407,['bridge-0','pass-0','hollow']]]){
+  test('A moving beast near a pass cannot reverse a peaceful return repeatedly, seed '+seed,()=>{
+    const w=fresh(e,seed,256),r=w.regions[1],h=e.player(w),watch=e.trailWatch()
+    const sites=e.ground(r).sites
+    const goals=[...via,'spire'].map(key=>sites.find(s=>s.id.endsWith(':'+key)))
+    let entered=false,home=false
+    while(w.tick<4000){
+      const input=!entered?{travel:r.id}:goals.length?{goal:goals[0]}:{travel:w.regions[0].id}
+      e.tick(w,input)
+      if(h.regionId!==r.id){
+        if(entered){home=true;break}
+        continue
+      }
+      entered=true
+      e.signpost(r,h)
+      if(goals.length&&!e.dist(h,goals[0])){goals.shift();watch.reset()}
+      else assert.equal(watch.observe(w,input.goal,input.travel),undefined,'unexpected pause at '+w.tick)
+    }
+    assert(home&&!goals.length&&!h.falls&&!h.kills)
+  })
+}
