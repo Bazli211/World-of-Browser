@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {modules} from './stops.mjs'
-import {sample} from './transitions.mjs'
+import {buttons,sample} from './transitions.mjs'
 import {steer} from '../../src/steering.ts'
 
 const e=await modules()
@@ -45,4 +45,19 @@ test('Both return strategies respect an occupied next tile with either button st
     assert.notDeepEqual([a.dx,a.dy],[p.dx,p.dy])
     Object.assign(beast,original)
   }
+})
+
+test('The reviewed gate resets the button at the sign, but keeps the jitter sequence',()=>{
+  const easts=buttons(e,301,'import'),continuous=buttons(e,301,10)
+  for(let tick=11;tick<26;tick++){
+    assert.equal(easts({tick},null,null,0),tick<21)
+    assert.equal(continuous({tick},null,null,0),tick<21)
+  }
+  assert.equal(easts({tick:26},null,null,26),true)
+  assert.equal(continuous({tick:26},null,null,26),false)
+  // Seed 302 draws intervals of 11, 8 and 12 ticks. Interrupt its second
+  // interval after a single tick. The first return interval must last 12.
+  const jitter=buttons(e,302,'jitter')
+  for(let i=0;i<12;i++)assert.equal(jitter({},null,null,0),i<11)
+  for(let i=0;i<13;i++)assert.equal(jitter({},null,null,26),i<12)
 })

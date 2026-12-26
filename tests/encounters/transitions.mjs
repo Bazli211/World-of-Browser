@@ -9,19 +9,26 @@ import {fresh,modules} from './stops.mjs'
 
 export const sample=name=>readFileSync(new URL('Rowan-301-'+name+'.wob.json',import.meta.url),'utf8')
 export function buttons(e,seed,mode){
-  let state=seed,held=false,left=0
+  let state=seed,held=false,left=0,returning=false
   return (w,h,r,arrival)=>{
     if(mode==='tap6')return (w.tick-11)%6===0
     if(typeof mode==='number')return Math.floor((w.tick-11)/mode)%2===0
     if(mode==='near')return r.beasts.some(b=>!b.spawn&&e.dist(h,b)<=6)
-    if(mode==='return'&&!arrival)return true
+    // The independent 51-case gate restarts its on/off phase at the sign.
+    // Retain the jitter generator's position. The separate numeric schedules
+    // above run continuously from the Basin entry, including across the turn.
+    if(arrival&&!returning){
+      returning=true
+      left=0
+      held=false
+    }
     if(!left){
       held=!held
       state=(Math.imul(1664525,state)+1013904223)>>>0
       left=mode==='jitter'?8+state%5:10
     }
     left--
-    return held
+    return mode==='return'&&!arrival||held
   }
 }
 export async function run(e,seed,mode){
