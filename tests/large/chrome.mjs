@@ -49,12 +49,17 @@ export async function chrome(profile,run){
       send.write(JSON.stringify({id,sessionId,method,params})+'\0')
     })
   }
-  async function tab(url,{blocked=false,mobile=false}={}){
+  async function tab(url,{blocked=false,mobile=false,selector='#status',preload='',offline=false}={}){
     const {targetId}=await call('Target.createTarget',{url:'about:blank'})
     const {sessionId}=await call('Target.attachToTarget',{targetId,flatten:true})
     const invoke=(method,params)=>call(method,params,sessionId)
     await invoke('Emulation.setDeviceMetricsOverride',{width:mobile?390:1360,height:mobile?844:940,deviceScaleFactor:1,mobile})
     await invoke('Page.enable')
+    if(preload)await invoke('Page.addScriptToEvaluateOnNewDocument',{source:preload})
+    if(offline){
+      await invoke('Network.enable')
+      await invoke('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0})
+    }
     if(blocked)await invoke('Page.addScriptToEvaluateOnNewDocument',{source:
       "Object.defineProperty(window,'indexedDB',{get(){throw new DOMException('Storage disabled','SecurityError')}})"})
     const {errorText}=await invoke('Page.navigate',{url})
@@ -67,9 +72,9 @@ export async function chrome(profile,run){
     const start=Date.now()
     while(true){
       try{
-        if(await evaluate("document.readyState==='complete' && !!document.querySelector('#status')"))break
+        if(await evaluate("document.readyState==='complete' && !!document.querySelector("+JSON.stringify(selector)+")"))break
       }catch(err){if(!/context|navigat/i.test(String(err)))throw err}
-      if(Date.now()-start>12000)throw Error('Harness did not load. '+'frontier')
+      if(Date.now()-start>12000)throw Error('Harness did not load. '+selector)
       await sleep(30)
     }
     return {evaluate,invoke,close:()=>call('Target.closeTarget',{targetId})}

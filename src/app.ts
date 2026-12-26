@@ -847,6 +847,13 @@ map.addEventListener('click',e=>{
   if(paused()||!world||!view)return
   const place=region(world),h=player(world),arena=duelFor(world,h)
   if(view.actor!==h.id||view.area!==(arena?'arena':place.id))return
+/* #standard
+  // A resize can change the projection before the next animation frame.
+  if(!arena){
+    const frame=camera(place,h,window.innerWidth<=600,zoom,view)
+    if(frame.cols!==view.cols||frame.x!==view.x||frame.y!==view.y)return
+  }
+#end */
   const p=pick(view,map.getBoundingClientRect(),e)
   if(!p)return
   if(arena){goal=p;return}

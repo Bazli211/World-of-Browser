@@ -11,7 +11,7 @@ import { rng, disk, box, glow, sprite } from './art.ts'
 
 /* #standard
 import { ground } from './regions.ts'
-const windows=new WeakMap<HTMLCanvasElement,string>()
+const windows=new WeakMap<HTMLCanvasElement,{key:string,source:object}>()
 #end */
 type C = CanvasRenderingContext2D
 const foe=[
@@ -134,9 +134,10 @@ export function paint(c:C,base:HTMLCanvasElement,w:World,v:Frame,ascii:boolean,n
   const paged=ground(rmap)
   if(paged){
     const key=[v.x,v.y,v.cols,v.rows,ascii,rmap.roadblocks].join('/')
-    if(windows.get(base)!==key){
+    const cached=windows.get(base)
+    if(cached?.key!==key||cached.source!==paged){
       background(w,ascii,v,base)
-      windows.set(base,key)
+      windows.set(base,{key,source:paged})
     }
   }
 #end */
