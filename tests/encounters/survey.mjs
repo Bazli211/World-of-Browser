@@ -16,7 +16,7 @@ export const routes={
 export function create(seed,size,policy,shared=false){
   const d=shared?null:prepareFrontier(seed,size,'Rowan',0,0,false,...(policy==='legacy'?['legacy']:[]))
   if(d)while(!d.stage.slice()){}
-  const w=shared?sharedGame(seed,size):d.finish()
+  const w=shared?sharedGame(seed,size,...(policy==='legacy'?['legacy']:[])):d.finish()
   assert.equal(ground(w.regions[1]).placement??'legacy',policy)
   return w
 }

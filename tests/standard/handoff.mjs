@@ -12,7 +12,7 @@ import {encode} from '../../src/persistence/codec.ts'
 import {client} from '../large/client.mjs'
 
 export function solo(size=256,seed=1){
-  const d=prepareFrontier(seed,size,'Rowan',0,0)
+  const d=prepareFrontier(seed,size,'Rowan',0,0,false,'legacy')
   while(!d.stage.slice()){}
   return d.finish()
 }

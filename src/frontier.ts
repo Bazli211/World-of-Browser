@@ -4,11 +4,14 @@ import { bundled, ensure, ground, dist } from './regions.ts'
 import type { Hero, Region } from './engine.ts'
 import { stagePack } from './storage.ts'
 import { stageRegion } from './generated.ts'
+import { propose } from './encounters.ts'
 import { landscape } from './landscape.ts'
 import moon from '../content/packs/moonrise.json' with { type: 'json' }
 import way from '../content/packs/wayfarer.json' with { type: 'json' }
 
-export function prepareFrontier(seed:number,size:number,name:string,race:number,affinity:number,shared=false){
+export function prepareFrontier(seed:number,size:number,name:string,race:number,affinity:number,shared=false,
+  policy:'legacy'|'encounters'='encounters'){
+  ensure(policy==='legacy'||policy==='encounters','Unknown creation policy')
   ensure([128,256,1000].includes(size),'Choose a supported Basin size.')
   const plan=landscape(seed,size,size),pack=structuredClone(bundled)
   pack.id='wob.frontier'
@@ -25,7 +28,19 @@ export function prepareFrontier(seed:number,size:number,name:string,race:number,
   ensure(switchHero(w,{name:name.toLowerCase()==='arden'?'Kara':'Arden',race:0,affinity:2},'auto'))
   ensure(switchHero(w,{id:1},'auto'))
   const stage=stageRegion(w,w.regions[1],plan,true)
-  return {stage,finish(){stage.commit();return w}}
+  return {stage,finish(){
+    // This draft is not published by stage.commit. Only finish returns it.
+    // Restored games and generic terrain rebuilds never enter this path.
+    const r=stage.commit()
+    if(policy==='encounters'){
+      const result=propose(w,r,plan,size===1000)
+      if(result){
+        result.points.forEach((v,i)=>Object.assign(r.beasts[i],v))
+        Object.assign(ground(r)!,{placement:policy})
+      }
+    }
+    return w
+  }}
 }
 
 // Called for controlled seats only on a completed step. The map shows road

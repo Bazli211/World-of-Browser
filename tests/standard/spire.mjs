@@ -6,7 +6,7 @@ import {writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 export async function visit(file){
-  const draft=prepareFrontier(1,1000,'Rowan',0,0)
+  const draft=prepareFrontier(1,1000,'Rowan',0,0,false,'legacy')
   while(!draft.stage.slice()){}
   let w=draft.finish()
   let ref
