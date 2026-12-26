@@ -1,5 +1,7 @@
 # Verification · World of Browser candidate
 
+See the [Standard checks](#f05-g--playable-geography) for the two-edition candidate. The following tables record earlier controls.
+
 Run with Node.js 24 from the repository root. No npm install is required. Run `npm run check` for regressions and `npm run test:simulation` for the longer scenarios.
 
 | Command | Scope | Local result |
@@ -287,3 +289,24 @@ Run `npm run test:large-host`. The natural approaches in `tests/large/trial-rout
 Run `npm run test:large-browser` with Chrome. The original tick-674 recovery trial runs first. The additional driver opens independent profiles at 1360 × 940 and 390 × 844. It checks both seat assignments at 63 and 64 on both axes, with additional zoom checks. The browser receives mouse, emulated touch and keyboard events. Look for `F1_MOVE` pairs with matching four-tick paths, `F1_SLOT` summaries and `F1_COMPLETE`. The host drives fixed ticks. Use real devices separately for physical network and touch testing.
 
 Run `npm run replay:large-host` for the four historical layouts. Each `F1_PARITY` line verifies a group of 32 rows against F05-F run 51563710223. The digest covers ordered JSON including seed, seat assignment, checkpoint hash and all counters. The original replay used directions. The goal tests above exercise the additional input path.
+
+## F05-G · Playable geography
+
+Use Node 24 from a fresh checkout. No dependency installation is required. [Standard](standard.md) documents the sample route, two invitations, save boundaries and rollback. For the pinned prior engines, use the refs and paths in [.github/workflows/test.yml](../.github/workflows/test.yml).
+
+| Command | Required observation |
+| --- | --- |
+| `node build.mjs --check` and `npm run check` | Exact Classic bytes, historical suites, then the rebuilt Standard suite including the 500 KiB check |
+| `npm run test:standard` | Repeat just the new checks. Require 72 G2_START rows, 84 G3_BOUNDS frames, three G4_ROUTE rows, four interrupted scenarios and a G6_ROOM reunion |
+| `npm run browser:standard` | Desktop and phone-sized Chrome, offline play, two copies before and after process restart, fallback, Sun Spire import, two independent browser profiles, dropped reply and disk restart |
+| `npm run browser` | Includes Standard, Classic, hosted Frontier, F.1 controls and historical IndexedDB quota experiments |
+| `npm run test:simulation` and `npm run terrain` | Combat, autonomous play, succession, long simulation, terrain and navigation |
+| `node tests/civilizations.mjs observed.json` then `cmp docs/civilizations.json observed.json` | Exact 48-world record |
+| `npm run civ:extended`, `npm run profile`, `npm run background` | Migration, matched-roster comparison, old room profile and 128 frozen paired replays |
+| `npm run profile:standard` | Three seeds per solo roster and size, paired loopback HTTP with 10/25/100 ms p95/p99/deadline budgets |
+| `node --expose-gc tests/large/retention.mjs --standard` | Extended check outside routine CI. Two thousand disk rotations, two seats reconnecting, bounded queues and exact restart |
+| `./desktop/verify-editions.ps1` after building both files | On a disposable Windows account, extract each edition twice and compare every file after each launch |
+
+Run the browser and performance commands separately. Retain failed attempts. Browser frame measurements time the requestAnimationFrame callbacks, including light frames. They exclude display scanout. Solo profile samples are in milliseconds. Combat samples contain visible effects. Save measures a verified in-memory writer. Two-seat processing sums synchronous capture, request handling and the shared step. The client view and request headers are measured separately. The paired rate uses a 10 Hz model. These are synthetic loads, independent of physical LAN latency.
+
+Recreate the portable seed-1 example at an unused path with `node --input-type=module -e "import {visit} from './tests/standard/spire.mjs'; await visit('Sun-Spire-3073.wob.json')"`. The generator checks the original digest and compares the last ten tiles with and without attack input. Import it from the title screen and choose Sun Spire in the atlas. The recorded traveller is returning from North Pass.

@@ -1,6 +1,10 @@
 # Candidate milestones
 
-[F05-E.2](checkpoints.md#a-verified-save-with-pending-cleanup) is under review on [ci/wob-f05-e2-checkpoint-cleanup](https://github.com/Bazli211/World-of-Browser/tree/ci/wob-f05-e2-checkpoint-cleanup). It starts from [E.1](https://github.com/Bazli211/World-of-Browser/commit/e9d3d4fc27504ec897e8e5620ad99cd70acb6524). Keep main at [0.5.2 RC2](https://github.com/Bazli211/World-of-Browser/commit/f77cda2762687042c23c62124e7ca920f21c0cce) until the owner approves promotion. Use Node 24, the four pinned trees and the [verification commands](verification.md). Run the offline game from index.html. Export before changing builds. Stop hosted rooms and copy their files too. Roll back with the prior HTML, matching host and untouched export. F05-A.1 adds automatic backups for political changes within envelope v3.
+[F05-G](standard.md) is the current review candidate. Independent acceptance and owner approval are separate gates. The earlier entries record the decision at each stage.
+
+## Earlier baseline
+
+[F05-E.2](checkpoints.md#a-verified-save-with-pending-cleanup) was reviewed on [ci/wob-f05-e2-checkpoint-cleanup](https://github.com/Bazli211/World-of-Browser/tree/ci/wob-f05-e2-checkpoint-cleanup). It starts from [E.1](https://github.com/Bazli211/World-of-Browser/commit/e9d3d4fc27504ec897e8e5620ad99cd70acb6524). Keep main at [0.5.2 RC2](https://github.com/Bazli211/World-of-Browser/commit/f77cda2762687042c23c62124e7ca920f21c0cce) until the owner approves promotion. Use Node 24, the four pinned trees and the [verification commands](verification.md). Run the offline game from index.html. Export before changing builds. Stop hosted rooms and copy their files too. Roll back with the prior HTML, matching host and untouched export. F05-A.1 adds automatic backups for political changes within envelope v3.
 
 ## F04.2 · Personal title bids and gate transitions
 
@@ -160,3 +164,21 @@ This branch is for independent review. Keep main, tags, Classic and desktop pack
 ## F05-F.1 · Multiplayer input integrity
 
 The follow-up candidate addresses trial movement from distant world pages and shortcuts for unavailable active slots. [Input verification](verification.md#f05-f1--multiplayer-input-integrity) covers both findings, historical replays and browser controls. The [rollback procedure](hosting.md#reverting-the-frontier-input-candidate) retains the original room. Independent acceptance is pending. Release approval remains a separate decision. F05-G stays deferred.
+
+## F05-G · Playable procedural geography
+
+F.1 is the accepted baseline at [6ba5abf](https://github.com/Bazli211/World-of-Browser/commit/6ba5abf75f0050e90e9d87812e5bd2ff000fb20e). [Standard](standard.md) is a separate browser build on the candidate branch. Keep main and F.1 available unchanged.
+
+| Stage | Review surface |
+| --- | --- |
+| G0 | Reproduce the prototype, freeze Classic bytes and run both suites |
+| G1 | Reject malformed edition switches and dependency cycles |
+| G2 | Create fresh level-one worlds with a roaming, reclaimable second character |
+| G3 | Render only the camera window and check pointer bounds |
+| G4 | Track personal visits, crossings and stalls separately |
+| G5 | Restore the correct copy, with verified saves and independent exports |
+| G6 | Add local signs and training to the shared room, preserve Frontier |
+| G7 | Check both Windows launchers and measure roster, traffic and memory costs |
+| G8 | Repeat historical controls and submit evidence for independent acceptance |
+
+The 256-square default is provisional. Playtest encounter spacing and reasons to explore before changing density. Classic keeps its 200 KiB limit. Standard targets 500 KiB. Expanded remains a 1–2 MiB proposal. Pack installation for generated worlds, forge migration, rune reinforcement and Runescript remain future work. No release or promotion is implied.

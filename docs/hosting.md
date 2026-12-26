@@ -1,5 +1,7 @@
 # Optional two-player hosting
 
+For level-one Rowan and Mira use the [Standard room instructions](standard.md#private-play). Keep a separate room directory for each edition. The Frontier demonstration uses the older protocol.
+
 The standalone HTML stays offline. To try the prototype on a single computer, use Node.js 24 and run the following from the repository root.
 
 ```sh

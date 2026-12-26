@@ -4,7 +4,13 @@
 
 A lightweight, offline-first sandbox RPG. Start a second hero in the same world and your first can keep fighting, gain levels and become the ruler you have to beat.
 
-## Try the scrolling map
+## Standard preview · A journey to Sun Spire
+
+Build with Node 24 using `npm run build:standard`. Open **Standard.html** offline and choose seed 1. Press **M → Basin → Travel**, then **M → Sun Spire → Walk**. Watch the atlas for your roaming companion. For shared play use `npm run host:standard` in a private terminal. [Play, save and recover a Standard world](docs/standard.md).
+
+Classic stays in **index.html**. Existing Classic saves and installable packs belong there. Both files work independently. This is a candidate for review.
+
+## Try the scrolling map in Classic
 
 Use **Z** or the scale button to change zoom. For a longer trip, download [reedwater.json](content/packs/reedwater.json), open **M → Import or update a pack**, and travel to Reedwater from the Vale. Follow the central road east over the bridge. Click or tap an enemy to hunt. See [the full route and test notes](docs/roadmap.md). This optional map is for offline play.
 
