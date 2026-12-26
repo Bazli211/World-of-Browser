@@ -72,6 +72,17 @@ jobs:
         run: npm run browser
       - name: Exercise hosted Chrome over a private IPv4 address
         run: node tests/host-browser.mjs --lan-test
+      - name: Package tested standalone editions
+        uses: actions/upload-artifact@v4
+        with:
+          name: World-of-Browser-Offline
+          path: |
+            index.html
+            Standard.html
+            RELEASE-NOTES.md
+            LICENSE
+          if-no-files-found: error
+          retention-days: 14
   windows:
     runs-on: windows-2022
     timeout-minutes: 8
@@ -121,6 +132,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: World-of-Browser-Windows
+          if-no-files-found: error
           path: |
             desktop/out/World-of-Browser.exe
             desktop/out/World-of-Browser-Standard.exe

@@ -1,6 +1,14 @@
 # Candidate milestones
 
-[F05-G](standard.md) is the current review candidate. Independent acceptance and owner approval are separate gates. The earlier entries record the decision at each stage.
+## v0.6.0-rc.1 · Release review
+
+The F05 foundation passed independent review through [G.1](https://github.com/Bazli211/World-of-Browser/commit/c9b6c743a141d23d8993fa4908b58e261f19c551). The candidate packages the accepted Classic and Standard games, their Windows launchers and optional private hosting. [Release notes](../RELEASE-NOTES.md) cover which edition to open and how to protect older saves. Owner approval is still required for publication.
+
+**G.1 closed WOB-F05-G-REV-01.** A guest taking over a traveller now ends that expedition on the hosted copy before the first checkpoint. Verified rooms from G are repaired once on startup. The review covered 24 abrupt process terminations, 72 reconnections and 12 guest identity and protocol cases. See [room recovery](standard.md#taking-over-a-traveller).
+
+**Proposed follow-ups.** G.2 will measure where travellers encounter creatures before changing their distribution. F05.1 will address Soul Rune reinforcement and forge migration. Keep these gameplay changes separate from release verification.
+
+The entries below describe earlier milestones at the time they were tested.
 
 ## Earlier baseline
 
