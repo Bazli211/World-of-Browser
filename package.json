@@ -25,7 +25,7 @@
     "civilizations": "node tests/civilizations.mjs",
     "civ:extended": "node tests/civ-legacy.mjs && node tests/civ-upgrade.mjs && node tests/pinned.mjs && node tests/rollback.mjs && node tests/civ-stress.mjs && node tests/civ-performance.mjs",
     "matchups": "node tests/matchups.mjs",
-    "browser:standard": "npm run build:standard && node tests/standard/browser.mjs",
+    "browser:standard": "npm run build:standard && node tests/standard/browser.mjs && node tests/standard/together.mjs",
     "browser": "npm run browser:standard && node tests/browser.mjs && node tests/host-browser.mjs && npm run test:large-browser && npm run persistence:browser",
     "test:large-browser": "node tests/large/browser.mjs && node tests/large/input-browser.mjs",
     "persistence:browser": "node tests/persistence/browser.mjs",

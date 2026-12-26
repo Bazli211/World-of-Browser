@@ -5,6 +5,7 @@ import {randomBytes,createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {ensure} from '../../src/regions.ts'
 export const protocol='wob-coop-3'
+export const standardProtocol='wob-coop-4'
 const hash=createHash('sha256').update('Classic/E2:wob-generated-1:basin-2:rules-1:wire-1')
 for(const path of ['base','skills','packs/ember','packs/moonrise','packs/wayfarer'])
   hash.update(readFileSync(new URL('../../content/'+path+'.json',import.meta.url)))
@@ -19,7 +20,9 @@ export function bindings(w){
   return ids
 }
 export class Room {
-  constructor(w,id=nonce()){
+  constructor(w,id=nonce(),standard=false){
+    this.standard=standard
+    this.protocol=standard?standardProtocol:protocol
     this.w=w
     this.lives=new Map(w.regions.map(r=>[r.id,r.beasts.map(()=>1)]))
     this.id=id
@@ -29,7 +32,7 @@ export class Room {
   }
   exchange(s,m,now=performance.now()){
     requireThat(this.seats.includes(s),403,'Expired invitation')
-    requireThat(m?.protocol===protocol&&m.manifest===manifest,409,'Incompatible content. Reload or update both clients.')
+    requireThat(m?.protocol===this.protocol&&m.manifest===manifest,409,'Incompatible content. Reload or update both clients.')
     if('join' in m){
       requireThat(exact(m,'protocol manifest join')&&typeof m.join==='string')
       if(s.gen&&now-s.last<2500&&m.join!==s.control&&m.join!==s.offer){
@@ -38,7 +41,7 @@ export class Room {
       }
       Object.assign(s,{last:now,control:nonce(),offer:null,gen:s.gen+1,ctx:s.ctx+1,held:null,
         sample:0,base:null,pending:null,parts:null,events:[],cursor:0})
-      s.binding=[protocol,manifest,this.id,this.epoch,s.id,s.gen].join('/')
+      s.binding=[this.protocol,manifest,this.id,this.epoch,s.id,s.gen].join('/')
       return {binding:s.binding,control:s.control,id:s.id,ack:s.ack,waiting:!!s.head,tick:this.w.tick,durable:this.durable}
     }
     requireThat(s.gen&&m.binding===s.binding&&m.control===s.control,403,'Controller replaced. Rejoin explicitly.')

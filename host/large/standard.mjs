@@ -11,7 +11,7 @@ export function sharedGame(seed=21,size=256){
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const {WOB_SEED='21',WOB_SIZE='256'}=process.env
-  main(()=>sharedGame(Number(WOB_SEED),Number(WOB_SIZE)),'.wob-standard').catch(e=>{
+  main(()=>sharedGame(Number(WOB_SEED),Number(WOB_SIZE)),'.wob-standard',true).catch(e=>{
     console.error(e.message);process.exitCode=1
   })
 }

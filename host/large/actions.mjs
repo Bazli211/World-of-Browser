@@ -1,3 +1,4 @@
+import {signpost} from '../../src/frontier.ts'
 import {command,tick,region} from '../../src/engine.ts'
 import {duelFor,ring} from '../../src/arena.ts'
 import {gates} from '../../src/regions.ts'
@@ -132,6 +133,7 @@ export function transact(room,now){
       s.head=null
     }
     const h=w.heroes[s.id-1],d=duelFor(w,h)
+    if(room.standard&&!d)signpost(region(w,h),h,i===1)
     if(prior[i]!==context(w,h)){
       s.ctx++
       s.held=s.base=s.pending=s.parts=null

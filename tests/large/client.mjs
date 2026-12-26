@@ -1,7 +1,7 @@
-import {protocol,manifest} from '../../host/large/room.mjs'
+import {manifest} from '../../host/large/room.mjs'
 import {apply} from '../../host/large/wire.mjs'
 export function client(room,i,now=0,join=''){
-  const s=room.seats[i]
+  const s=room.seats[i],protocol=room.protocol
   const {binding,control}=room.exchange(s,{protocol,manifest,join},now)
   if(!binding)throw Error('Conflict')
   let state

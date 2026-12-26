@@ -1,5 +1,5 @@
 import {region,maxHP,ready} from '../../src/engine.ts'
-import {gates,spec,tile} from '../../src/regions.ts'
+import {gates,spec,tile,ground,open,reachable} from '../../src/regions.ts'
 import {duelFor,ring} from '../../src/arena.ts'
 import {creature} from '../../src/extensions.ts'
 import {nodes,eligible} from '../../src/skills.ts'
@@ -23,9 +23,10 @@ export function project(room,s){
   const entities={},pages={},self=structuredClone({
     id:h.id,level:h.level,xp:h.xp,kills:h.kills,points:h.points,gold:h.gold,ore:h.ore,potions:h.potions,
     mastery:h.mastery,build:h.build,burst:h.burst,cooldown:h.cooldown,guard:h.guard,power:h.power,
-    known:h.notes?.known??[],contract:h.contract,trial:!d&&ready(w,h)&&w.crowns[h.faction]!==h.id&&!w.duels.some(q=>q.faction===h.faction),
+    known:room.standard?[]:h.notes?.known??[],contract:h.contract,trial:!d&&ready(w,h)&&w.crowns[h.faction]!==h.id&&!w.duels.some(q=>q.faction===h.faction),
     learn:d?[]:nodes(w).filter(n=>eligible(h,n)&&n.costs[h.build.ranks[n.id]??0]<=h.points).map(n=>n.id)
   })
+  if(room.standard)self.path=h.path||''
   const view={ctx:s.ctx,entities,pages,self,crowns:[...w.crowns]}
   if(d){
     view.area={id:'arena/'+d.faction,name:'Crown trial',width:ring.width,height:ring.height,arena:true}
@@ -41,6 +42,12 @@ export function project(room,s){
   for(const b of r.beasts)if(!b.spawn&&near(b)){
     const c=creature(w,r,b)
     entities['b'+b.id]={...point(b),hp:b.hp,cap:c.hp,name:c.name,glyph:c.glyph,life:room.lives.get(r.id)[b.id]}
+  }
+  if(room.standard){
+    view.signs=(ground(r)?.sites??[]).filter(site=>site.kind!=='gate'&&near(site)).map(site=>({
+      ...point(site),name:site.name,visited:!!h.notes?.visited.includes(site.id),
+      closed:!open(r,site)||!reachable(r,site,h)
+    }))
   }
   view.gates=gates(w.regions,r.id).filter(near).map(g=>({...point(g),to:g.to}))
   view.shots=r.bolts.map(b=>b.path[0]).filter(near).map(point)

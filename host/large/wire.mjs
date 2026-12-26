@@ -48,6 +48,11 @@ function validate(v,id){
   }
   if(area.arena)check(keys(entities).length===2&&!v.gates&&!v.fields&&area.width===15&&area.height===9)
   for(const list of [v.shots,...(area.arena?[]:[v.gates,v.fields])])check(list.every(q=>visible(area,h,q)))
+  if(v.signs!==undefined){
+    check(!area.arena&&Array.isArray(v.signs)&&v.signs.length<=64)
+    for(const p of v.signs)check(visible(area,h,p)&&typeof p.name==='string'&&p.name.length<=80&&
+      typeof p.visited==='boolean'&&typeof p.closed==='boolean')
+  }
   check(self.build.slots.length===4)
 }
 export function apply(state,m,binding){

@@ -3,8 +3,8 @@
 import assert from 'node:assert/strict'
 import {createContext,Script} from 'node:vm'
 import {entry} from '../../host/large/entry.mjs'
-const script=new Script(entry().split('<script>')[1].split('</script>')[0])
 export function page(room,i){
+  const script=new Script(entry(room.protocol).split('<script>')[1].split('</script>')[0])
   const seat=room.seats[i],requests=[],timers=[]
   const pen=new Proxy({},{get:()=>()=>{}})
   const nodes=new Map()

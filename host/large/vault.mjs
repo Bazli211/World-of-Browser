@@ -51,7 +51,7 @@ async function directorySync(dir){
   const d=await open(dir,'r')
   try{await d.sync()}finally{await d.close()}
 }
-export async function openVault(path,{create=frontier,restore,hook=()=>{}}={}){
+export async function openVault(path,{create=frontier,restore,hook=()=>{},standard=false,approve}={}){
   await mkdir(path,{recursive:true,mode:0o700})
   const dir=await realpath(path),release=await exclusive(dir)
   const files=[0,1].map(i=>join(dir,'generation-'+i+'.json')),temp=join(dir,'.generation.tmp')
@@ -74,8 +74,12 @@ export async function openVault(path,{create=frontier,restore,hook=()=>{}}={}){
     ensure(latest||(!damaged&&!staged),'No verified generation. Preserve this folder and restore a portable export into an empty room.')
     ensure(!restore||!latest,'Restore only into a new room directory')
     const w=latest?.w??(restore?await decode(await read(restore,FILE_LIMIT)):create())
-    compatible(w)
-    const room=new Room(w,latest?.meta.room)
+    const ids=compatible(w)
+    if(standard&&restore){
+      const seats=ids.map(id=>({id,name:w.heroes[id-1].name,level:w.heroes[id-1].level}))
+      ensure(approve&&await approve(seats),'Seat assignment cancelled')
+    }
+    const room=new Room(w,latest?.meta.room,standard)
     let generation=latest?.meta.generation??0,busy=null,queued=false,closed=false
     room.durable=latest?.meta.tick??null
     if(latest)room.notice=(damaged||staged||valid.length===1&&generation>1?'Recovery · possible rollback to ':'Restart · restored ')+w.tick

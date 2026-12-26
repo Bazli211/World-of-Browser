@@ -28,10 +28,10 @@ export function prepareFrontier(seed:number,size:number,name:string,race:number,
   return {stage,finish(){stage.commit();return w}}
 }
 
-// Called only by the solo controller on a completed step. The map shows road
+// Called for controlled seats only on a completed step. The map shows road
 // signs, while the visit list requires the hero to stand on the actual tile.
-export function signpost(r:Region,h:Hero){
-  if(h.mode!=='active'||h.regionId!==r.id)return
+export function signpost(r:Region,h:Hero,guest=false){
+  if(h.mode!==(guest?'auto':'active')||h.regionId!==r.id)return
   const site=ground(r)?.sites?.find(s=>s.kind!=='gate'&&!dist(h,s))
   if(!site)return
   const notes=h.notes??={known:[],visited:[]}

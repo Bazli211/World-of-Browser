@@ -27,14 +27,14 @@ progress{width:100%;accent-color:#89e7bd;height:11px}#actions,#routes,#kit{displ
 <canvas width="560" height="336" aria-label="Local map. Click to walk or hunt, or use arrow keys."></canvas>
 <div id="actions"><button id="attack">Strike</button><button id="burst">Burst</button><button id="s0">1</button><button id="s1">2</button><button id="s2">3</button></div>
 <div id="note" aria-live="polite"></div>
-<div id="routes"></div>
+<div id="trail"></div><div id="routes"></div>
 </section>
 <aside>
 <div class="line"><h2 id="hero">Traveller</h2><small id="hp"></small></div>
 <progress id="health" aria-label="Health" max="100" value="0"></progress><div id="stats"></div>
 <div id="pad"><button data-dir="0,-1" aria-label="Up">↑</button><button data-dir="-1,0" aria-label="Left">←</button><button data-dir="0,1" aria-label="Down">↓</button><button data-dir="1,0" aria-label="Right">→</button></div>
 <button id="trial">Challenge ruler</button>
-<details><summary>Camp &amp; training</summary><div id="kit"></div></details>
+<div id="path"></div><details><summary>Camp &amp; training</summary><div id="kit"></div></details>
 </aside></main></fieldset>
 <footer>@ You &nbsp; + Traveller &nbsp; ◇ Gate &nbsp; E Howler &nbsp; · Trail<br>Walk with arrows or WASD. Hold Space to strike. B casts Burst. Select a creature to hunt. Gate buttons walk to nearby crossings.</footer>
 <script>/*client*/</script></html>

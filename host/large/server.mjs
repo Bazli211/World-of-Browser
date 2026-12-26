@@ -21,7 +21,7 @@ function accepts(value=''){
   requireThat((q.identity??(q['*']===0?0:1))>0,406,'Use gzip or identity')
   return false
 }
-export function serve(room,{lan,address='127.0.0.1',tls,html=entry()}={}){
+export function serve(room,{lan,address='127.0.0.1',tls,html=entry(room.protocol)}={}){
   requireThat(isIPv4(address)&&(lan?.address===address||tls||address==='127.0.0.1'))
   const server=tls?https.createServer(tls):http.createServer()
   server.requestTimeout=5000
@@ -70,7 +70,7 @@ export function serve(room,{lan,address='127.0.0.1',tls,html=entry()}={}){
   return server
 }
 
-export async function main(create,folder='.wob-large'){
+export async function main(create,folder='.wob-large',standard=false){
   const args=process.argv.slice(2),env=process.env
   requireThat(!args.length||args.length===2&&args[0]==='--lan-test'&&!!args[1],400,'Use --lan-test <private IPv4>')
   const lan=args.length?selectLan(args[1]):null
@@ -79,7 +79,17 @@ export async function main(create,folder='.wob-large'){
   const address=lan?.address||env.WOB_HOST||'127.0.0.1',port=Number(env.WOB_PORT||8787)
   requireThat(Number.isInteger(port)&&port>0&&port<=65535)
   requireThat(process.stdout.isTTY,400,'Run in a private terminal for invitation links.')
-  const vault=await openVault(env.WOB_ROOM||folder,{create,restore:env.WOB_RESTORE})
+  async function approve(seats){
+    const cli=createInterface({input:process.stdin,output:process.stdout})
+    try{
+      for(const [i,s] of seats.entries())console.log(i?'Guest':'Host',s.id,s.name,'level',s.level)
+      return await new Promise(resolve=>{
+        cli.once('close',()=>resolve(false))
+        cli.question('Allow these seats to control this copy? Type YES to continue. ',v=>resolve(v==='YES'))
+      })
+    }finally{cli.close()}
+  }
+  const vault=await openVault(env.WOB_ROOM||folder,{create,restore:env.WOB_RESTORE,standard,approve})
   const {room}=vault
   const server=serve(room,{address,tls,lan})
   server.listen(port,address,()=>{

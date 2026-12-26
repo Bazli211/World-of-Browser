@@ -50,6 +50,7 @@ function draw(){
       paint({x,y},bg,wall?'#548470':water?'#5caecc':road?'#928268':'#38554b',c==='.'?'·':c)
     }
   for(const f of v.fields??[])paint(f,'#684031','#ffbc78','*')
+  for(const p of v.signs??[])paint(p,null,p.closed?"#ef9385":"#fcd382",p.closed?"×":p.visited?"✓":"◆")
   for(const g of v.gates??[])paint(g,'#214b50','#99eefe','◇')
   for(const [k,a] of Object.entries(v.entities))if(a!==h)paint(a,null,k[0]==='h'?'#dfc491':'#ff9586',a.glyph||'+')
   for(const q of v.shots)paint(q,null,'#fff4a1','•')
@@ -101,10 +102,13 @@ function render(next){
   }
   const routes=(v.gates??[]).map(g=>['To '+g.to.split(':').at(-1),g.to])
   for(const [id,o] of Object.entries(v.entities))if(o.glyph==='E')routes.push(['Hunt '+o.name,{prey:+id.slice(1),life:o.life}])
+  for(const p of v.signs??[])if(!p.closed)routes.push([(p.visited?'✓ ':'Walk to ')+p.name,{goal:{x:p.x,y:p.y}}])
+  text('trail',(v.signs??[]).filter(p=>p.closed).map(p=>p.name+' closed').join(' · '))
+  text('path',a.path?'Mastery · '+a.path:'')
   if(json(routes)!==lastRoutes){lastRoutes=json(routes);buttons('routes',routes,to=>goal=typeof to==='string'?{travel:to}:to)}
   const kit=['guard','power','drink','buy','sell','forge','contract'].map(x=>[x,x]).concat(a.learn.map(n=>['Learn '+n.split(':').at(-1),'learn:'+n]))
   if(!v.area.arena){
-    if(a.level>=3&&a.mastery>=12)kit.push(['Fury path','fury'],['Ward path','ward'])
+    if(!a.path&&a.level>=3&&a.mastery>=12)kit.push(['Fury path','fury'],['Ward path','ward'])
     for(const id of Object.keys(a.build.ranks)){
       const targets=slotKinds[id]==='passive'?[3]:[0,1,2]
       for(const i of targets)if(a.build.slots[i]!==id)
