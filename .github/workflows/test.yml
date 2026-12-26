@@ -205,3 +205,5 @@ jobs:
           persist-credentials: false
       - name: Reproduce 51 mixed-input stops against G.2.1
         run: WOB_G21=.g21 node tests/encounters/transitions.mjs --control
+      - name: Require all 51 walks to return on the candidate
+        run: node tests/encounters/transitions.mjs

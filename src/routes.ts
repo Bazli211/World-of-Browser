@@ -156,10 +156,10 @@ export function routes(width:number,height:number,page:Source,base?:{edges:Uint1
   // A live blocker can split the next page immediately beyond a seam.
   // Share immutable faces, replacing just the affected pages in a short-lived
   // copy. Never publish occupancies as closures or cache paths through them.
-  function avoid(from:XY,to:XY,points:XY[]):XY|undefined{
+  function avoid(from:XY,to:XY,points:XY[],road:'horizontal'|'vertical'):XY|undefined{
     const overlay=routes(width,height,page,{edges:faces,walls:closed})
     overlay.restrict([...Array.from(closed,k=>({x:k%width,y:Math.floor(k/width)})),...points])
-    return overlay.step(from,to,undefined,'vertical')
+    return overlay.step(from,to,undefined,road)
   }
   return {observe,step,avoid,stats,connected,restrict,
     get revision(){return revision},get restricted(){return closed.size>0},
