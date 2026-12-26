@@ -107,17 +107,24 @@ function worlds(){
       btn('import','Import a copy')+'</div>',false)
   })
 }
+let generation:AbortController|undefined
 function begin(name:string){
   const seed=Number((el('seed') as HTMLInputElement).value)
   const size=Number((el('size') as HTMLSelectElement).value)
   runBook(async()=>{
-    el('error').textContent='Drawing Basin…'
-    const fresh=await book.create(seed,size,name,race,affinity,s=>el('error').textContent=s)
-    el('error').textContent=''
-    if(fresh)start(fresh)
+    const controller=generation=new AbortController()
+    el('stopDrawing').hidden=false
+    try{
+      const fresh=await book.create(seed,size,name,race,affinity,s=>el('error').textContent=s,controller.signal)
+      if(fresh)start(fresh)
+    }finally{
+      generation=undefined
+      el('stopDrawing').hidden=true;el('error').textContent=''
+    }
   })
 }
 function bookAction(id:string){
+  if(id==='stopDrawing'){generation?.abort();return true}
   if(book.busy)return true
   if(id==='worlds'){worlds();return true}
   if(id.startsWith('world-')){
@@ -178,7 +185,7 @@ function showTitle(creating=false){
       '<p id="error" class="error" role="alert"></p><button class="primary" type="submit">'+(shifted?'Switch hero':'Enter the Vale')+' '+pic('arrow')+'</button></form>'+
 /* #standard
       '<div class="sub">'+(shifted?btn('cancel','Cancel switch','link'):btn('worlds','Saved worlds','link')+' · '+btn('import','Import copy','link'))+'</div>'+
-      (shifted?'':'<small>Standard · Classic rules · M opens travel</small>')
+      (shifted?'':'<small>Standard · M opens travel · One roaming hero uses a second slot.</small><button type="button" hidden id="stopDrawing" data-act="stopDrawing">Cancel creation</button>')
 #classic */
       '<div class="sub">'+(shifted?btn('cancel','Cancel switch','link'):cached?btn('back','Keep current world','link'):btn('import','Import save','link'))+'</div>'+recoveryLink()
 // #end

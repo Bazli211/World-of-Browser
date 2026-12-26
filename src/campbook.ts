@@ -17,14 +17,16 @@ export function campbook(status:(s:string)=>void){
     await ready
     return db?await db.list():[]
   }
-  async function activate(raw:string,ask:boolean){
+  async function activate(raw:string,ask:boolean,signal?:AbortSignal){
     await ready
-    const draft=db?.writable?await db.preview(raw):undefined
-    const world=draft?.world??await decode(raw)
+    const draft=db?.writable?await db.preview(raw,{signal}):undefined
+    const world=draft?.world??await decode(raw,{signal})
+    signal?.throwIfAborted()
     if(ask&&!confirm('Open a separate copy of '+player(world).name+' at tick '+world.tick+'? Your existing worlds are kept. Other roaming heroes, including a former guest, act autonomously.'))return
     let next:Writer|undefined
     if(draft){
       try{next=await draft.confirm()}catch{
+        signal?.throwIfAborted()
         if(!confirm('Local checkpoint unavailable. Play in memory and keep progress by exporting a file?'))return
       }
       if(next)ensure(next.selected,'Another tab selected a different world. Open the saved copy from Worlds.')
@@ -50,10 +52,13 @@ export function campbook(status:(s:string)=>void){
     writer=next;failed=false
     return next.world
   }
-  async function create(seed:number,size:number,name:string,race:number,element:number,progress:(s:string)=>void){
+  async function create(seed:number,size:number,name:string,race:number,element:number,progress:(s:string)=>void,signal?:AbortSignal){
+    progress("Drawing Basin…")
+    if(signal?.aborted)return
     const {stage,finish}=prepareFrontier(seed,size,name,race,element)
     let last=performance.now()
     while(!stage.slice()){
+      if(signal?.aborted)return
       if(performance.now()-last>8){
         progress(stage.status)
         await new Promise(resolve=>setTimeout(resolve,0))
@@ -61,7 +66,9 @@ export function campbook(status:(s:string)=>void){
       }
     }
     progress('Verifying your first checkpoint…')
-    return activate(await encode(finish()),false)
+    if(signal?.aborted)return
+    try{return await activate(await encode(finish()),false,signal)}
+    catch(e){if(!signal?.aborted)throw e}
   }
   async function load(file:File){
     ensure(file.size<=FILE_LIMIT,'That file exceeds the portable save limit.')

@@ -9,6 +9,7 @@ import moon from '../content/packs/moonrise.json' with { type: 'json' }
 import way from '../content/packs/wayfarer.json' with { type: 'json' }
 
 export function prepareFrontier(seed:number,size:number,name:string,race:number,affinity:number,shared=false){
+  ensure([128,256,1000].includes(size),'Choose a supported Basin size.')
   const plan=landscape(seed,size,size),pack=structuredClone(bundled)
   pack.id='wob.frontier'
   pack.region={id:plan.id,name:'Basin',biome:'forest',capacity:16,width:40,height:20,
