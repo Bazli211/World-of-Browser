@@ -164,7 +164,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        first: [1, 101, 201, 401]
+        first: [1, 101, 201, 401, 501]
         group: [core, sites, large]
     steps:
       - uses: actions/checkout@v4

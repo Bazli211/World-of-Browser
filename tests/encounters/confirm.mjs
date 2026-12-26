@@ -10,7 +10,7 @@ import {routes} from './survey.mjs'
 import {summary,evaluate} from './score.mjs'
 const run=promisify(execFile)
 const [first,group,folder='cohort']=process.argv.slice(2)
-assert([1,101,201,401].includes(+first))
+assert([1,101,201,401,501].includes(+first))
 assert(['core','sites','large'].includes(group))
 const select=name=>name==='large'?'large':['default','other','walk','late','later'].includes(name)?'core':'sites'
 const list=Object.keys(routes).filter(name=>select(name)===group)

@@ -72,3 +72,31 @@ test('Both human seats take ordinary routes across the river and back',async()=>
   assert(done.every(Boolean))
   assert(!w.heroes[0].falls&&!w.heroes[3].falls)
 })
+
+test('A blocked seam on a peaceful North Bridge detour does not become a saved roadblock',async()=>{
+  const w=fresh(e,122,256),r=w.regions[1],h=e.player(w),index=e.ground(r),watch=e.trailWatch()
+  const names=['bridge-0','pass-0','hollow','spire']
+  const targets=names.map(name=>index.sites.find(s=>s.id.endsWith(':'+name)))
+  const revision=index.router.revision
+  let entered=false,returned=false,close=0,copy
+  while(w.tick<4000){
+    const cmd=!entered?{travel:r.id}:targets.length?{goal:targets[0]}:{travel:w.regions[0].id}
+    const fx=e.tick(w,cmd)
+    if(copy)assert.deepEqual(e.tick(copy,cmd),fx)
+    if(h.regionId!==r.id){
+      if(entered){returned=true;break}
+      continue
+    }
+    entered=true
+    if(e.live(r,h,2).length){
+      close++
+      if(!copy)copy=await e.decode(await e.encode(w))
+    }
+    if(cmd.goal&&!e.dist(h,cmd.goal)){targets.shift();watch.reset()}
+    else assert(!watch.observe(w,cmd.goal,cmd.travel))
+  }
+  assert(returned&&close&&!targets.length&&!h.kills&&!h.falls)
+  assert.equal(index.router.revision,revision)
+  assert.equal(r.roadblocks,undefined)
+  assert.equal(await e.encode(w),await e.encode(copy))
+})

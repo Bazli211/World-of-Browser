@@ -5,10 +5,10 @@ import {ensure,inside} from './regions.ts'
 import type {XY} from './regions.ts'
 
 type Source=(cx:number,cy:number)=>Uint8Array|undefined
-export function routes(width:number,height:number,page:Source){
+export function routes(width:number,height:number,page:Source,base?:{edges:Uint16Array[],walls:Set<number>}){
   const cols=Math.ceil(width/32)
-  let closed=new Set<number>(),revision=0
-  const faces:Uint16Array[]=[]
+  let closed=base?.walls??new Set<number>(),revision=0
+  const faces:Uint16Array[]=base?.edges.slice()??[]
   const dx=[1,-1,0,0],dy=[0,0,1,-1]
   const stride=[1,-1,cols,-cols]
   const pageId=(q:XY)=>(q.y>>5)*cols+(q.x>>5)
@@ -102,7 +102,7 @@ export function routes(width:number,height:number,page:Source){
     const here=vertex(id,a),there=vertex(goal,b)
     return here===there||!!distances(there)?.has(here)
   }
-  function step(from:XY,to:XY,blocked?:(q:XY)=>boolean,road=false){
+  function step(from:XY,to:XY,blocked?:(q:XY)=>boolean,road?:'horizontal'|'vertical'){
     const grid={width,height,terrain:[]}
     if(!inside(grid,from)||!inside(grid,to)||from.x===to.x&&from.y===to.y)return
     const id=pageId(from),goal=pageId(to),start=cell(from),end=cell(to)
@@ -118,7 +118,8 @@ export function routes(width:number,height:number,page:Source){
     first[start]=4;queue[0]=start
     let tail=1,other=-1
     let score=Infinity
-    const horizontal=Math.sign((to.x>>5)-(from.x>>5))
+    const vertical=road==='vertical'
+    const axis=vertical?Math.sign((to.y>>5)-(from.y>>5)):Math.sign((to.x>>5)-(from.x>>5))
     for(let k=0;k<tail;k++){
       stats.local++
       stats.peakLocal=Math.max(stats.peakLocal,k+1)
@@ -131,11 +132,11 @@ export function routes(width:number,height:number,page:Source){
         }else if(first[j]!==-1||!labels[j])continue
         if(blocked?.({x:x0+x,y:y0+y}))continue
         const dir=i===start?d:first[i]
-        // On marked walks, prefer an east/west seam toward the destination
-        // column, then align with its x. Rank only downhill exits. BFS breaks
-        // ties by shortest legal walk. Expeditions keep first-exit ordering.
+        // Keep a fixed axis for the request, independent of moving threats.
+        // Only rank downhill exits. BFS breaks ties by shortest legal walk.
+        // Unmarked expeditions retain their original first-exit ordering.
         if(exit&&road){
-          const rank=horizontal?(dx[d]===horizontal?0:1):Math.abs(x0+x-to.x)
+          const rank=axis?((vertical?dy:dx)[d]===axis?0:1):Math.abs(vertical?y0+y-to.y:x0+x-to.x)
           if(!rank)return point(dir)
           if(rank<score){other=dir;score=rank}
           continue
@@ -147,7 +148,15 @@ export function routes(width:number,height:number,page:Source){
     }
     if(other>=0)return point(other)
   }
-  return {observe,step,stats,connected,restrict,
+  // A live blocker can split the next page immediately beyond a seam.
+  // Share immutable faces, replacing just the affected pages in a short-lived
+  // copy. Never publish occupancies as closures or cache paths through them.
+  function avoid(from:XY,to:XY,points:XY[]):XY|undefined{
+    const overlay=routes(width,height,page,{edges:faces,walls:closed})
+    overlay.restrict([...Array.from(closed,k=>({x:k%width,y:Math.floor(k/width)})),...points])
+    return overlay.step(from,to,undefined,'vertical')
+  }
+  return {observe,step,avoid,stats,connected,restrict,
     get revision(){return revision},get restricted(){return closed.size>0},
     blocked:(x:number,y:number)=>closed.has(y*width+x),
     evict(){interiors.clear();fields.clear()},
