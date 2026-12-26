@@ -6,7 +6,7 @@ import {join} from 'node:path'
 import {createHash} from 'node:crypto'
 import {prepareFrontier,signpost} from '../../src/frontier.ts'
 import {player,tick,switchHero} from '../../src/engine.ts'
-import {ground,dist} from '../../src/regions.ts'
+import {ground,dist,live,tile} from '../../src/regions.ts'
 import {encode,decode} from '../../src/persistence/codec.ts'
 import {MemoryStore} from '../../src/persistence/database.ts'
 import {probe} from '../../src/persistence/vault.ts'
@@ -48,10 +48,24 @@ for(const size of [128,256,1000])test('Vale to Sun Spire and home · seed 1 · '
   }
   enter()
   const entryTick=w.tick
-  let observed=0
+  let observed=0,first=null,quiet=0,longest=0,entered
+  const crossings=[]
+  function report(){
+    if(h.regionId!==r.id)return
+    if(live(r,h,6).length){first??=w.tick;quiet=0}
+    else longest=Math.max(longest,++quiet)
+    const bridge=tile(r,h)==='='
+    if(bridge&&!entered)entered={tick:w.tick,x:h.x}
+    if(!bridge&&entered){
+      if(Math.abs(h.x-entered.x)===3)crossings.push([entered.tick,w.tick,h.y,Math.sign(h.x-entered.x)])
+      entered=undefined
+    }
+    signpost(r,h)
+  }
+  report()
   while(dist(h,target)&&w.tick<6000){
     tick(w,{goal:target,attack:true})
-    signpost(r,h)
+    report()
     if(w.heroes[3].trip)observed++
     if(w.tick===300){
       const raw=await encode(w)
@@ -65,11 +79,13 @@ for(const size of [128,256,1000])test('Vale to Sun Spire and home · seed 1 · '
   assert.equal(dist(h,target),0)
   assert.ok(h.notes.visited.includes(target.id))
   const arrival=w.tick
-  while(h.regionId!==w.regions[0].id&&w.tick<12000)tick(w,{travel:w.regions[0].id,attack:true})
+  while(h.regionId!==w.regions[0].id&&w.tick<12000){tick(w,{travel:w.regions[0].id,attack:true});report()}
   assert.equal(h.regionId,w.regions[0].id)
   const restored=await decode(await encode(w))
   assert.ok(player(restored).notes.visited.includes(target.id))
   assert.equal(h.falls,0)
+  assert.deepEqual(crossings.map(c=>c[3]),[1,-1])
+  console.log('G4_ROUTE',JSON.stringify({size,entryTick,arrival,back:w.tick,crossings,first,longest,falls:h.falls,visits:h.notes.visited,arden:w.heroes[3].notes.visited}))
   console.log({size,entryTick,arrival,back:w.tick,observed,falls:h.falls,arden:w.heroes[3].notes.visited})
 })
 test('New writers fence the old tab, preserve recovery and fork portable data',async()=>{

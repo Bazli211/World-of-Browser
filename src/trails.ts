@@ -1,6 +1,7 @@
 import { player, region } from './engine.ts'
 import type { World } from './engine.ts'
-import { dist, spec, ground, reachable } from './regions.ts'
+import type { XY } from './regions.ts'
+import { dist, spec, ground, reachable, gates, open, occupant } from './regions.ts'
 
 export function siteList(w:World,html:(s:string)=>string,btn:(act:string,label:string)=>string){
   const r=region(w),h=player(w),sites=ground(r)?.sites
@@ -16,9 +17,36 @@ export function siteList(w:World,html:(s:string)=>string,btn:(act:string,label:s
   if(!sites)return intro
   const marked=sites.filter(s=>s.kind!=='gate')
   const count=marked.filter(s=>h.notes?.visited.includes(s.id)).length
-  return intro+'<h3>Basin trails · '+count+' / '+marked.length+'</h3><p>Walk across a bridge, through a pass and on to Sun Spire. Each place you reach gets a check mark.</p>'+sites.map((s,i)=>{
+  return intro+'<h3>Basin trails · '+count+' / '+marked.length+'</h3><p>Follow a bridge and pass east to Sun Spire. A check marks a visit to the sign itself. Paths can be quiet. Hold Space to attack nearby creatures.</p>'+sites.map((s,i)=>{
     if(s.kind==='gate')return ''
-    const action=!dist(h,s)?'Here':reachable(r,s,h)?btn('trail-'+i,'Walk'):'Closed'
+    const action=!dist(h,s)?'Here':open(r,s)&&reachable(r,s,h)?btn('trail-'+i,'Walk'):'Closed'
     return '<div class="row"><div><b>'+(h.notes?.visited.includes(s.id)?'✓ ':'')+html(s.name)+'</b><small>'+html(s.kind)+' · '+s.x+', '+s.y+'</small></div>'+action+'</div>'
   }).join('')
+}
+
+// Player intentions expire with their view. Track recent distinct tiles to
+// distinguish a detour from an immobile or oscillating goal.
+export function trailWatch(){
+  let intent='',idle=0
+  const recent=new Set<number>()
+  function reset(){
+    intent='';idle=0;recent.clear()
+  }
+  function observe(w:World,goal?:XY,route?:string){
+    const r=region(w),h=player(w)
+    const target=route?gates(w.regions,r.id).find(g=>g.to===route):goal
+    if(!target||!ground(r)){reset();return}
+    const key=[h.id,h.falls,r.id,target.x,target.y].join('/')
+    if(intent!==key){reset();intent=key}
+    if(!open(r,target)||!reachable(r,target,h))return 'The route is closed. Choose a different crossing.'
+    const tile=h.y*r.width+h.x
+    if(!recent.has(tile)){
+      if(recent.size===16)recent.delete(recent.values().next().value!)
+      recent.add(tile)
+      idle=0
+    }else if(++idle>=24){
+      return occupant(r,target)?'A creature occupies the destination. Clear it or retry later.':'The trail is blocked. Try another approach.'
+    }
+  }
+  return {reset,observe}
 }

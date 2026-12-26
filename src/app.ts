@@ -19,7 +19,7 @@ import { background, paint, paintArena } from './world.ts'
 import type { Visual } from './world.ts'
 
 /* #standard
-import { siteList } from './trails.ts'
+import { siteList, trailWatch } from './trails.ts'
 import { signpost } from './frontier.ts'
 import { campbook } from './campbook.ts'
 import { ground, reachable } from './regions.ts'
@@ -88,6 +88,7 @@ function animateHero(t:number){
 const owner=()=>world?player(world):undefined
 const recoveryLink=()=>copies.length?btn('previous','Previous version saves','link'):''
 /* #standard
+const tracker=trailWatch()
 const book=campbook(message=>{
   el('saved').textContent=message
   if(modal.open&&document.getElementById('checkpoint'))el('checkpoint').textContent=message
@@ -133,7 +134,7 @@ function bookAction(id:string){
   }
   if(id.startsWith('trail-')&&world){
     const r=region(world),h=player(world),site=ground(r)?.sites?.[Number(id.slice(6))]
-    if(site&&reachable(r,site,h)&&!duelFor(world,h)){
+    if(site&&open(r,site)&&reachable(r,site,h)&&!duelFor(world,h)){
       clearInput();goal={x:site.x,y:site.y};modal.close()
       notify('Walking to '+site.name+' · Move to cancel')
     }
@@ -258,6 +259,9 @@ function status(message:string){
   else el('saved').textContent=message
 }
 function clearInput(){
+/* #standard
+  tracker.reset()
+#end */
   session?.input({})
   held.clear();next={};route=undefined;prey=undefined;goal=undefined;lag=0
 }
@@ -386,8 +390,12 @@ function advance(t:number){
   const sign=signpost(region(w),h)
   if(sign){notify('Reached '+sign.name+' · M for trails');persist()}
   if(goal&&!dist(goal,h))goal=undefined
-  if(goal&&!reachable(region(w),goal,h)){
-    goal=undefined;notify('No open route. Try another trail.')
+  if(h.falls===fall){
+    const issue=tracker.observe(w,goal,route)
+    if(issue){
+      const retry=route?'gate-'+route:'travel'
+      dialog('Walk paused','<p>'+html(issue)+'</p>'+btn(retry,route?'Retry gate':'Choose a trail','primary')+btn('close','Cancel'))
+    }
   }
 #classic */
   if(goal&&dist(goal,h)===0)goal=undefined
