@@ -1,5 +1,5 @@
 import {prepareFrontier,signpost} from '../../src/frontier.ts'
-import {ground,dist} from '../../src/regions.ts'
+import {ground,dist,nextStep,occupant} from '../../src/regions.ts'
 import {tick,player} from '../../src/engine.ts'
 import {encode,decode} from '../../src/persistence/codec.ts'
 import {writeFileSync} from 'node:fs'
@@ -13,6 +13,14 @@ export async function visit(file){
   for(let i=1;i<=3093;i++){
     const h=player(w),r=w.regions[1],target=ground(r).sites.find(s=>s.name==='Sun Spire')
     const input=h.regionId!==r.id?{travel:r.id}:{goal:target,attack:true}
+    // Recreate RC1's local steering decisions up to the portable fixture.
+    // Pin every byte, then exercise current goal steering after import.
+    if(!ref&&input.goal&&h.move<=i){
+      const q=nextStep(r,h,target,v=>!!occupant(r,v))
+      assert(q)
+      input.dx=q.x-h.x
+      input.dy=q.y-h.y
+    }
     if(ref){
       // The visitor only presses Walk to reach the spire. No combat input is necessary.
       tick(ref,{goal:target})

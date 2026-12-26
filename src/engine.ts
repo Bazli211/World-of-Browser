@@ -631,7 +631,7 @@ function monster(w:World,r:Region,b:Beast,fx:Effect[],actors:Hero[]) {
   else{
     const options=neighbours(r,b)
     step=options[random(r,options.length)]
-    if(r.ranges)step=roam(r,b,options,step) // @basin
+    if(r.ranges)step=roam(r,b,options,step,w.heroes) // @basin
   }
   if(step&&dist(step,camp(r,0))>1&&dist(step,camp(r,1))>1 &&
      !occupant(r,step,b))move(b,step)
