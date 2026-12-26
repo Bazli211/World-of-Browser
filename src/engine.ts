@@ -121,7 +121,7 @@ function spawn(w:World,r:Region,b:Beast,first=false){
     !w.heroes.some(h=>h.regionId===r.id&&h.mode!=='dormant'&&dist(v,h)<gap)&&
     !occupant(r,v,b,gap>1?1:0)
   if(index&&p&&!free(p,1))p=undefined
-  if(!first&&r.ranges)p=returnSite(r,b,free) // @basin
+  if(!first&&r.ranges)p=returnSite(r,b,free,w.heroes) // @basin
   else // @basin
   for(let n=0;!p&&n<100;n++){
     const v={x:1+random(r,r.width-2),y:1+random(r,r.height-2)}
