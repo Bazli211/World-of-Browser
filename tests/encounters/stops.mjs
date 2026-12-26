@@ -65,12 +65,19 @@ export function road(e,w){
 }
 if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
   assert(process.env.WOB_G2,'Set WOB_G2 to the 86e7e28 checkout')
-  const e=await modules(process.env.WOB_G2)
+  const e=await modules(process.env.WOB_G2),now=await modules()
   for(const [seed,size,site,tick] of cases){
     const w=fresh(e,seed,size),report=follow(e,w,site,seed!==17)
     assert(report.warning&&report.tick===tick&&!report.falls)
     if(seed===207)assert.equal(await e.encode(w),saved('return-803'))
     console.log('G21_STOP',seed,size,site,report)
+    // Transfer the exact stopped state, including the live pursuit.
+    const raw=await e.encode(w),copy=await now.decode(raw)
+    assert.equal(await now.encode(copy),raw)
+    const result=follow(now,copy,site,seed!==17)
+    console.log('G21_RESCUE',seed,site,size,result)
+    assert(result.home&&!result.falls&&!result.warning)
+    if(seed===17)assert.equal(result.kills,0)
   }
   const again=follow(e,await e.decode(saved('return-803')),'hollow',true)
   assert(again.warning&&again.tick===828)
