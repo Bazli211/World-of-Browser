@@ -28,3 +28,21 @@ test('Switching attack alone cannot change any of the 27 opening directions',asy
   assert.equal(ready,27)
   assert.equal(tiles.size,28)
 })
+
+test('Both return strategies respect an occupied next tile with either button state',async()=>{
+  const w=await e.decode(sample('east-11')),h=e.player(w),r=w.regions[1]
+  for(let i=0;i<12;i++)e.tick(w,{dx:1})
+  const travel=w.regions[0].id,next={...w,tick:h.move}
+  const beast=r.beasts[0],original={x:beast.x,y:beast.y}
+  for(const level of [1,2,12]){
+    const hero={...h,level}
+    const p=steer(next,r,hero,{travel})
+    assert.equal(Math.abs(p.dx)+Math.abs(p.dy),1)
+    Object.assign(beast,{x:h.x+p.dx,y:h.y+p.dy})
+    const a=steer(next,r,hero,{travel,attack:true}),b=steer(next,r,hero,{travel,attack:false})
+    assert.deepEqual(a,{...b,attack:true})
+    assert.equal(b.attack,false)
+    assert.notDeepEqual([a.dx,a.dy],[p.dx,p.dy])
+    Object.assign(beast,original)
+  }
+})

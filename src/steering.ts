@@ -15,10 +15,14 @@ export function steer(w:World,r:Region,h:Hero,a:Action){
   // A first-level traveller returning to the gate takes the north/south
   // approach, away from the southern bottleneck. A promotion can happen
   // just once. Pressing and releasing attack can never toggle this choice.
-  const axis=a.travel&&h.level===1?'vertical':'horizontal'
-  // Apply the same preference to the temporary live-occupancy overlay.
-  const near=r.beasts.filter(b=>!b.spawn&&dist(h,b)&&dist(h,b)<=2&&dist(b,to))
-  const q=near.length?router.avoid(h,to,near,axis):
+  const cautious=h.level===1
+  const axis=a.travel&&cautious?'vertical':'horizontal'
+  // Give starters extra room around a pursuit. Once trained, follow the
+  // selected crossing around immediate occupants without redrawing the
+  // whole approach for every beast two tiles away. Neither may walk
+  // through an occupied tile, even when that tile is the destination.
+  const near=cautious&&r.beasts.filter(b=>!b.spawn&&dist(h,b)&&dist(h,b)<=2&&dist(b,to))
+  const q=near&&near.length?router.avoid(h,to,near,axis):
     router.step(h,to,v=>dist(v,h)<=1&&!!dist(v,to)&&!!occupant(r,v),axis)
   if(q&&occupant(r,q))return {...a,goal:undefined,travel:undefined}
   return q?{...a,dx:q.x-h.x,dy:q.y-h.y}:a
