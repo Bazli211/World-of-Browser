@@ -190,3 +190,7 @@ F.1 is the accepted baseline at [6ba5abf](https://github.com/Bazli211/World-of-B
 | G8 | Repeat historical controls and submit evidence for independent acceptance |
 
 The 256-square default is provisional. Playtest encounter spacing and reasons to explore before changing density. Classic keeps its 200 KiB limit. Standard targets 500 KiB. Expanded remains a 1–2 MiB proposal. Pack installation for generated worlds, forge migration, rune reinforcement and Runescript remain future work. No release or promotion is implied.
+
+## F05-G.2.2 · Navigation consistency
+
+The independent G.2.1 review added mixed attack schedules to the earlier fixed-input journeys. The [candidate checks](stabilization.md#navigation-consistency) cover the original reversals, live blockers, peaceful walks, portable copies, room controls and a real Chrome walk. Keep 256 as the default. Keep active hunting progression open for F05.1. Require independent acceptance before promoting a release.

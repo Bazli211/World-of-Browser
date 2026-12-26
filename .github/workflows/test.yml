@@ -158,13 +158,13 @@ jobs:
           retention-days: 14
 
   trails:
-    if: github.ref == 'refs/heads/ci/wob-f05-g21-stabilization'
+    if: github.ref == 'refs/heads/ci/wob-f05-g21-stabilization' || github.ref == 'refs/heads/ci/wob-f05-g22-navigation'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
-        first: [1, 101, 201, 401, 501, 601]
+        first: [1, 101, 201, 301, 401, 501, 601, 701]
         group: [core, sites, large]
     steps:
       - uses: actions/checkout@v4
@@ -178,7 +178,7 @@ jobs:
           ref: c6db13c0ad1b96b78ce2cff67707bb96a1cbcb1b
           path: .rc1
           persist-credentials: false
-      - name: Compare the RC1 and G.2.1 itineraries
+      - name: Compare the RC1 and G.2.2 itineraries
         run: node tests/encounters/confirm.mjs ${{ matrix.first }} ${{ matrix.group }}
       - uses: actions/upload-artifact@v4
         if: always()

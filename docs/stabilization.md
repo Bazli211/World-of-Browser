@@ -19,3 +19,31 @@ Old snapshots retain the same bytes on import. Subsequent simulation can diverge
 ## Confirmation
 
 Use Node 24. Run npm run check with WOB_RC1 pointing to c6db13c and the pinned negative control above. For each start in 1, 101, 201, 401, 501 and 601 run node tests/encounters/confirm.mjs START GROUP OUTPUT with separate directories for groups core, sites and large. WOB_RC1 defaults to .rc1. Each group uses independent processes to run both engines, emits all trips and route scores, and fails for a failed gate or a player walk warning. Keep these separate from level reporting and the 25% economic review flag. The first CI survey opened 401–424 and exposed additional temporary seam reversals and a failed second journey. Treat those and the 501–524 confirmation cohort as regressions. The second survey caught walk warnings on 404 and 407 despite eventual returns. Both now have direct tests. Use 601–624 for the new confirmation after stabilizing the peaceful approach. The CI branch runs all groups and retains the evidence even on failure.
+
+## Navigation consistency
+
+G.2.2 supersedes the G.2.1 steering rule above. On df12931, pressing Space could reverse a step even on an empty road. A seed 301 walk that began on tick 11 cycled between six tiles and paused on tick 65.
+
+For a controlled walker on the generated route graph, attack is passed through to combat. Steering never reads the button. Walks to landmarks favor east or west. Level-one gate journeys favor north or south to avoid the southern bottleneck. The preference changes at most once with progression. Level-one heroes check for pursuit within two tiles using temporary obstacle overlays. After the first promotion only immediate occupants can veto the next step. This keeps passing creatures from repeatedly diverting the approach during a fight. Both strategies take the closest legal exit on the preferred axis with fewer crossings remaining. Neither can enter a creature's tile. Disconnected requests stop before local movement can take over.
+
+There is no new save field or cached heading. A changed destination, actual obstruction, defeated creature, promotion or manual step can change the path. Real blockages still warn. A paused import needs a new Walk request. Successful replay means identical current-engine results under the same input from the same snapshot. The earlier paths can change after import. Preserve the original copy for rollback. The hosted protocol still accepts a visible waypoint, a gate or a movement sample with attack. A new sample replaces the older request. The solo keyboard allows Space while Walk stays active.
+
+Run the following from the candidate with the original df12931 tree in .g21 and c6db13c in .rc1. Use Node 24. The first command verifies the negative transcript digest and the exact paused portable copy.
+
+```bash
+WOB_G21=.g21 node tests/encounters/transitions.mjs --control
+node tests/encounters/transitions.mjs
+node tests/encounters/transitions.mjs --mixed
+WOB_RC1=.rc1 npm run check
+npm run browser:standard
+for seed in 301 304 307 310 313 316 319 322; do
+  node tests/encounters/fairness.mjs patrol "$seed"
+done
+for start in 1 101 201 301 401 501 601 701; do
+  for group in core sites large; do
+    node tests/encounters/confirm.mjs "$start" "$group" "routes-$start-$group"
+  done
+done
+```
+
+The 51-case transcript overlaps three schedules in the 120-case run. Report them separately. Inspect all 20 itineraries for each cohort including warnings. Seeds 301–324 are now regression inputs. Keep the first 701–724 observations with their commit and leave 801–824 for independent review. The active hunt intentionally includes an unrestricted nearest-prey policy. Report it separately from patrol and stationary measurements. No reward formula, encounter population, autonomous policy or save format changes here.
