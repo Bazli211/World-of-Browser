@@ -1,4 +1,5 @@
 // One deterministic 100 ms tick. Positions belong to exactly one local grid.
+import {roam,returnSite} from './patrol.ts' // @basin
 import { data, BASE, VALE, spec, species, camp, gates, dist, live, occupant, quarry, reader, ground, reachable, landing, fixedLanding, inside, tile, open, clear, nextStep, neighbours, flood, validatePack, ensure } from './regions.ts'
 import { factionsIn, elementsIn, affinityOf, bossOf, creature, equipped, pinned, clearLair } from './extensions.ts'
 import { freshBuild, skillVersion, learn, put, trainingGoal, lookup, available, reach, offensive, bonus, incoming, cast, tactic } from './skills.ts'
@@ -32,6 +33,7 @@ export type Hero=XY & {
 }
 export type Beast=XY & {boss?:string,assist?:{id:number,until:number},id:number,kind:number,hp:number,move:number,strike:number,spawn:number,rooted:number,chilled:number,burned:number,source:number}
 export type Region=RegionMap & {
+  ranges?:number[], // @basin
   roadblocks?:string[],
   seed:number,rng:number,clock:number,fields:Field[],beasts:Beast[],
   bolts:{path:XY[],owner:number,target:number,origin:XY}[],patches:(XY & {end:number,owner:number})[],
@@ -118,6 +120,8 @@ function spawn(w:World,r:Region,b:Beast,first=false){
     !w.heroes.some(h=>h.regionId===r.id&&h.mode!=='dormant'&&dist(v,h)<gap)&&
     !occupant(r,v,b,gap>1?1:0)
   if(index&&p&&!free(p,1))p=undefined
+  if(!first&&r.ranges)p=returnSite(r,b,free) // @basin
+  else // @basin
   for(let n=0;!p&&n<100;n++){
     const v={x:1+random(r,r.width-2),y:1+random(r,r.height-2)}
     if(free(v,3))p=v
@@ -626,6 +630,7 @@ function monster(w:World,r:Region,b:Beast,fx:Effect[],actors:Hero[]) {
   else{
     const options=neighbours(r,b)
     step=options[random(r,options.length)]
+    if(r.ranges)step=roam(r,b,options,step) // @basin
   }
   if(step&&dist(step,camp(r,0))>1&&dist(step,camp(r,1))>1 &&
      !occupant(r,step,b))move(b,step)

@@ -6,7 +6,7 @@ import { Script } from 'node:vm'
 export const read = path => readFileSync(path, 'utf8').replaceAll('\r\n','\n')
 export function bundle(names){
   const modules = names.map(name => {
-    const source = edition(read('src/' + name + '.ts'),false).replace(/^.*\/\/ @host\n/gm,'')
+    const source = edition(read('src/' + name + '.ts'),false).replace(/^.*\/\/ @(?:host|basin)\n/gm,'')
     // Type stripping preserves offsets with spaces. Compact only gaps that
     // replaced source text, retaining a separator and all literal whitespace.
     let js = stripTypeScriptTypes(source).replace(/ {2,}/g,

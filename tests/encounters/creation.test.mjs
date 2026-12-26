@@ -8,7 +8,7 @@ import {stageRegion} from '../../src/generated.ts'
 import {landscape} from '../../src/landscape.ts'
 import {readFileSync} from 'node:fs'
 
-test('The shipping solo and shared factories change only eligible ordinary coordinates',async()=>{
+test('The shipping solo and shared factories change only ordinary positions and versioned ranges',async()=>{
   for(const size of [128,256,1000])for(const shared of [false,true]){
     const w=create(21,size,'encounters',shared),r=w.regions[1],control=create(21,size,'legacy',shared)
     const original=control.regions[1].beasts
@@ -21,6 +21,10 @@ test('The shipping solo and shared factories change only eligible ordinary coord
     draft.commit()
     assert.equal(await encode(w),raw)
     original.forEach((b,i)=>Object.assign(b,{x:r.beasts[i].x,y:r.beasts[i].y}))
+    if(size===256){
+      assert.deepEqual(r.ranges,r.beasts.map(b=>b.y*size+b.x))
+      control.regions[1].ranges=r.ranges
+    }
     assert.equal(await encode(control),raw)
   }
   assert.throws(()=>prepareFrontier(1,256,'Rowan',0,0,false,'future'),/policy/)

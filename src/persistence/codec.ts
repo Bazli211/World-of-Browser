@@ -32,6 +32,10 @@ const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b)
 function supported(ok:boolean,message:string){
   if(!ok)throw new DOMException(message,'NotSupportedError')
 }
+const encounterRules='wob.frontier:ranges-1'
+function rules(regions:Region[]){
+  return regions.some(r=>Object.hasOwn(r,'ranges'))?encounterRules:'Classic'
+}
 const schemas={simulation:3,geography:1,changes:1,politics:3,content:1}
 function describe(r:Region,p:ReturnType<typeof landscape>){
   const {id,seed,version,width,height,revision,entry,sites,habitats}=p
@@ -79,7 +83,7 @@ export async function encode(w:World):Promise<string>{
   })))
   // Cache only completed hashes. Transient crypto failures must be retryable.
   if(captured.get(w)===old)captured.set(w,hashes)
-  const manifest={format:'wob-generated-1',version:1,worldId,tick,ruleset:'Classic',schemas:{...schemas,skills:skillVersion},files}
+  const manifest={format:'wob-generated-1',version:1,worldId,tick,ruleset:rules(w.regions),schemas:{...schemas,skills:skillVersion},files}
   const raw=JSON.stringify({manifest,checksum:await digest(JSON.stringify(manifest)),bodies})
   ensure(lengthOf(raw)<=FILE_LIMIT)
   return raw
@@ -105,7 +109,7 @@ function parse(s:string){
 export function recognize(m:any){
   if(!m||typeof m!=='object')throw Error('Missing manifest')
   const predecessor=m.format==='wob-generated-synthetic-0'&&m.version===0
-  supported((predecessor||m.format==='wob-generated-1'&&m.version===1)&&m.ruleset==='Classic','Unsupported generated save version or ruleset')
+  supported((predecessor||m.format==='wob-generated-1'&&m.version===1)&&(m.ruleset==='Classic'||!predecessor&&m.ruleset===encounterRules),'Unsupported generated save version or ruleset')
   supported(same(m.schemas,{...schemas,skills:skillVersion}),'Unsupported generated save schemas')
   if(Array.isArray(m.files))for(const f of m.files)
     if(f?.revision!==undefined)supported(f.revision===1,'Unsupported body revision '+f.revision)
@@ -132,6 +136,7 @@ export async function decode(raw:string,options:LoadOptions={}):Promise<World>{
   ensure(w.worldId===m.worldId&&w.tick===m.tick&&w.skillVersion===skillVersion,'Inconsistent identity or schema')
   ensure(Array.isArray(w.regions)&&bounded(w.regions.length,2,MAX_REGIONS)&&Array.isArray(maps)&&maps.length===w.regions.length)
   ensure(Array.isArray(w.heroes)&&bounded(w.heroes.length,1,12)&&Array.isArray(w.addons)&&w.addons.length<=6&&w.addons.every(a=>Array.isArray(a.bosses)&&a.bosses.length<=4))
+  ensure(m.ruleset===rules(w.regions),'Creature ranges do not match the ruleset')
   if(predecessor)fromSynthetic(w)
   let total=0,done=0,cursor=2
   const plans=w.regions.map((r,i)=>{

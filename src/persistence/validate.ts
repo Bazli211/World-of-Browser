@@ -1,6 +1,6 @@
 // Validate a detached, fully staged world, before temporary crossings close.
 // Missing fields are corrupt in this schema. No Classic defaulting or migration.
-import { bounded, ensure, fixedLanding, gates, ground, MAX_REGIONS, only, reader, spec, validatePack, validateTerrain, VALE } from '../regions.ts'
+import { dist, bounded, ensure, fixedLanding, gates, ground, MAX_REGIONS, only, reader, spec, validatePack, validateTerrain, VALE } from '../regions.ts'
 import type { RegionMap } from '../regions.ts'
 import type { World } from '../engine.ts'
 import { validateWorld } from './invariants.ts'
@@ -22,12 +22,23 @@ export function validateGenerated(w:World):void{
   // validateCiv writes its version even when already current.
   validateWorld({...w,civ:{...w.civ}},(r,i)=>{
     const d=spec(r),index=ground(r)
-    only(r,'id pack width height seed rng clock terrain beasts fields bolts patches influence controller'+(Object.hasOwn(r,'roadblocks')?' roadblocks':''))
+    only(r,'id pack width height seed rng clock terrain beasts fields bolts patches influence controller'+(Object.hasOwn(r,'ranges')?' ranges':'')+(Object.hasOwn(r,'roadblocks')?' roadblocks':''))
     ensure(Array.isArray(r.terrain))
     if(!i)ensure(r.id===VALE&&r.pack===null&&r.seed===w.seed&&!index)
     else{
       ensure(r.pack)
       validatePack(authored,r.pack)
+    }
+    if(Object.hasOwn(r,'ranges')){
+      ensure(i===1&&r.id==='wob.frontier:basin'&&index?.sites&&r.width===256&&r.height===256&&
+        d.capacity===16&&Array.isArray(r.ranges)&&r.ranges.length===16,'Invalid creature ranges')
+      const homes=r.ranges.map(k=>{
+        ensure(bounded(k,0,r.width*r.height-1))
+        return {x:k%r.width,y:Math.floor(k/r.width)}
+      })
+      for(const [j,h] of homes.entries())ensure(fixedLanding(r,h)&&
+        homes.every((v,k)=>k===j||dist(h,v)>1)&&
+        index.sites.every(s=>dist(s,h)>=(s.kind==='habitat'?5:7)),'Unsafe creature range')
     }
     if(index){
       ensure(index.ready&&index.router&&!index.router.restricted&&r.pack&&r.id===r.pack.id+':basin')

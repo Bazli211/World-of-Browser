@@ -26,3 +26,17 @@ Investigate a contact with more than two simultaneous targets, a chase above 150
 Only a fresh Standard draft calls the planner after normal generation. Browser and Standard host use the same factory. Passing legacy to the factory preserves historical fixtures. The marker on the transient ground index identifies the creation path in tests. There is no save field or load hook. The draft holds all proposals until every tile has been checked. A missing page aborts creation. A failed safe-reserve search retains the entire original roster and leaves the marker unset so tests can detect a fallback.
 
 The first sixteen-slot trial on 256 (development seeds 1–24) improved early Sun Spire sightings from 7 to 24, median gap from 792 to 468.5 ticks and p90 from 1510 to 627. It overshot the episode target at seven. High Hollow had no empty trips. After 3,000 idle steps Sun Spire had one empty trip and median gap 737.5 ticks. One fall on the no-attack cohort also occurred in aggregate on RC1. Keep tuning separate from the historical data. Retain 128 as the unchanged control and compare a wider spread on 1000.
+
+## Why the default size has a new ruleset
+
+The original trial left six empty trips after 9,000 steps. The revised shoulder map alone missed the immediate and delayed median limits. Idle drift and deaths away from the player both mattered. With identical starting coordinates the following 24-seed development results justified local return and respawn in new 256 worlds.
+
+| Idle steps | Placement alone, median gap | Local ranges, median gap | Empty before → after |
+| --- | --- | --- | --- |
+| 0 | 502 ticks | 323 ticks | 0 → 0 |
+| 3,000 | 850 ticks | 382 ticks | 1 → 0 |
+| 9,000 | 1,366 ticks | 321.5 ticks | 10 → 0 |
+
+Early trials on eight seeds with 10 and 16 tile idle radii had 3.5 and 2.5 median episodes after 3,000 idle ticks. Six tiles alone had a 768.5 tick delayed gap. Local respawn with six reduced it to 446.5 ticks. We tested four tiles on the revised map to limit idle drift and ensure camp clearance. The bias uses the existing random draw and applies only to idle movement. A pursuit can leave the range. A blocked return waits for legal steps. Respawn checks up to 32 nearby tiles, avoids actors within six and uses the existing no-space retry. Boss code still runs first. Species are drawn normally on respawn. Habitat associations describe initial residents.
+
+A new 256 game stores 16 tile numbers by ordinary slot under wob.frontier:ranges-1. The manifest discriminator and the region vector must agree. Old files retain Classic rules through every export, generation and handoff. Unsupported readers fail before treating the world as damaged. Keep a separate original export for rollback. The original Frontier demo cannot host range worlds. Standard retains the same pack, seat bindings and wob-coop-4, since the authoritative host computes movement and sends normal visible entity deltas. There is no new command. The 128 layout stays unchanged. The 1000 layout spreads the second trail and landmark slots along longer legs, without ongoing range rules.

@@ -18,14 +18,14 @@ function zones(p:Plan,spread:boolean){
   const n=get('hollow'),q=get('quarry'),s=get('spire'),a=get('alder')
   const slots:Zone[]=[
     {name:'East trail',x:42,y:8},
-    {name:'West trail',x:14,y:spread?a.y:35,vertical:true},
+    {name:'West trail',x:14,y:a.y,vertical:true},
     ...p.sites.filter(t=>t.kind==='bridge'||t.kind==='pass').map((t,i)=>({
-      name:t.name,x:t.x,y:t.y,side:i%2?-1:1})),
-    ...p.habitats.map(h=>({name:h.name,x:h.x,y:h.y-6})),
-    {name:n.name,x:n.x-(spread?Math.floor(p.width/12):11),y:n.y},
+      name:t.name,x:t.x,y:t.y+(spread?0:i===1?-13:i===4?13:0),side:i%2?-1:1})),
+    ...p.habitats.map(h=>({name:h.name,x:h.x+(!spread&&h.x>n.x?5:0),y:h.y+(spread?-6:7)})),
+    {name:n.name,x:n.x+(spread?-Math.floor(p.width/12):18),y:n.y+(spread?0:10)},
     {name:q.name,x:q.x+11,y:q.y},
-    {name:s.name,x:s.x,y:spread?a.y:s.y-12,vertical:true},
-    {name:'Uplands',x:Math.floor(p.width*.30),y:Math.floor(n.y/2)},
+    {name:s.name,x:s.x,y:spread?a.y:a.y+8,vertical:true},
+    {name:'Uplands',x:Math.floor(p.width*(spread ? .30 : .55)),y:Math.floor(n.y/2)},
     {name:'Lowlands',x:Math.floor(p.width*.85),y:Math.floor(p.height*.90)}
   ]
   return slots

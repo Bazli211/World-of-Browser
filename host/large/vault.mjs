@@ -74,6 +74,7 @@ export async function openVault(path,{create=frontier,restore,hook=()=>{},standa
     ensure(latest||(!damaged&&!staged),'No verified generation. Preserve this folder and restore a portable export into an empty room.')
     ensure(!restore||!latest,'Restore only into a new room directory')
     const w=latest?.w??(restore?await decode(await read(restore,FILE_LIMIT)):create())
+    ensure(standard||!w.regions.some(r=>r.ranges),'Creature ranges require the Standard host')
     const ids=compatible(w)
     if(standard&&restore){
       const seats=ids.map(id=>({id,name:w.heroes[id-1].name,level:w.heroes[id-1].level}))

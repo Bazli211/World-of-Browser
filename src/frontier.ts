@@ -36,6 +36,7 @@ export function prepareFrontier(seed:number,size:number,name:string,race:number,
       const result=propose(w,r,plan,size===1000)
       if(result){
         result.points.forEach((v,i)=>Object.assign(r.beasts[i],v))
+        if(size===256)r.ranges=result.points.map(t=>t.y*size+t.x)
         Object.assign(ground(r)!,{placement:policy})
       }
     }
