@@ -64,7 +64,7 @@ async function walk(t,selector,mobile=false){
   await tap(t,selector,mobile)
   await wait(t,"!document.querySelector('#modal').open")
 }
-const basin="document.querySelector('#place').textContent==='Basin'"
+const basin="document.querySelector('#title').hidden && !document.querySelector('#play').hidden && document.querySelector('#place').textContent==='Basin'"
 const saved="document.querySelector('#saved').textContent.startsWith('Saved · ')"
 async function field(tab,mobile){
   const t=await tab(url,{...opts,mobile,blocked:true})
@@ -116,7 +116,7 @@ try{
 }finally{await rm(root,{recursive:true,force:true})}
 
 async function storage(profile){
-  const choose='[data-act^="world-"]',menu='[data-act="worlds"]',label="document.querySelector('[data-act^=world-]')"
+  const choose='[data-act^="world-"]',menu='[data-act="worlds"]',label="document.querySelector('dialog[open] [data-act^=world-]')"
   const tick="Number(document.querySelector('#saved').textContent.match(/[0-9]+/)?.[0])"
   async function file(t,path){
     const {root}=await t.invoke('DOM.getDocument')
@@ -174,6 +174,11 @@ async function storage(profile){
     await file(b,portable);await wait(b,basin);await wait(b,saved)
     await tap(b,'#menuButton');await wait(b,saved)
     assert.equal(await b.evaluate("localStorage.getItem('wob.world.v3.civ3.a')"),'original')
+    await tap(b,'[data-act="home"]')
+    await wait(b,"!document.querySelector('#title').hidden")
+    await tap(b,menu);await wait(b,label)
+    assert.equal(await b.evaluate("document.querySelectorAll('[data-act^=world-]').length"),2)
+    console.log('G_BEFORE_RESTART two copies confirmed')
     await b.close()
   })
   await chrome(profile,async tab=>{
