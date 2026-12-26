@@ -102,7 +102,7 @@ export function routes(width:number,height:number,page:Source){
     const here=vertex(id,a),there=vertex(goal,b)
     return here===there||!!distances(there)?.has(here)
   }
-  function step(from:XY,to:XY,blocked?:(q:XY)=>boolean){
+  function step(from:XY,to:XY,blocked?:(q:XY)=>boolean,road=false){
     const grid={width,height,terrain:[]}
     if(!inside(grid,from)||!inside(grid,to)||from.x===to.x&&from.y===to.y)return
     const id=pageId(from),goal=pageId(to),start=cell(from),end=cell(to)
@@ -116,7 +116,9 @@ export function routes(width:number,height:number,page:Source){
     const point=(d:number)=>({x:from.x+dx[d],y:from.y+dy[d]})
     first.fill(-1)
     first[start]=4;queue[0]=start
-    let tail=1
+    let tail=1,other=-1
+    let score=Infinity
+    const horizontal=Math.sign((to.x>>5)-(from.x>>5))
     for(let k=0;k<tail;k++){
       stats.local++
       stats.peakLocal=Math.max(stats.peakLocal,k+1)
@@ -129,11 +131,21 @@ export function routes(width:number,height:number,page:Source){
         }else if(first[j]!==-1||!labels[j])continue
         if(blocked?.({x:x0+x,y:y0+y}))continue
         const dir=i===start?d:first[i]
+        // On marked walks, prefer an east/west seam toward the destination
+        // column, then align with its x. Rank only downhill exits. BFS breaks
+        // ties by shortest legal walk. Expeditions keep first-exit ordering.
+        if(exit&&road){
+          const rank=horizontal?(dx[d]===horizontal?0:1):Math.abs(x0+x-to.x)
+          if(!rank)return point(dir)
+          if(rank<score){other=dir;score=rank}
+          continue
+        }
         if(exit||!n&&j===end)return point(dir)
         first[j]=dir
         queue[tail++]=j
       }
     }
+    if(other>=0)return point(other)
   }
   return {observe,step,stats,connected,restrict,
     get revision(){return revision},get restricted(){return closed.size>0},

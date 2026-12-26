@@ -1,4 +1,5 @@
 // One deterministic 100 ms tick. Positions belong to exactly one local grid.
+import {steer} from './steering.ts' // @basin
 import {roam,returnSite} from './patrol.ts' // @basin
 import { data, BASE, VALE, spec, species, camp, gates, dist, live, occupant, quarry, reader, ground, reachable, landing, fixedLanding, inside, tile, open, clear, nextStep, neighbours, flood, validatePack, ensure } from './regions.ts'
 import { factionsIn, elementsIn, affinityOf, bossOf, creature, equipped, pinned, clearLair } from './extensions.ts'
@@ -700,6 +701,8 @@ function advance(w:World,input:Action,guests:Map<number,Action>):Effect[]{
     for(const h of actors){
       if(duelFor(w,h))continue
       const action=guests.get(h.id)??(h.mode==='auto'?brain(w,r,h):input)
+      if(h.mode==='active'||guests.has(h.id))execute(w,r,h,steer(w,r,h,action),fx) // @basin
+      else // @basin
       if(!duelFor(w,h))execute(w,r,h,action,fx)
     }
     if(r.bolts.length)r.bolts=r.bolts.filter(bolt=>{
