@@ -62,6 +62,8 @@ jobs:
           persist-credentials: false
       - name: Reproduce the original expedition rollback on the pinned host
         run: WOB_G0=.g0 node --test tests/standard/handoff-control.mjs
+      - name: Recover rooms originally written by the pinned host
+        run: WOB_G0=.g0 node --test tests/standard/handoff-legacy.mjs
       - name: Reproduce build and test simulation and UI
         run: npm run check
       - name: Verify autonomous pack progression, duel balance, succession and long simulations

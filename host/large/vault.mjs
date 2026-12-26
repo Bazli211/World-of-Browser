@@ -79,6 +79,9 @@ export async function openVault(path,{create=frontier,restore,hook=()=>{},standa
       const seats=ids.map(id=>({id,name:w.heroes[id-1].name,level:w.heroes[id-1].level}))
       ensure(approve&&await approve(seats),'Seat assignment cancelled')
     }
+    // Older hosts reserved a traveller without ending the trip. Only repair
+    // the verified winner, and publish at its original tick before serving.
+    const repair=latest&&!!w.heroes[ids[1]-1].trip
     const room=new Room(w,latest?.meta.room,standard)
     let generation=latest?.meta.generation??0,busy=null,queued=false,closed=false
     room.durable=latest?.meta.tick??null
@@ -118,7 +121,7 @@ export async function openVault(path,{create=frontier,restore,hook=()=>{},standa
       })()
       return busy
     }
-    if(!latest)ensure(await save(),'Initial save failed. Preserve this directory.')
+    if(!latest||repair)ensure(await save(),repair?'Guest expedition repair failed. Preserve this directory.':'Initial save failed. Preserve this directory.')
     return {room,save,
       step(now){
         const committed=room.step(now)
