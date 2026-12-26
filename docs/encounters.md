@@ -48,3 +48,37 @@ On seed 1 the central detour went through Alderwick, Central Bridge, Central Pas
 An intentional 6,000-step hunt on seeds 1, 2, 7 and 24 raised median kills from 7 to 73 and median XP from 114 to 1164. That harness can select the nearest slot anywhere in the region. Even a simple alternating bridge and pass route with ordinary auto-attack raised median XP from 6 to 210. Short travel back to respawn areas allows repeat kills. Stationary gate and camp trials gave zero kills. Keep this candidate under economy review. Do not grant balance clearance on the strength of sighting metrics alone. The frozen comparison changes neither rewards nor combat formulas.
 
 Run node tests/encounters/travellers.mjs matrix and node tests/encounters/travellers.mjs standard 1 24 for the two autonomous cohorts. Run node tests/encounters/fairness.mjs seats 1 and use economy followed by each seed above for the paired resource tests. Capture each as JSONL and pass all files to node tests/encounters/review.mjs. The seats experiment mirrors race and element in a pre-play guest fixture. The public demo still creates Mira as Human Water. The optional visible mode chases within six tiles on the same fixed loop.
+
+## Trying the candidate
+
+Create a fresh Standard world. The 256 setting has more wildlife along trails and near crossings. Expect quiet stretches between them. The signs can help you find likely hunting grounds. Creatures can wander, fight and die before you get there. Pick a different crossing to avoid a group. An imported journey keeps its original wildlife and rules. Keep your RC1 backups and host directory separate. Use this candidate or a compatible newer build to reopen a new 256 journey.
+
+## Independent rerun
+
+The gameplay freeze is 2cece2e. Keep development, held-out and independent files separate. From the repository root with Node 24 and Bash, this example runs all 20 routes in the held-out cohort. For a quicker check run one group at a time. The slow full survey is separate from commit checks.
+
+```bash
+routes=default,other,walk,late,later,small,large,detour,revisit,quarry,alder,habitat-0,habitat-1,habitat-2,bridge-0,bridge-1,bridge-2,pass-0,pass-1,pass-2
+node tests/encounters/survey.mjs legacy,encounters "$routes" "$(seq -s, 101 124)" > held.jsonl
+node tests/encounters/score.mjs 101 held.jsonl > held.json
+git worktree add --detach .rc1 c6db13c0ad1b96b78ce2cff67707bb96a1cbcb1b
+WOB_RC1=.rc1 npm run check
+node --expose-gc tests/encounters/profile.mjs
+node --expose-gc tests/large/retention.mjs --standard
+```
+
+Read the issues and review fields even when the scorer completes normally. It checks sample identities and reports failures as data. In the paired timing report discard warm-up trial zero only. Creation includes full generation. Placement isolates repeated proposals against a fresh original layout. The record estimate measures 8,192 separately copied range vectors after collection. The paired sample covers a server step and compressed incremental responses in memory, with eight nearby threats at the start. Use the existing Standard HTTP profile for network gates.
+
+### Held-out failure
+
+Keep the candidate on hold. In seed 118 the High Hollow return stopped on both policies. On the 1000 layout the candidate also stalled en route to Sun Spire where RC1 finished. The browser warns after 24 repeated tiles. The survey continues to the original timeout. At the stop, removing occupancy from the next-step query still gives no move. Local player steering can reach its 4,096-cell search limit without finding a closer tile. The chunk router finds a legal step away from the goal. A northern bridge waypoint rescued the High Hollow return in a separate run. Keep both timeouts in the score.
+
+```bash
+node tests/encounters/trace.mjs 118 256 hollow legacy
+node tests/encounters/trace.mjs 118 256 hollow encounters
+node tests/encounters/trace.mjs 118 256 hollow encounters bridge-0
+node tests/encounters/trace.mjs 118 1000 spire encounters
+node tests/encounters/trace.mjs 118 1000 spire encounters directions
+```
+
+The last diagnostic issues ordinary single-tile commands using the expedition router after the warning. It changes no game state directly. A future steering repair needs its own compatibility checks and fresh evaluation. No route in this candidate uses that diagnostic during normal play.

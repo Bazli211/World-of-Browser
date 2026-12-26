@@ -6,7 +6,7 @@ The F05 foundation passed independent review through [G.1](https://github.com/Ba
 
 **G.1 closed WOB-F05-G-REV-01.** A guest taking over a traveller now ends that expedition on the hosted copy before the first checkpoint. Verified rooms from G are repaired once on startup. The review covered 24 abrupt process terminations, 72 reconnections and 12 guest identity and protocol cases. See [room recovery](standard.md#taking-over-a-traveller).
 
-**Proposed follow-ups.** G.2 will measure where travellers encounter creatures before changing their distribution. F05.1 will address Soul Rune reinforcement and forge migration. Keep these gameplay changes separate from release verification.
+**G.2 in review.** [Basin encounter trials](encounters.md) retain the sixteen ordinary slots. Only newly created 256 worlds require a range-aware reader. Automatic walking on seed 118 and repeated hunting gains require follow-up before acceptance. F05.1 will address Soul Rune reinforcement and forge migration. Keep these gameplay changes separate from release verification.
 
 The entries below describe earlier milestones at the time they were tested.
 

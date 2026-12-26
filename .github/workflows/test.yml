@@ -45,6 +45,13 @@ jobs:
         run: npm run profile && npm run background
       - name: Measure Standard rosters and paired requests
         run: npm run profile:standard
+      - uses: actions/checkout@v4
+        with:
+          ref: c6db13c0ad1b96b78ce2cff67707bb96a1cbcb1b
+          path: .rc1
+          persist-credentials: false
+      - name: Alternate RC1 and G.2 in the same process
+        run: node --expose-gc tests/encounters/profile.mjs
   verify:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

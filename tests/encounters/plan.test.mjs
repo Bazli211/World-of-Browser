@@ -17,10 +17,10 @@ for(const size of [128,256,1000])test('Deterministic draft, unaffected roster an
   let missing=0,fallback=0
   for(let seed=1;seed<=24;seed++){
     const {w,r,p}=fixture(seed,size),before=JSON.stringify(w)
-    const a=propose(w,r,p,false,(_,why)=>rejects[why]=(rejects[why]??0)+1)
+    const a=propose(w,r,p,size===1000,(_,why)=>rejects[why]=(rejects[why]??0)+1)
     assert(a)
     ground(r).router.evict()
-    assert.deepEqual(propose(w,r,p),a)
+    assert.deepEqual(propose(w,r,p,size===1000),a)
     assert.equal(JSON.stringify(w),before)
     assert.equal(a.points.length,16)
     fallback+=a.fallback

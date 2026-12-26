@@ -125,11 +125,11 @@ const root=await mkdtemp(join(tmpdir(),'wob-standard-'))
 try{
   await chrome(join(root,'camera'),async tab=>{for(const mobile of [false,true])await field(tab,mobile)})
   await visit(join(root,'Sun-Spire-3073.wob.json'))
-  await storage(join(root,'verified'))
+  for(const size of [128,256])await storage(join(root,'verified-'+size),size)
   console.log('G_BROWSER PASS')
 }finally{await rm(root,{recursive:true,force:true})}
 
-async function storage(profile){
+async function storage(profile,size){
   const choose='[data-act^="world-"]',menu='[data-act="worlds"]',label="document.querySelector('dialog[open] [data-act^=world-]')"
   const tick="Number(document.querySelector('#saved').textContent.match(/[0-9]+/)?.[0])"
   async function file(t,path){
@@ -137,13 +137,13 @@ async function storage(profile){
     const {nodeId}=await t.invoke('DOM.querySelector',{nodeId:root.nodeId,selector:'#import'})
     await t.invoke('DOM.setFileInputFiles',{nodeId,files:[path]})
   }
-  const download=join(root,'downloads')
+  const download=join(root,'downloads-'+size)
   let receipt,portable
   await chrome(profile,async(tab,call)=>{
     await call('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:download})
     const a=await tab(url,opts)
     await a.evaluate("localStorage.setItem('wob.world.v3.civ3.a','original')")
-    await start(a,128)
+    await start(a,size)
     await walk(a,'[data-act="gate-wob.frontier:basin"]')
     await wait(a,basin)
     await tap(a,'#menuButton')
@@ -159,6 +159,8 @@ async function storage(profile){
     assert.ok(portable)
     const raw=await readFile(portable,'utf8'),w=await decode(raw)
     assert.equal(w.tick,receipt)
+    assert.equal(w.regions[1].width,size)
+    assert.equal(w.regions[1].ranges?.length,size===256?16:undefined)
     assert.equal(await encode(w),raw)
     const b=await tab(url,opts)
     await tap(b,menu);await wait(b,label)
@@ -228,9 +230,10 @@ async function storage(profile){
     await tap(a,menu);await wait(a,label)
     assert.match(await a.evaluate(label+'.innerText'),/Recovered/)
     await tap(a,choose);await wait(a,basin);await wait(a,saved)
-    console.log('G_STORAGE',JSON.stringify({receipt,copies:count,restart:true,takeover:true,fallback:true,portable:true}))
+    console.log('G_STORAGE',JSON.stringify({size,receipt,copies:count,restart:true,takeover:true,fallback:true,portable:true}))
     await tap(a,'#menuButton');await wait(a,saved)
     await tap(a,'[data-act="home"]');await wait(a,"!document.querySelector('#title').hidden")
+    if(size===256)return
     await file(a,join(root,'Sun-Spire-3073.wob.json'))
     await wait(a,basin);await wait(a,saved)
     await walk(a,'[data-act="trail-12"]')
