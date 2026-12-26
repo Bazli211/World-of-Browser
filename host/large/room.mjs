@@ -3,7 +3,8 @@ import {respond} from './stream.mjs'
 import {admit,transact} from './actions.mjs'
 import {randomBytes,createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
-import {ensure} from '../../src/regions.ts'
+import {ensure,ground} from '../../src/regions.ts'
+import {region} from '../../src/engine.ts'
 export const protocol='wob-coop-3'
 export const standardProtocol='wob-coop-4'
 const hash=createHash('sha256').update('Classic/E2:wob-generated-1:basin-2:rules-1:wire-1')
@@ -29,6 +30,17 @@ export class Room {
     this.epoch=nonce()
     this.durable=null
     this.seats=bindings(w).map(id=>({id,token:nonce(),last:-Infinity,gen:0,ctx:0,rev:0,ack:0,head:null,history:[]}))
+    // The guest is reserved even before joining. Its stored mode stays
+    // auto for solo exports, but a human can now leave the trip's region.
+    // Reclaim once on the admitted world, never during inspection or polling.
+    const guest=w.heroes[this.seats[1].id-1]
+    if(guest.trip){
+      const r=region(w,guest)
+      ensure(r&&guest.trip.region===r.id,'Expedition in the wrong region.')
+      const index=ground(r)
+      ensure(index?.cancelTrip,'Expedition cannot be reclaimed.')
+      index.cancelTrip(w,guest,'reclaimed')
+    }
   }
   exchange(s,m,now=performance.now()){
     requireThat(this.seats.includes(s),403,'Expired invitation')
