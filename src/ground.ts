@@ -223,20 +223,24 @@ export function prepareGround(p:Plan,version:number,entry:XY,required:readonly X
   }
   // Local steering only. Re-evaluate transient occupancy on each attempt.
   // No route or failed search can survive a terrain revision or a lost tick.
-  function step(start:XY,end:XY,blocked?:(q:XY)=>boolean){
+  // Optional probe follows the same tie order as a real walk. A short
+  // prefix at the search bound is not proof of crossing the requested tile.
+  function step(start:XY,end:XY,blocked?:(q:XY)=>boolean,through?:XY){
     if(!same(end,start)||start.x===end.x&&start.y===end.y)return
     const origin=start.y*w+start.x,target=end.y*w+end.x
+    const crossed=through&&new Set<number>()
     const first=new Map([[origin,origin]])
     const point=(i:number)=>({x:i%w,y:Math.floor(i/w)})
     const dx=Math.sign(end.x-start.x),dy=Math.sign(end.y-start.y)
     const allowed=(q:XY)=>open(grid,q)&&(!blocked||!blocked(q))
     // Fast axis-aligned steering has a fixed lookahead.
     if((!dx||!dy)&&Math.abs(end.x-start.x)+Math.abs(end.y-start.y)<=96){
-      let x=start.x,y=start.y
+      let x=start.x,y=start.y,passed=false
       while(x!==end.x||y!==end.y){
         x+=dx;y+=dy
         if(!allowed({x,y}))break
-        if(x===end.x&&y===end.y)return {x:start.x+dx,y:start.y+dy}
+        if(through&&x===through.x&&y===through.y)passed=true
+        if(x===end.x&&y===end.y)return !through||passed?{x:start.x+dx,y:start.y+dy}:undefined
       }
     }
     let best=origin,distance=Math.abs(end.x-start.x)+Math.abs(end.y-start.y)
@@ -246,11 +250,12 @@ export function prepareGround(p:Plan,version:number,entry:XY,required:readonly X
         const q=point(j)
         if(!allowed(q))continue
         const hop=i===origin?j:via
-        if(j===target)return point(hop)
+        if(through&&(j===through.y*w+through.x||crossed!.has(i)))crossed!.add(j)
+        if(j===target)return !crossed||crossed.has(j)?point(hop):undefined
         first.set(j,hop)
         const d=Math.abs(q.x-end.x)+Math.abs(q.y-end.y)
         if(d<distance){distance=d;best=hop}
-        if(first.size===4096)return best===origin?undefined:point(best)
+        if(first.size===4096)return through||best===origin?undefined:point(best)
       }
     }
   }

@@ -294,3 +294,5 @@ jobs:
           persist-credentials: false
       - name: Reproduce all twelve original clicks and both waypoint controls
         run: node tests/hosted/baseline.mjs .pin/src .g23
+      - name: Crossing probes, both banks and independent target offsets
+        run: node tests/hosted/routes.mjs .pin/out/saves

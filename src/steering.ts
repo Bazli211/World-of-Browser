@@ -24,16 +24,15 @@ export function steer(w:World,r:Region,h:Hero,a:Action){
     const risk=new Set<number>()
     const blocked:XY[]=[]
     for(const c of index.crossings??[]){
-      // When clicking past a crossing on its own row, a short local
-      // search can end inside the throat. Try a different crossing before
-      // entering. Never close a bridge the player actually asked to visit.
-      const beyond=a.goal&&to.y===c.y&&Math.abs(to.x-c.x)>1&&(h.x-c.x)*(to.x-c.x)<0
+      // Probe the planned walk without transient occupants. Only divert
+      // a through trip, never a visit to the crossing or a same-bank walk.
+      const beyond=a.goal&&Math.abs(to.x-c.x)>1&&(h.x-c.x)*(to.x-c.x)<0
       for(const b of r.beasts){
         if(b.spawn||Math.abs(b.x-c.x)>3)continue
         const nearby=Math.abs(b.y-c.y)===1&&dist(h,b)>6
         if(nearby)risk.add(c.y*r.width+b.x)
-        if(beyond&&(nearby||b.y===c.y)&&h.x!==b.x&&(h.x-b.x)*(to.x-b.x)<=0&&!blocked.includes(c))
-          blocked.push(c)
+        if(beyond&&(nearby||b.y===c.y)&&h.x!==b.x&&(h.x-b.x)*(to.x-b.x)<=0&&
+          !blocked.includes(c)&&index.step(h,to,p=>router.blocked(p.x,p.y),c))blocked.push(c)
       }
     }
     if(blocked.length){
