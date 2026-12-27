@@ -279,6 +279,24 @@ async function storage(profile,size){
       const at=await a.evaluate(tick)
       assert(at>65)
       console.log('G22_KEYS',JSON.stringify({trace,stop,at}))
+      // A paused walk has no saved direction. Reissue it in the real menu,
+      // without a movement key, attack input or access to simulation state.
+      await tap(a,'[data-act="home"]')
+      await wait(a,"!document.querySelector('#title').hidden")
+      await file(a,resolve('tests/encounters/boundary/rowan-809-quiet-1809.wob.json'))
+      await wait(a,basin)
+      await wait(a,saved)
+      await wait(a,"/^63, 4 ·/.test("+tip+")")
+      await walk(a,'[data-act="trail-12"]')
+      await wait(a,tip+".includes('Sun Spire') && parseInt("+tip+")>=75")
+      assert.equal(await a.evaluate("document.querySelector('#modal').open"),false)
+      const east=await a.evaluate(tip)
+      await capture(a,'walk809')
+      await tap(a,'#menuButton')
+      await wait(a,saved)
+      const committed=await a.evaluate(tick)
+      assert(committed>1809)
+      console.log('G23_WALK',JSON.stringify({east,committed}))
       return
     }
     await file(a,join(root,'Sun-Spire-3073.wob.json'))
