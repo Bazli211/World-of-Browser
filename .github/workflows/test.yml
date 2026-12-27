@@ -251,6 +251,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - uses: actions/checkout@v4
+        with:
+          ref: 6f7b92bb5bea25aa46dab9a1d1f6db25e72ca5d6
+          path: .g23
+          persist-credentials: false
+      - name: Cross the occupied approaches in Standard and a restarting two-seat room
+        run: |
+          node tools/standard.mjs
+          node tests/encounters/small.mjs control .g23 "$RUNNER_TEMP/small"
+          node tests/encounters/small-replay.mjs "$RUNNER_TEMP/small"
       - name: Repeat with a peaceful second walk after a portable reload
         run: node tests/encounters/boundary/cohort.mjs repeat
       - name: Cover variable attack intervals and return-only changes

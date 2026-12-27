@@ -22,11 +22,25 @@ export function steer(w:World,r:Region,h:Hero,a:Action){
     // single lane. Outside pursuit range a wanderer can step off that lane
     // and immediately return. Avoid that opening while it is one step away.
     const risk=new Set<number>()
-    for(const b of r.beasts){
-      if(b.spawn||dist(h,b)<=6)continue
-      for(const c of index.crossings??[]){
-        if(Math.abs(b.x-c.x)<=3&&Math.abs(b.y-c.y)===1)risk.add(c.y*r.width+b.x)
+    const blocked:XY[]=[]
+    for(const c of index.crossings??[]){
+      // When clicking past a crossing on its own row, a short local
+      // search can end inside the throat. Try a different crossing before
+      // entering. Never close a bridge the player actually asked to visit.
+      const beyond=a.goal&&to.y===c.y&&Math.abs(to.x-c.x)>1&&(h.x-c.x)*(to.x-c.x)<0
+      for(const b of r.beasts){
+        if(b.spawn||Math.abs(b.x-c.x)>3)continue
+        const nearby=Math.abs(b.y-c.y)===1&&dist(h,b)>6
+        if(nearby)risk.add(c.y*r.width+b.x)
+        if(beyond&&(nearby||b.y===c.y)&&h.x!==b.x&&(h.x-b.x)*(to.x-b.x)<=0&&!blocked.includes(c))
+          blocked.push(c)
       }
+    }
+    if(blocked.length){
+      for(const b of r.beasts)if(!b.spawn&&dist(h,b)&&dist(b,to))blocked.push(b)
+      for(const tile of risk)if(tile!==to.y*r.width+to.x)blocked.push({x:tile%r.width,y:Math.floor(tile/r.width)})
+      const alt=router.avoid(h,to,blocked,'horizontal')
+      if(alt&&!occupant(r,alt))return {...a,dx:alt.x-h.x,dy:alt.y-h.y}
     }
     // Predictions are advisory. With no detour, use the ordinary local
     // search, which checks live occupancy again. No intent survives a tick.
