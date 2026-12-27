@@ -8,13 +8,32 @@ const samePage=(a:XY,b:XY)=>(a.x>>5)===(b.x>>5)&&(a.y>>5)===(b.y>>5)
 
 export function steer(w:World,r:Region,h:Hero,a:Action){
   if(h.move>w.tick||a.dx||a.dy||a.prey!==undefined||!a.travel&&!a.goal)return a
-  // Small and unmarked default worlds retain their original routes.
-  const router=ground(r)?.router
-  if(!router||!r.ranges&&r.width<=256)return a
+  const index=ground(r)
+  if(!index?.router)return a
+  const router=index.router
+  const small=r.width===128&&r.height===128&&r.id==='wob.frontier:basin'
+  if(!small&&!r.ranges&&r.width<=256)return a
   const to=a.travel?gates(w.regions,r.id).find(t=>t.to===a.travel):a.goal
   if(!to||!dist(h,to))return a
   // A disconnected request must not fall through to local pursuit.
   if(!reachable(r,to,h))return {...a,goal:undefined,travel:undefined}
+  if(small){
+    // The three crossing tiles and two approaches on each side share a
+    // single lane. Outside pursuit range a wanderer can step off that lane
+    // and immediately return. Avoid that opening while it is one step away.
+    const risk=new Set<number>()
+    for(const b of r.beasts){
+      if(b.spawn||dist(h,b)<=6)continue
+      for(const c of index.crossings??[]){
+        if(Math.abs(b.x-c.x)<=3&&Math.abs(b.y-c.y)===1)risk.add(c.y*r.width+b.x)
+      }
+    }
+    // Predictions are advisory. With no detour, use the ordinary local
+    // search, which checks live occupancy again. No intent survives a tick.
+    if(!risk.size)return a
+    const step=nextStep(r,h,to,p=>risk.has(p.y*r.width+p.x)||!!occupant(r,p))
+    return step?{...a,dx:step.x-h.x,dy:step.y-h.y}:a
+  }
   // A first-level traveller returning to the gate takes the north/south
   // approach, away from the southern bottleneck. A promotion can happen
   // just once. Pressing and releasing attack can never toggle this choice.
