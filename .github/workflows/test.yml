@@ -89,7 +89,7 @@ jobs:
       - name: Pin small-world warnings and separate retries on RC1 and G.2.3
         run: |
           node tests/encounters/small.mjs control .rc1 > "$RUNNER_TEMP/rc1-small"
-          node tests/encounters/small.mjs control .g23 | tee "$RUNNER_TEMP/g23-small"
+          node tests/encounters/small.mjs control .g23 "$RUNNER_TEMP/small" | tee "$RUNNER_TEMP/g23-small"
           cmp "$RUNNER_TEMP/rc1-small" "$RUNNER_TEMP/g23-small"
       - name: Reproduce five original stops and both G.2 saves
         run: WOB_G2=.g2 node tests/encounters/stops.mjs
@@ -98,7 +98,7 @@ jobs:
       - name: Verify autonomous pack progression, duel balance, succession and long simulations
         run: npm run test:simulation
       - name: Exercise standalone file in Chrome
-        run: npm run browser
+        run: WOB_SMALL="$RUNNER_TEMP/small" npm run browser
       - name: Exercise hosted Chrome over a private IPv4 address
         run: node tests/host-browser.mjs --lan-test
       - name: Package tested standalone editions

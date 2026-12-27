@@ -297,6 +297,25 @@ async function storage(profile,size){
       const committed=await a.evaluate(tick)
       assert(committed>1809)
       console.log('G23_WALK',JSON.stringify({east,committed}))
+      // Import the actual pre-warning states. Only one walk request per
+      // world. After the first test keep Space released for the second.
+      if(process.env.WOB_SMALL)for(const [seed,start,x,attack] of [[1006,413,61,true],[1007,349,93,false]]){
+        await tap(a,'[data-act="home"]')
+        await wait(a,"!document.querySelector('#title').hidden")
+        await file(a,join(process.env.WOB_SMALL,seed+'-before.json'))
+        await wait(a,basin)
+        await wait(a,saved)
+        await wait(a,"parseInt("+tip+")==="+x)
+        await walk(a,'[data-act="gate-wob.base:vale"]')
+        if(attack)await a.invoke('Input.dispatchKeyEvent',{type:'keyDown',key:' ',code:'Space'})
+        await wait(a,"document.querySelector('#place').textContent==='The Vale'",90000)
+        if(attack)await a.invoke('Input.dispatchKeyEvent',{type:'keyUp',key:' ',code:'Space'})
+        await tap(a,'#menuButton')
+        await wait(a,saved)
+        const home=await a.evaluate(tick)
+        assert(home>start)
+        console.log('G24_CHROME',JSON.stringify({seed,start,x,attack,home}))
+      }
       return
     }
     await file(a,join(root,'Sun-Spire-3073.wob.json'))
