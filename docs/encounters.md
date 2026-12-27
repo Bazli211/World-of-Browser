@@ -82,3 +82,25 @@ node tests/encounters/trace.mjs 118 1000 spire encounters directions
 ```
 
 The last diagnostic issues ordinary single-tile commands using the expedition router after the warning. It changes no game state directly. A future steering repair needs its own compatibility checks and fresh evaluation. No route in this candidate uses that diagnostic during normal play.
+
+### Hosted navigation checks for G.2.5
+
+Run the independent clicks with Node 24. Use separate clean checkouts in .pin/src (3876a92), .g23 (6f7b92b), .g0 (dcab72c) and .rc1 (c6db13c). The baseline creates new files under .pin/out. Use an empty fixture directory.
+
+```sh
+node tests/hosted/baseline.mjs .pin/src .g23
+node tests/hosted/routes.mjs .pin/out/saves
+node tests/hosted/upgrade.mjs .pin/src .pin/out/saves
+node tests/hosted/clicks.mjs .pin/out/saves > clicks.jsonl
+grep '"mode":"fresh"' clicks.jsonl > first.jsonl
+node tests/hosted/assert-route.mjs first.jsonl
+node tests/hosted/delayed.mjs .pin/out/saves
+node tests/hosted/browser.mjs .pin/out/saves
+node tests/hosted/cost.mjs
+WOB_G0=.g0 node tests/hosted/crash.mjs
+node --expose-gc tests/large/retention.mjs --standard
+```
+
+A bounded local search identifies the planned crossing before considering temporary threats. A route prefix cut short at 4096 cells cannot certify a crossing. The player may have to select a new destination if there is no safe alternative. The host never initiates an attack to clear a walk.
+
+The paired itinerary jobs retain the 11 historical blocks. The independent cohort beginning at 1101 has a known delayed density miss. The ordinary scorer still exits nonzero on that miss. A separate regression test requires the same failed metric and identical records for those 24 delayed trips, plus all 480 candidate journeys without pause or fall. Do not infer density acceptance from a green reproduction. The 1201 cohort repeats some earlier small-map checks. 1401 is the new development block. Keep 1301–1324 for independent acceptance.

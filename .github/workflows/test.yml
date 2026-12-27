@@ -168,13 +168,13 @@ jobs:
           retention-days: 14
 
   trails:
-    if: github.ref == 'refs/heads/ci/wob-f05-g21-stabilization' || github.ref == 'refs/heads/ci/wob-f05-g22-navigation' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation'
+    if: github.ref == 'refs/heads/ci/wob-f05-g21-stabilization' || github.ref == 'refs/heads/ci/wob-f05-g22-navigation' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
-        first: [1, 101, 201, 301, 401, 501, 601, 701, 801, 901, 1001]
+        first: [1, 101, 201, 301, 401, 501, 601, 701, 801, 901, 1001, 1101, 1201, 1401]
         group: [core, sites, large]
     steps:
       - uses: actions/checkout@v4
@@ -189,7 +189,10 @@ jobs:
           path: .rc1
           persist-credentials: false
       - name: Compare the RC1 and candidate itineraries
-        run: node tests/encounters/confirm.mjs ${{ matrix.first }} ${{ matrix.group }}
+        run: |
+          runner=tests/encounters/confirm.mjs
+          if [ "${{ matrix.first }}" -ge 1101 ]; then runner=tests/hosted/extension.mjs; fi
+          node "$runner" ${{ matrix.first }} ${{ matrix.group }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -198,7 +201,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   navigation:
-    if: github.ref == 'refs/heads/ci/wob-f05-g22-navigation' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation'
+    if: github.ref == 'refs/heads/ci/wob-f05-g22-navigation' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -241,7 +244,7 @@ jobs:
           done
 
   boundary:
-    if: github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation'
+    if: github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -307,3 +310,14 @@ jobs:
           node tests/hosted/assert-route.mjs "$RUNNER_TEMP/first"
           node -e "for(const row of require('fs').readFileSync(process.argv[1],'utf8').trim().split('\n')){const {trace,...summary}=JSON.parse(row);console.log('G25_CLICK',JSON.stringify(summary))}" "$RUNNER_TEMP/clicks"
           node tests/hosted/delayed.mjs .pin/out/saves
+      - name: Compare idle, moving, blocked and recovering seats
+        run: node tests/hosted/cost.mjs
+      - uses: actions/checkout@v4
+        with:
+          ref: dcab72cbf08a670495b8379aee6e7f28e12bc049
+          path: .g0
+          persist-credentials: false
+      - name: Interrupt historical room recovery at all six publication boundaries
+        run: WOB_G0=.g0 node tests/hosted/crash.mjs
+      - name: Rotate 2000 Standard checkpoints and reconnect both controllers
+        run: node --expose-gc tests/large/retention.mjs --standard
