@@ -1,3 +1,4 @@
+import {motion,observeWalk,resetWalk} from './walk.mjs'
 import {signpost} from '../../src/frontier.ts'
 import {command,tick,region} from '../../src/engine.ts'
 import {duelFor,ring} from '../../src/arena.ts'
@@ -7,8 +8,10 @@ import {context} from './view.mjs'
 import {exact,natural,requireThat} from './schema.mjs'
 
 const cmdPattern=/^(?:guard|power|burst|trial|buy|sell|forge|drink|contract|abandon|pact|fury|ward|(?:learn:|slot:[0-3]:|cast:[0-2]:)[a-z][a-z0-9.-]*:[a-z0-9-]+)$/
-function sample(input){
-  requireThat(exact(input,'n ctx a')&&natural(input.n)&&input.n>0&&natural(input.ctx))
+function sample(input,standard){
+  const numbered=standard&&input?.a?.goal&&Object.hasOwn(input,'walk')
+  if(numbered)requireThat(natural(input.walk)&&input.walk>0)
+  requireThat(exact(input,numbered?'n ctx a walk':'n ctx a')&&natural(input.n)&&input.n>0&&natural(input.ctx))
   const {a}=input
   if(exact(a,'dx dy attack'))requireThat(Number.isInteger(a.dx)&&Number.isInteger(a.dy)&&Math.abs(a.dx)+Math.abs(a.dy)<=1&&typeof a.attack==='boolean')
   else if(exact(a,'goal'))requireThat(exact(a.goal,'x y')&&natural(a.goal.x)&&natural(a.goal.y))
@@ -46,10 +49,10 @@ export function admit(room,s,m,now){
     }
   }
   if(input!==null){
-    sample(input)
+    sample(input,room.standard)
     if(input.n>s.sample&&seen&&input.ctx===s.ctx&&seen.ctx===s.ctx){
-      requireThat(allowed(seen,input.a),400,'Target outside current view')
-      s.held={a:structuredClone(input.a),until:now+600}
+      if(input.a.goal)requireThat(Object.hasOwn(input,'walk')===(room.standard&&!seen.area.arena))
+      motion(s,input,now,allowed(seen,input.a))
       s.sample=input.n
     }
   }
@@ -116,6 +119,11 @@ export function transact(room,now){
     })
     arena.set(d.faction,local)
   }
+  let walks
+  if(seats.some(s=>s.walk))inputs.finish=draft=>{
+    walks=seats.map((s,i)=>s.walk&&prior[i]===context(draft,draft.heroes[s.id-1])?
+      observeWalk(draft,s,now):null)
+  }
   // No externally visible publication until the engine commits.
   tick(w,actions[0],inputs)
   room.lastEffects=[...all]
@@ -135,11 +143,13 @@ export function transact(room,now){
     const h=w.heroes[s.id-1],d=duelFor(w,h)
     if(room.standard&&!d)signpost(region(w,h),h,i===1)
     if(prior[i]!==context(w,h)){
+      resetWalk(s)
       s.ctx++
       s.held=s.base=s.pending=s.parts=null
       s.events=[]
       return
     }
+    if(walks?.[i])Object.assign(s,walks[i])
     if(!s.gen)return
     const effects=d?arena.get(d.faction):all.get(h.regionId)
     for(const e of effects??[]){

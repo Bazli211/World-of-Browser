@@ -28,6 +28,7 @@ export function project(room,s){
   })
   if(room.standard)self.path=h.path||''
   const view={ctx:s.ctx,entities,pages,self,crowns:[...w.crowns]}
+  if(room.standard)view.nav=s.nav??null
   if(d){
     view.area={id:'arena/'+d.faction,name:'Crown trial',width:ring.width,height:ring.height,arena:true}
     for(const f of d.fighters)entities['h'+f.id]={...point(f),hp:f.hp,cap:f.cap,name:w.heroes[f.id-1].name}

@@ -1,12 +1,13 @@
 import {requireThat,exact,natural} from './schema.mjs'
 import {respond} from './stream.mjs'
+import {resetWalk} from './walk.mjs'
 import {admit,transact} from './actions.mjs'
 import {randomBytes,createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {ensure,ground} from '../../src/regions.ts'
 import {region} from '../../src/engine.ts'
 export const protocol='wob-coop-3'
-export const standardProtocol='wob-coop-4'
+export const standardProtocol='wob-coop-5'
 const hash=createHash('sha256').update('Classic/E2:wob-generated-1:basin-2:rules-1:wire-1')
 for(const path of ['base','skills','packs/ember','packs/moonrise','packs/wayfarer'])
   hash.update(readFileSync(new URL('../../content/'+path+'.json',import.meta.url)))
@@ -53,6 +54,7 @@ export class Room {
       }
       Object.assign(s,{last:now,control:nonce(),offer:null,gen:s.gen+1,ctx:s.ctx+1,held:null,
         sample:0,base:null,pending:null,parts:null,events:[],cursor:0})
+      resetWalk(s)
       s.binding=[this.protocol,manifest,this.id,this.epoch,s.id,s.gen].join('/')
       return {binding:s.binding,control:s.control,id:s.id,ack:s.ack,waiting:!!s.head,tick:this.w.tick,durable:this.durable}
     }

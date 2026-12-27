@@ -10,6 +10,11 @@ const invite=fresh||recall('room')
 if(fresh){remember('room',fresh);remember('controller','')}
 let controller=fresh||performance.getEntriesByType('navigation')[0]?.type!=='reload'?'':recall('controller')
 let binding,state,frameView,z=0,queue=[],head,goal,dir,attacking=false,joining=true,waiting=0,number=0,cache={},sync=true
+let walkNumber=0
+function select(to){
+  goal=to
+  if(to.goal)walkNumber++
+}
 let flashes=[],message='',lastRoutes='',lastKit='',stopped=false
 const active=()=>!el('controls').disabled
 function clearMotion(){dir=goal=null;attacking=false}
@@ -25,7 +30,7 @@ function aim(e){
   if(!p||!visible(v.area,v.entities['h'+v.self.id],p))return
   const target=Object.entries(v.entities).find(([id,o])=>id.startsWith('b')&&o.x===p.x&&o.y===p.y)
   const gate=v.gates?.find(g=>g.x===p.x&&g.y===p.y)
-  goal=target?{prey:+target[0].slice(1),life:target[1].life}:gate?{travel:gate.to}:{goal:p}
+  select(target?{prey:+target[0].slice(1),life:target[1].life}:gate?{travel:gate.to}:{goal:p})
 }
 function draw(){
   if(!state)return
@@ -105,7 +110,7 @@ function render(next){
   for(const p of v.signs??[])if(!p.closed)routes.push([(p.visited?'✓ ':'Walk to ')+p.name,{goal:{x:p.x,y:p.y}}])
   text('trail',(v.signs??[]).filter(p=>p.closed).map(p=>p.name+' closed').join(' · '))
   text('path',a.path?'Mastery · '+a.path:'')
-  if(json(routes)!==lastRoutes){lastRoutes=json(routes);buttons('routes',routes,to=>goal=typeof to==='string'?{travel:to}:to)}
+  if(json(routes)!==lastRoutes){lastRoutes=json(routes);buttons('routes',routes,to=>select(typeof to==='string'?{travel:to}:to))}
   const kit=['guard','power','drink','buy','sell','forge','contract'].map(x=>[x,x]).concat(a.learn.map(n=>['Learn '+n.split(':').at(-1),'learn:'+n]))
   if(!v.area.arena){
     if(!a.path&&a.level>=3&&a.mastery>=12)kit.push(['Fury path','fury'],['Ward path','ward'])
@@ -189,7 +194,7 @@ async function poll(){
     const a=goal||{dx:dir?.[0]||0,dy:dir?.[1]||0,attack:attacking}
     const raw=await send({binding,control:controller,rev:sync?0:state.rev,cursor:state?.cursor??0,
       part:cache.transfer?.part??'',index:cache.transfer?.items.length??0,
-      input:active()?{n:++number,ctx:state.view.ctx,a}:null,order:active()?head??null:null})
+      input:active()?{n:++number,ctx:state.view.ctx,a,...(a.goal&&protocol==='wob-coop-5'&&!state.view.area.arena?{walk:walkNumber}:{})}:null,order:active()?head??null:null})
     try{
       const m=assemble(cache,raw,binding,performance.now())
       if(m){

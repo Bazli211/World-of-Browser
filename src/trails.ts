@@ -1,5 +1,5 @@
 import { player, region } from './engine.ts'
-import type { World } from './engine.ts'
+import type { World,Region,Hero } from './engine.ts'
 import type { XY } from './regions.ts'
 import { dist, spec, ground, reachable, gates, open, occupant } from './regions.ts'
 
@@ -26,11 +26,20 @@ export function siteList(w:World,html:(s:string)=>string,btn:(act:string,label:s
 
 // Player intentions expire with their view. Track recent distinct tiles to
 // distinguish a detour from an immobile or oscillating goal.
+export function trailIssue(state:{idle:number,recent:number[]},r:Region,h:Hero,target:XY){
+  if(!open(r,target)||!reachable(r,target,h))return 'closed'
+  const tile=h.y*r.width+h.x
+  if(!state.recent.includes(tile)){
+    if(state.recent.length===16)state.recent.shift()
+    state.recent.push(tile)
+    state.idle=0
+  }else if(++state.idle>=24)return occupant(r,target)?'occupied':'blocked'
+}
 export function trailWatch(){
-  let intent='',idle=0
-  const recent=new Set<number>()
+  let intent=''
+  const state={idle:0,recent:[] as number[]}
   function reset(){
-    intent='';idle=0;recent.clear()
+    intent='';state.idle=state.recent.length=0
   }
   function observe(w:World,goal?:XY,route?:string){
     const r=region(w),h=player(w)
@@ -38,15 +47,9 @@ export function trailWatch(){
     if(!target||!ground(r)){reset();return}
     const key=[h.id,h.falls,r.id,target.x,target.y].join('/')
     if(intent!==key){reset();intent=key}
-    if(!open(r,target)||!reachable(r,target,h))return 'The route is closed. Choose a different crossing.'
-    const tile=h.y*r.width+h.x
-    if(!recent.has(tile)){
-      if(recent.size===16)recent.delete(recent.values().next().value!)
-      recent.add(tile)
-      idle=0
-    }else if(++idle>=24){
-      return occupant(r,target)?'A creature occupies the destination. Clear it or retry later.':'The trail is blocked. Try another approach.'
-    }
+    const reason=trailIssue(state,r,h,target)
+    if(reason==='closed')return 'The route is closed. Choose a different crossing.'
+    if(reason)return reason==='occupied'?'A creature occupies the destination. Clear it or retry later.':'The trail is blocked. Try another approach.'
   }
   return {reset,observe}
 }

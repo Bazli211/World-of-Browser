@@ -48,7 +48,8 @@ test('Both hosted seats replace waypoints with movement samples and resume on a 
   const clients=room.seats.map((s,i)=>client(room,i))
   for(const c of clients)c.poll(0)
   let n=0
-  const send=(c,a)=>c.poll(n*100,{input:{n,ctx:c.state.view.ctx,a}})
+  let walk=1
+  const send=(c,a)=>c.poll(n*100,{input:{n,ctx:c.state.view.ctx,a,...(a.goal?{walk}:{})}})
   function move(action){
     n++
     clients.forEach((c,i)=>send(c,action(i)))
@@ -70,6 +71,7 @@ test('Both hosted seats replace waypoints with movement samples and resume on a 
   assert(stopped.every(x=>x>14&&x<24))
   for(let i=0;i<20;i++)move(seat=>({dx:0,dy:0,attack:(i+seat)%2===0}))
   assert.deepEqual(players.map(h=>h.x),stopped)
+  walk++
   for(let i=0;i<24;i++)move(()=>({goal}))
   for(const h of players)assert.equal(e.dist(h,goal),0)
   for(let i=0;i<30&&players.some(h=>h.regionId===r.id);i++)

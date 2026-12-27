@@ -68,7 +68,7 @@ async function hosted(raw,goal,restart){
   for(let n=1;n<=250;n++){
     if(restart&&[2,9,17].includes(n))await joinBoth(await e.encode(room.w))
     const now=(room.w.tick+1)*100
-    clients.forEach((c,i)=>c.poll(now,{input:{ctx:c.state.view.ctx,n,a:i?{dx:0,dy:0,attack:false}:{goal}}}))
+    clients.forEach((c,i)=>c.poll(now,{input:{ctx:c.state.view.ctx,n,...(i?{}:{walk:1}),a:i?{dx:0,dy:0,attack:false}:{goal}}}))
     assert(room.step(now))
     const h=e.player(room.w)
     assert.equal(watch.observe(room.w,goal),undefined)

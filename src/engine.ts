@@ -639,7 +639,7 @@ function monster(w:World,r:Region,b:Beast,fx:Effect[],actors:Hero[]) {
 // A reader may fail after another actor, shot or region already acted. Stage
 // a single fixed step and publish only after the last read. Retry the same
 // inputs at the unchanged tick. Complete authored maps need no draft.
-type HostedInputs=Map<number,Action>&{prepare?:(w:World)=>void,observe?:(id:string,e:Effect[])=>void,arena?:(d:Duel,start?:boolean)=>void} // @host
+type HostedInputs=Map<number,Action>&{finish?:(w:World)=>void,prepare?:(w:World)=>void,observe?:(id:string,e:Effect[])=>void,arena?:(d:Duel,start?:boolean)=>void} // @host
 export function tick(w:World,input:Action={},guests=new Map<number,Action>()):Effect[]{
   if(!(guests as HostedInputs).prepare) // @host
   if(!w.regions.some(r=>r[reader]))return advance(w,input,guests)
@@ -665,6 +665,7 @@ export function tick(w:World,input:Action={},guests=new Map<number,Action>()):Ef
     return out
   }
   const draft=copy(w),fx=advance(draft,input,guests)
+  ;(guests as HostedInputs).finish?.(draft) // @host
   copy(draft,true)
   return fx
 }

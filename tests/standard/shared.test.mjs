@@ -12,7 +12,7 @@ import {encode} from '../../src/persistence/codec.ts'
 import {command} from '../../src/engine.ts'
 import {visible} from '../../host/large/pages.mjs'
 
-test('G6 v4 scoped signs, independent visits and earn both spells from level one',async()=>{
+test('G6 scoped signs, independent visits and earn both spells from level one',async()=>{
   const w=sharedGame(1,256),room=new Room(w,undefined,true)
   assert.equal(room.protocol,standardProtocol)
   assert.throws(()=>room.exchange(room.seats[0],{manifest,protocol,join:''}),/Incompatible/)
@@ -25,7 +25,7 @@ test('G6 v4 scoped signs, independent visits and earn both spells from level one
       const now=100*++n
       for(const [i,c] of cs.entries()){
         const {rev,view,ack}=c.state,ctx=view.ctx
-        c.poll(now,{input:{n,ctx,a:i?b:a},order:cmd?{seq:ack+1,ctx,rev,cmd}:null})
+        c.poll(now,{input:{n,ctx,a:i?b:a,...((i?b:a).goal?{walk:1}:{})},order:cmd?{seq:ack+1,ctx,rev,cmd}:null})
       }
       assert.ok(room.step(now))
       cs.forEach(c=>c.poll(now))

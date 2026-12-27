@@ -24,7 +24,7 @@ export function respond(room,s,m,now,outcome){
     s.base=null
     s.pending=null
   }else if(s.pending&&s.pending.view.ctx===s.ctx&&s.pending.rev===m.rev+1&&s.pending.tick===room.w.tick&&
-      s.pending.packet.d===room.durable&&s.pending.packet.o===outcome&&s.pending.packet.n===(room.pause||room.notice||'')){
+      (!room.standard||s.pending.view.nav===s.nav)&&s.pending.packet.d===room.durable&&s.pending.packet.o===outcome&&s.pending.packet.n===(room.pause||room.notice||'')){
     return s.pending.packet
   }
   const view=project(room,s)
