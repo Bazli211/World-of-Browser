@@ -71,3 +71,10 @@ test('A live blockade with no alternative stops at the entrance until clear',()=
   b.spawn=100
   assert.deepEqual(next(),tile(32,10))
 })
+
+test('A distant pass blocker cannot veto every entrance on the way home',async()=>{
+  const {run}=await import('./transitions.mjs')
+  const {modules}=await import('./stops.mjs')
+  const result=await run(await modules(),311,20)
+  assert(result.ok,JSON.stringify(result))
+})

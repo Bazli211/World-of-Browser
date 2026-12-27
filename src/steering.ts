@@ -31,9 +31,10 @@ export function steer(w:World,r:Region,h:Hero,a:Action){
     router.step(h,to,v=>dist(v,h)<=1&&!!dist(v,to)&&!!occupant(r,v),axis,exit)
   if(q&&occupant(r,q))return {...a,goal:undefined,travel:undefined}
   // A free landing can be cut off from the rest of its page. Only probe
-  // from the boundary, using live occupants inside the landing page.
+  // within the two-tile avoidance range of the landing. A distant beast
+  // blocking a pass deep in that page must not veto every entrance to it.
   if(q&&exit&&exit.x>=0&&dist(exit,to)){
-    const blockers=r.beasts.filter(b=>!b.spawn&&samePage(b,exit)&&dist(b,to))
+    const blockers=r.beasts.filter(b=>!b.spawn&&samePage(b,exit)&&dist(b,exit)<=2&&dist(b,to))
     if(blockers.length&&!router.step(exit,to,v=>blockers.some(b=>!dist(b,v)),axis)){
       // Resolve the detour before entering the pocket. Mask that entrance
       // for this search only. A bounded local search may have no answer.
