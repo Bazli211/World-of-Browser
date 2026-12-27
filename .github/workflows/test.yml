@@ -212,6 +212,8 @@ jobs:
         run: |
           WOB_G22=.g22 node tests/encounters/boundary/gate809.mjs --control
           WOB_G21=.g21 node tests/encounters/boundary/gate809.mjs --previous
+      - name: Require six peaceful boundary returns including both historical saves
+        run: node tests/encounters/boundary/gate809.mjs
       - name: Reproduce 51 mixed-input stops against G.2.1
         run: WOB_G21=.g21 node tests/encounters/transitions.mjs --control
       - name: Require all 51 walks to return on the candidate

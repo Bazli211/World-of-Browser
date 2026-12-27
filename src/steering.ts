@@ -24,6 +24,13 @@ export function steer(w:World,r:Region,h:Hero,a:Action){
   const near=cautious&&r.beasts.filter(b=>!b.spawn&&dist(h,b)&&dist(h,b)<=2&&dist(b,to))
   const q=near&&near.length?router.avoid(h,to,near,axis):
     router.step(h,to,v=>dist(v,h)<=1&&!!dist(v,to)&&!!occupant(r,v),axis)
+  // A free landing can lead straight back out of a pocket. Before crossing,
+  // require an onward step with the same occupancy rule as on the next tick.
+  // If it fails, use the local search on this side of the boundary too.
+  if(q&&dist(q,to)&&((q.x>>5)!==(h.x>>5)||(q.y>>5)!==(h.y>>5))){
+    if(occupant(r,q,undefined,1)&&!router.step(q,to,
+      v=>dist(v,q)<=1&&!!dist(v,to)&&!!occupant(r,v),axis))return a
+  }
   if(q&&occupant(r,q))return {...a,goal:undefined,travel:undefined}
   return q?{...a,dx:q.x-h.x,dy:q.y-h.y}:a
 }
