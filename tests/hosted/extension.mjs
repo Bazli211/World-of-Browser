@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 const [first,group]=process.argv.slice(2)
-assert(['1101','1201','1401'].includes(first))
+assert(['1101','1201','1301','1401'].includes(first))
 const child=spawnSync(process.execPath,['tests/encounters/confirm.mjs',first,group],{stdio:'inherit'})
 const known=first==='1101'&&group==='core'
 assert.equal(child.status,known?1:0,'Unexpected survey result')
@@ -25,3 +25,13 @@ for(const [name,{candidate:c,issues}] of Object.entries(scores)){
   }else assert.deepEqual(issues,[])
 }
 if(known)assert(scores.late)
+
+// Independent Central Bridge trial. The serialized records include both
+// world and ordered-effect digests. Keep the other 23 journeys unchanged.
+if(first==='1301'&&group==='sites'){
+  const bridge=rows.filter(r=>r.policy==='encounters'&&r.route==='bridge-1')
+  assert.equal(bridge.length,24)
+  assert.equal(bridge.find(r=>r.seed===1305).home,989)
+  const bytes=bridge.map(r=>JSON.stringify(r)+'\n').join('')
+  assert.equal(createHash('sha256').update(bytes).digest('hex'),'344774a4cc5863a810d8421913469798824c1ec7faadb66c851a72d36b2b62d5')
+}

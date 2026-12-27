@@ -168,13 +168,13 @@ jobs:
           retention-days: 14
 
   trails:
-    if: github.ref == 'refs/heads/ci/wob-f05-g21-stabilization' || github.ref == 'refs/heads/ci/wob-f05-g22-navigation' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery'
+    if: github.ref == 'refs/heads/ci/wob-f05-g21-stabilization' || github.ref == 'refs/heads/ci/wob-f05-g22-navigation' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
-        first: [1, 101, 201, 301, 401, 501, 601, 701, 801, 901, 1001, 1101, 1201, 1401]
+        first: [1, 101, 201, 301, 401, 501, 601, 701, 801, 901, 1001, 1101, 1201, 1301, 1401]
         group: [core, sites, large]
     steps:
       - uses: actions/checkout@v4
@@ -201,7 +201,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   navigation:
-    if: github.ref == 'refs/heads/ci/wob-f05-g22-navigation' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery'
+    if: github.ref == 'refs/heads/ci/wob-f05-g22-navigation' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -244,7 +244,7 @@ jobs:
           done
 
   boundary:
-    if: github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery'
+    if: github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -295,6 +295,10 @@ jobs:
           ref: 6f7b92bb5bea25aa46dab9a1d1f6db25e72ca5d6
           path: .g23
           persist-credentials: false
+      - name: Return from Central Bridge and recover a real blocked walk in offline Chrome
+        run: |
+          node tools/standard.mjs
+          node tests/standard/progress-browser.mjs
       - name: Reproduce all twelve original clicks and both waypoint controls
         run: node tests/hosted/baseline.mjs .pin/src .g23
       - name: Crossing probes, both banks and independent target offsets
@@ -311,7 +315,9 @@ jobs:
           node -e "for(const row of require('fs').readFileSync(process.argv[1],'utf8').trim().split('\n')){const {trace,...summary}=JSON.parse(row);console.log('G25_CLICK',JSON.stringify(summary))}" "$RUNNER_TEMP/clicks"
           node tests/hosted/delayed.mjs .pin/out/saves
       - name: Compare idle, moving, blocked and recovering seats
-        run: node tests/hosted/cost.mjs
+        run: |
+          lscpu | grep -E '^CPU\(s\):|^Model name:'
+          node tests/hosted/cost.mjs
       - uses: actions/checkout@v4
         with:
           ref: dcab72cbf08a670495b8379aee6e7f28e12bc049
