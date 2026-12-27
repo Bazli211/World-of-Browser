@@ -89,3 +89,36 @@ done
 Seeds 801–824 have entered regression coverage. Record the first 901–924 results before tuning. Leave 1001–1024 for independent acceptance. Retain 256 as the default and revisit active hunting progression with F05.1. To roll back the candidate, return to the previous build with a preserved copy of the original world. The old steering problem can then recur on the saved walk.
 
 Seed 904 exposed another reversal during the second attack-enabled return. A fighter moving along a seam can face an occupied passage with a route that reverses directly away from the destination. While the fighter is still cooling down from an exchange with that opponent, wait for the passage to clear and reconsider every tick. This uses the existing cooldown and hit attribution. It reads no attack button, grants no free hit and creates no saved state. A peaceful traveller can still take the escape route. The ordinary blocked-trail warning still applies.
+
+## Small-world navigation and warning accounting
+
+The 128 × 128 Basin used a new local search at every step. On the way home from Sun Spire, a wandering creature could alternately open and close the preferred crossing from well outside pursuit range. On both RC1 and G.2.3 this caused the following interruptions with a valid path still available.
+
+| Seed | Pre-warning save | First pause | Position | Home after a new command with attack held | G.2.4 uninterrupted return |
+| --- | --- | --- | --- | --- | --- |
+| 1006 | 413 | 449 | 55, 94 | 733 | 713 |
+| 1007 | 349 | 385 | 91, 94 | 721 | 693 |
+
+For controlled travel on that map, treat a distant living creature one step off the crossing lane as a possible obstruction. The lane covers the three crossing tiles and the first two approach tiles at either end. Use a free alternative if available. For an explicit destination past an obstructed crossing on its own row, first try another crossing with the existing temporary routing overlay. Exclude the requested endpoint from planning obstacles and check actual occupancy on the step itself. Real closures still apply. The ordinary local search remains available if the extra exclusions seal the route.
+
+The decision uses current positions only. No attack input, saved route, new random draw, permanent closure, additional warning grace period or change to NPC orders is involved. A creature on the sole exit can still stop a peaceful walk. Wait for clearance, choose another destination or take manual control. Keep that case distinct from a reachable route with unjustified reversals.
+
+### Reproduction
+
+Use Node 24 in this checkout. Put separate source trees for c6db13c and 6f7b92b in .rc1 and .g23.
+
+```sh
+node tools/standard.mjs
+node tests/encounters/small.mjs control .rc1
+node tests/encounters/small.mjs control .g23 ../small
+WOB_RC1=.rc1 WOB_G23=.g23 node --test tests/encounters/small*.test.mjs
+node tests/encounters/small-replay.mjs ../small
+WOB_SMALL="$(realpath ../small)" node tests/standard/browser.mjs
+WOB_RC1=.rc1 node tests/encounters/confirm.mjs 1001 sites
+```
+
+Each export is recreated from ordinary travel and checked against the independent save digest. Import either pre-warning file and walk to the Vale once. An already paused export requires a fresh travel request. The hosted probe instead clicks visible points beyond the two crossings, comparing uninterrupted rooms with three restarts per walk.
+
+The survey now applies the trail watcher to both policies, stops at the first pause and tracks interruption separately from arrival. Old records that continued through a pause cannot pass as uninterrupted. An interrupted run retains the existing incomplete-trip penalty for scoring. Its penalty is not an observed quiet stretch. Score the first leg even if a second expedition was scheduled.
+
+Use seeds 1001–1024 for regression and leave 1101–1124 for independent review. Keep active hunting progression under review for F05.1. Roll back to the previous build with a preserved copy of the world. Saves need no conversion, but older engines may repeat the interruption.

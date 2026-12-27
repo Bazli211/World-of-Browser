@@ -198,3 +198,7 @@ The independent G.2.1 review added mixed attack schedules to the earlier fixed-i
 ## F05-G.2.3 · Terrain boundary navigation
 
 The [boundary checks](stabilization.md#terrain-boundary-navigation) cover the second peaceful Sun Spire expedition, temporary blockages and crossing selection on both axes. Preserve the independent seed 809 saves, seed 311 mixed return and seed 318 retry case. Keep promotion on hold for independent review and owner approval.
+
+## F05-G.2.4 · Small-world navigation
+
+The independent G.2.3 review closed the seed 809 boundary failure and exposed two historical interruptions on 128-square returns. [Reproduction and recovery](stabilization.md#small-world-navigation-and-warning-accounting) cover seeds 1006 and 1007, both portable states, Chrome and two-seat travel. Stop the survey at the first warning on both policies. Keep 256 as the default, retain progression pacing for F05.1 review and reserve 1101–1124 for independent testing. Candidate only, pending acceptance.
