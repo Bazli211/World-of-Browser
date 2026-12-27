@@ -158,13 +158,13 @@ jobs:
           retention-days: 14
 
   trails:
-    if: github.ref == 'refs/heads/ci/wob-f05-g21-stabilization' || github.ref == 'refs/heads/ci/wob-f05-g22-navigation'
+    if: github.ref == 'refs/heads/ci/wob-f05-g21-stabilization' || github.ref == 'refs/heads/ci/wob-f05-g22-navigation' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
-        first: [1, 101, 201, 301, 401, 501, 601, 701]
+        first: ${{ fromJSON(github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' && '[801]' || '[1,101,201,301,401,501,601,701]') }}
         group: [core, sites, large]
     steps:
       - uses: actions/checkout@v4
@@ -178,7 +178,7 @@ jobs:
           ref: c6db13c0ad1b96b78ce2cff67707bb96a1cbcb1b
           path: .rc1
           persist-credentials: false
-      - name: Compare the RC1 and G.2.2 itineraries
+      - name: Compare the RC1 and candidate itineraries
         run: node tests/encounters/confirm.mjs ${{ matrix.first }} ${{ matrix.group }}
       - uses: actions/upload-artifact@v4
         if: always()
@@ -227,5 +227,28 @@ jobs:
       - name: Compare patrols, nearby hunting and unrestricted hunting over 6000 ticks
         run: |
           for seed in 301 304 307 310 313 316 319 322; do
+            node tests/encounters/fairness.mjs patrol "$seed"
+          done
+
+  boundary:
+    if: github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Repeat with a peaceful second walk after a portable reload
+        run: node tests/encounters/boundary/cohort.mjs repeat
+      - name: Cover variable attack intervals and return-only changes
+        run: node tests/encounters/boundary/cohort.mjs turn
+      - name: Run five mixed schedules on seeds 801 through 824
+        run: node tests/encounters/boundary/cohort.mjs mixed
+      - name: Record hunting outcomes without tuning payouts
+        run: |
+          for seed in 801 804 807 810 813 816 819 822; do
             node tests/encounters/fairness.mjs patrol "$seed"
           done
