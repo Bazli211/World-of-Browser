@@ -102,7 +102,7 @@ export function routes(width:number,height:number,page:Source,base?:{edges:Uint1
     const here=vertex(id,a),there=vertex(goal,b)
     return here===there||!!distances(there)?.has(here)
   }
-  function step(from:XY,to:XY,blocked?:(q:XY)=>boolean,road?:'horizontal'|'vertical'){
+  function step(from:XY,to:XY,blocked?:(q:XY)=>boolean,road?:'horizontal'|'vertical',exitTile?:XY){
     const grid={width,height,terrain:[]}
     if(!inside(grid,from)||!inside(grid,to)||from.x===to.x&&from.y===to.y)return
     const id=pageId(from),goal=pageId(to),start=cell(from),end=cell(to)
@@ -141,8 +141,13 @@ export function routes(width:number,height:number,page:Source,base?:{edges:Uint1
           let rank:number
           if(!axis)rank=Math.abs(vertical?y0+y-to.y:x0+x-to.x)
           else rank=(vertical?dy[d]:dx[d])===axis?0:1
-          if(!rank)return point(dir)
-          if(other<0||rank<score){other=dir;score=rank}
+          if(rank<score){
+            // Report the selected entrance even when the first step runs
+            // along the boundary. Callers can check the hop after this one.
+            if(exitTile){exitTile.x=x0+x;exitTile.y=y0+y}
+            if(!rank)return point(dir)
+            other=dir;score=rank
+          }
           continue
         }
         if(exit||!n&&j===end)return point(dir)
@@ -155,10 +160,10 @@ export function routes(width:number,height:number,page:Source,base?:{edges:Uint1
   // A live blocker can split the next page immediately beyond a seam.
   // Share immutable faces, replacing just the affected pages in a short-lived
   // copy. Never publish occupancies as closures or cache paths through them.
-  function avoid(from:XY,to:XY,points:XY[],road:'horizontal'|'vertical'):XY|undefined{
+  function avoid(from:XY,to:XY,points:XY[],road:'horizontal'|'vertical',exitTile?:XY):XY|undefined{
     const overlay=routes(width,height,page,{edges:faces,walls:closed})
     overlay.restrict([...Array.from(closed,k=>({x:k%width,y:Math.floor(k/width)})),...points])
-    return overlay.step(from,to,undefined,road)
+    return overlay.step(from,to,undefined,road,exitTile)
   }
   return {observe,step,avoid,stats,connected,restrict,
     get revision(){return revision},get restricted(){return closed.size>0},

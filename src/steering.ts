@@ -1,7 +1,10 @@
 // Controlled Basin journeys only. The caller has selected a human seat.
 // Resolve the request again on every ready move, including after a reload.
 import type {Hero,World,Region,Action} from './engine.ts'
-import {ground,gates,occupant,dist,reachable} from './regions.ts'
+import {ground,gates,occupant,dist,reachable,nextStep} from './regions.ts'
+import type {XY} from './regions.ts'
+
+const samePage=(a:XY,b:XY)=>(a.x>>5)===(b.x>>5)&&(a.y>>5)===(b.y>>5)
 
 export function steer(w:World,r:Region,h:Hero,a:Action){
   if(h.move>w.tick||a.dx||a.dy||a.prey!==undefined||!a.travel&&!a.goal)return a
@@ -22,15 +25,23 @@ export function steer(w:World,r:Region,h:Hero,a:Action){
   // whole approach for every beast two tiles away. Neither may walk
   // through an occupied tile, even when that tile is the destination.
   const near=cautious&&r.beasts.filter(b=>!b.spawn&&dist(h,b)&&dist(h,b)<=2&&dist(b,to))
-  const q=near&&near.length?router.avoid(h,to,near,axis):
-    router.step(h,to,v=>dist(v,h)<=1&&!!dist(v,to)&&!!occupant(r,v),axis)
-  // A free landing can lead straight back out of a pocket. Before crossing,
-  // require an onward step with the same occupancy rule as on the next tick.
-  // If it fails, use the local search on this side of the boundary too.
-  if(q&&dist(q,to)&&((q.x>>5)!==(h.x>>5)||(q.y>>5)!==(h.y>>5))){
-    if(occupant(r,q,undefined,1)&&!router.step(q,to,
-      v=>dist(v,q)<=1&&!!dist(v,to)&&!!occupant(r,v),axis))return a
-  }
+  const edge=(n:number)=>(n&31)===0||(n&31)===31
+  const exit=edge(h.x)||edge(h.y)?{x:-1,y:-1}:undefined
+  const q=near&&near.length?router.avoid(h,to,near,axis,exit):
+    router.step(h,to,v=>dist(v,h)<=1&&!!dist(v,to)&&!!occupant(r,v),axis,exit)
   if(q&&occupant(r,q))return {...a,goal:undefined,travel:undefined}
+  // A free landing can be cut off from the rest of its page. Only probe
+  // from the boundary, using live occupants inside the landing page.
+  if(q&&exit&&exit.x>=0&&dist(exit,to)){
+    const blockers=r.beasts.filter(b=>!b.spawn&&samePage(b,exit)&&dist(b,to))
+    if(blockers.length&&!router.step(exit,to,v=>blockers.some(b=>!dist(b,v)),axis)){
+      // Resolve the detour before entering the pocket. Mask that entrance
+      // for this search only. A bounded local search may have no answer.
+      const alt=nextStep(r,h,to,v=>!dist(v,exit)||!!occupant(r,v))??
+        router.avoid(h,to,blockers,axis)
+      if(!alt||!dist(alt,exit)||occupant(r,alt))return {...a,goal:undefined,travel:undefined}
+      return {...a,dx:alt.x-h.x,dy:alt.y-h.y}
+    }
+  }
   return q?{...a,dx:q.x-h.x,dy:q.y-h.y}:a
 }
