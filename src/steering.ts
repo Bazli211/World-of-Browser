@@ -30,6 +30,19 @@ export function steer(w:World,r:Region,h:Hero,a:Action){
   const q=near&&near.length?router.avoid(h,to,near,axis,exit):
     router.step(h,to,v=>dist(v,h)<=1&&!!dist(v,to)&&!!occupant(r,v),axis,exit)
   if(q&&occupant(r,q))return {...a,goal:undefined,travel:undefined}
+  // On a straight boundary a live opponent can make the next crossing
+  // switch to the reverse direction, then back as soon as we step away.
+  // Yield only during an exchange already in progress with that blocker.
+  // A peaceful walk or an expired cooldown retains the escape route.
+  if(q&&exit&&exit.x>=0&&h.cooldown>=w.tick&&samePage(h,q)){
+    const dx=h.x-q.x,dy=h.y-q.y
+    if((dx&&edge(h.y)||dy&&edge(h.x))&&dx*(to.x-h.x)+dy*(to.y-h.y)>0){
+      const front={x:h.x+dx,y:h.y+dy}
+      const claim=occupant(r,front)?.assist
+      if(claim&&claim.id===h.id&&claim.until>=r.clock&&samePage(front,h))
+        return {...a,goal:undefined,travel:undefined}
+    }
+  }
   // A free landing can be cut off from the rest of its page. Only probe
   // within the two-tile avoidance range of the landing. A distant beast
   // blocking a pass deep in that page must not veto every entrance to it.

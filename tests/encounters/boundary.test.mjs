@@ -78,3 +78,39 @@ test('A distant pass blocker cannot veto every entrance on the way home',async()
   const result=await run(await modules(),311,20)
   assert(result.ok,JSON.stringify(result))
 })
+
+test('A fighter need not reverse along the seam before the passage clears',async()=>{
+  const {modules,fresh}=await import('./stops.mjs')
+  const e=await modules(),w=fresh(e,904,256)
+  const h=e.player(w),r=w.regions[1],goal=e.ground(r).sites.find(s=>s.name==='Sun Spire')
+  let checks=0
+  for(let lap=0;lap<2;lap++){
+    const watch=e.trailWatch()
+    let entry=0,sign=0,home=0
+    while(w.tick<4000){
+      const a=!entry?{travel:r.id}:sign?{travel:w.regions[0].id,attack:true}:{goal,attack:true}
+      if(lap&&sign&&h.move<=w.tick+1){
+        const incoming={...w,tick:w.tick+1}
+        const on=steer(incoming,r,h,a),off=steer(incoming,r,h,{...a,attack:false})
+        assert.deepEqual(on,{...off,attack:true})
+        if(!on.dx&&!on.dy&&!on.travel){
+          checks++
+          // A previous hit cannot pin the player after the exchange ends.
+          const free=steer(incoming,r,{...h,cooldown:0},a)
+          assert(free.dx||free.dy||free.travel)
+        }
+      }
+      e.tick(w,a)
+      if(h.regionId!==r.id){
+        if(entry){assert.equal(h.regionId,w.regions[0].id);home=w.tick;break}
+        continue
+      }
+      entry||=w.tick
+      e.signpost(r,h)
+      if(!sign&&!dist(h,goal)){sign=w.tick;watch.reset();continue}
+      assert.equal(watch.observe(w,a.goal,a.travel),undefined,'Paused on tick '+w.tick)
+    }
+    assert(sign&&home&&!h.falls)
+  }
+  assert(checks>0)
+})

@@ -87,3 +87,5 @@ done
 | F | Keep existing gates for both editions, the host, persistence, terrain, historical simulations, Windows and Chrome. Compare 20 itineraries across ten cohorts against RC1. |
 
 Seeds 801–824 have entered regression coverage. Record the first 901–924 results before tuning. Leave 1001–1024 for independent acceptance. Retain 256 as the default and revisit active hunting progression with F05.1. To roll back the candidate, return to the previous build with a preserved copy of the original world. The old steering problem can then recur on the saved walk.
+
+Seed 904 exposed another reversal during the second attack-enabled return. A fighter moving along a seam can face an occupied passage with a route that reverses directly away from the destination. While the fighter is still cooling down from an exchange with that opponent, wait for the passage to clear and reconsider every tick. This uses the existing cooldown and hit attribution. It reads no attack button, grants no free hit and creates no saved state. A peaceful traveller can still take the escape route. The ordinary blocked-trail warning still applies.
