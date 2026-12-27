@@ -81,6 +81,16 @@ jobs:
           ref: 86e7e286f9d09ca2efef74c3c9bfea4599239751
           path: .g2
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 6f7b92bb5bea25aa46dab9a1d1f6db25e72ca5d6
+          path: .g23
+          persist-credentials: false
+      - name: Pin small-world warnings and separate retries on RC1 and G.2.3
+        run: |
+          node tests/encounters/small.mjs control .rc1 > "$RUNNER_TEMP/rc1-small"
+          node tests/encounters/small.mjs control .g23 | tee "$RUNNER_TEMP/g23-small"
+          cmp "$RUNNER_TEMP/rc1-small" "$RUNNER_TEMP/g23-small"
       - name: Reproduce five original stops and both G.2 saves
         run: WOB_G2=.g2 node tests/encounters/stops.mjs
       - name: Reproduce build and test simulation and UI
@@ -188,7 +198,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   navigation:
-    if: github.ref == 'refs/heads/ci/wob-f05-g22-navigation' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation'
+    if: github.ref == 'refs/heads/ci/wob-f05-g22-navigation' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -231,7 +241,7 @@ jobs:
           done
 
   boundary:
-    if: github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation'
+    if: github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
