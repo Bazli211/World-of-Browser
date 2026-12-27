@@ -47,3 +47,43 @@ done
 ```
 
 The 51-case transcript overlaps three schedules in the 120-case run. Report them separately. Inspect all 20 itineraries for each cohort including warnings. Seeds 301–324 are now regression inputs. Keep the first 701–724 observations with their commit and leave 801–824 for independent review. The active hunt intentionally includes an unrestricted nearest-prey policy. Report it separately from patrol and stationary measurements. No reward formula, encounter population, autonomous policy or save format changes here.
+
+## Terrain boundary navigation
+
+F05-G.2.3 changes player steering in generated regions that already use the long-distance router. The selected landing tile and the first move can differ when approaching an entrance along the seam. At a page edge the player asks whether the landing still has a way onward past live creatures within its two-tile avoidance range. If the exit leads into a pocket, the normal bounded local search can choose a detour while still on the original side. The existing temporary routing overlay is the fallback. An impassable corridor can still stop travel. Reconsider on the next command. No closure, waypoint, threat, cache or route preference is written to the save.
+
+A page-wide check proved too broad on the seed 311 return. A creature at a distant pass could veto every western opening and send the traveller back and forth along the seam. Keep this mixed-input control alongside the four rotated test corridors and the completely blocked case. Preserve the existing warning and manual controls. Creature movement, rewards, combat, NPC decisions, world generation, movement input and save formats retain their existing rules.
+
+### Reproduction
+
+Use Node 24 from the checkout. Point `WOB_G22` at a clean 480083c tree, `WOB_G21` at df12931 and `WOB_RC1` at c6db13c. Use separate directories for route outputs.
+
+```sh
+node tests/encounters/boundary/gate809.mjs --control
+node tests/encounters/boundary/gate809.mjs --previous
+node tests/encounters/boundary/gate809.mjs
+node --test tests/encounters/boundary.test.mjs
+node tools/standard.mjs
+node tests/encounters/boundary/replay.mjs
+node tests/encounters/boundary/cohort.mjs repeat
+node tests/encounters/boundary/cohort.mjs turn
+node tests/encounters/boundary/cohort.mjs mixed
+node tests/encounters/transitions.mjs
+node tests/encounters/transitions.mjs --mixed
+for first in 1 101 201 301 401 501 601 701 801 901; do
+  for group in core sites large; do
+    node tests/encounters/confirm.mjs "$first" "$group" "routes-$first-$group"
+  done
+done
+```
+
+| Stage | What to verify |
+| --- | --- |
+| A | Reproduce five blocked walks and one manual control on 480083c. Compare all six with df12931. |
+| B | The five automatic paths must reach the sign and come home without attacking, dying or needing help. Retain the manual control. |
+| C | Rotate the occupied corridor, remove and restore the blocker, clear the cache and verify the seed 311 return. |
+| D | Compare source and standalone state, effects, portable reloads and delayed retries. Import the tick 1809 save in Chrome and choose Walk toward Sun Spire. |
+| E | Repeat the reviewed seeds, both families of attack schedules and the patrol measurements. Check actual arrival on the second trip even though the journal already lists the sign. |
+| F | Keep existing gates for both editions, the host, persistence, terrain, historical simulations, Windows and Chrome. Compare 20 itineraries across ten cohorts against RC1. |
+
+Seeds 801–824 have entered regression coverage. Record the first 901–924 results before tuning. Leave 1001–1024 for independent acceptance. Retain 256 as the default and revisit active hunting progression with F05.1. To roll back the candidate, return to the previous build with a preserved copy of the original world. The old steering problem can then recur on the saved walk.

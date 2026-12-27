@@ -194,3 +194,7 @@ The 256-square default is provisional. Playtest encounter spacing and reasons to
 ## F05-G.2.2 · Navigation consistency
 
 The independent G.2.1 review added mixed attack schedules to the earlier fixed-input journeys. The [candidate checks](stabilization.md#navigation-consistency) cover the original reversals, live blockers, peaceful walks, portable copies, room controls and a real Chrome walk. Keep 256 as the default. Keep active hunting progression open for F05.1. Require independent acceptance before promoting a release.
+
+## F05-G.2.3 · Terrain boundary navigation
+
+The [boundary checks](stabilization.md#terrain-boundary-navigation) cover the second peaceful Sun Spire expedition, temporary blockages and crossing selection on both axes. Preserve the independent seed 809 saves, seed 311 mixed return and seed 318 retry case. Keep promotion on hold for independent review and owner approval.
