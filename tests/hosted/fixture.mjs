@@ -10,10 +10,11 @@ export const walk=(n,i=0,walk=1,goal=target(i))=>({input:{ctx:1,n,walk,a:{goal}}
 // Two stationary, harmless road blockers. No changes to movement cooldowns.
 export function road(size=128){
   const w=sharedGame(1,size),r=w.regions[1],room=new Room(w,undefined,true)
-  for(const b of r.beasts)Object.assign(b,{move:900,strike:900})
+  for(const b of r.beasts)Object.assign(b,{move:60,strike:30})
   const heroes=[w.heroes[0],w.heroes[3]]
   for(const [i,h] of heroes.entries()){
     Object.assign(h,{regionId:r.id,x:target(i).x-1,y:8})
+    h.exploration.recent.push(r.id);h.visits++
     Object.assign(r.beasts[i],target(i))
   }
   return {room,w,r,heroes}

@@ -296,3 +296,14 @@ jobs:
         run: node tests/hosted/baseline.mjs .pin/src .g23
       - name: Crossing probes, both banks and independent target offsets
         run: node tests/hosted/routes.mjs .pin/out/saves
+      - name: Open wire 4 rooms and restart on both sides of a stop
+        run: node tests/hosted/upgrade.mjs .pin/src .pin/out/saves
+      - name: Two real Chrome profiles, desktop and mobile touch
+        run: node tests/hosted/browser.mjs .pin/out/saves
+      - name: Confirm fresh and persisted clicks, then test timing offsets
+        run: |
+          node tests/hosted/clicks.mjs .pin/out/saves > "$RUNNER_TEMP/clicks"
+          grep '"mode":"fresh"' "$RUNNER_TEMP/clicks" > "$RUNNER_TEMP/first"
+          node tests/hosted/assert-route.mjs "$RUNNER_TEMP/first"
+          node -e "for(const row of require('fs').readFileSync(process.argv[1],'utf8').trim().split('\n')){const {trace,...summary}=JSON.parse(row);console.log('G25_CLICK',JSON.stringify(summary))}" "$RUNNER_TEMP/clicks"
+          node tests/hosted/delayed.mjs .pin/out/saves
