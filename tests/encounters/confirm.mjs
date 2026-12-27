@@ -10,7 +10,7 @@ import {routes} from './survey.mjs'
 import {summary,evaluate} from './score.mjs'
 const run=promisify(execFile)
 const [first,group,folder='cohort']=process.argv.slice(2)
-assert([1,101,201,301,401,501,601,701,801,901].includes(+first))
+assert([1,101,201,301,401,501,601,701,801,901,1001].includes(+first))
 assert(['core','sites','large'].includes(group))
 const select=name=>name==='large'?'large':['default','other','walk','late','later'].includes(name)?'core':'sites'
 const list=Object.keys(routes).filter(name=>select(name)===group)
@@ -26,7 +26,7 @@ async function worker(){
     const {route,policy,ids}=queue.shift()
     const ROOT=resolve(policy==='legacy'?process.env.WOB_RC1||'.rc1':'.')
     const {stdout}=await run(process.execPath,['tests/encounters/survey.mjs',policy,route,ids.join(',')],
-      {env:{...process.env,ROOT,PLAIN:'',WOB_WATCH:'1'}})
+      {env:{...process.env,ROOT,PLAIN:''}})
     const chunk=stdout.trim().split('\n').map(JSON.parse)
     assert.deepEqual(chunk.map(r=>r.seed),ids)
     assert(chunk.every(r=>r.route===route&&r.policy===policy))
@@ -43,8 +43,8 @@ for(const name of list){
   assert(control.n===24&&candidate.n===24)
   const pauses=selected('encounters').filter(r=>r.pause).map(r=>[r.seed,r.pause])
   const check=evaluate(name,control,candidate)
-  if(pauses.length)check.issues.push('walk paused')
-  scores[name]={control,candidate,pauses,...check}
+  const controlPauses=selected('legacy').filter(r=>r.pause).map(r=>[r.seed,r.pause])
+  scores[name]={control,candidate,pauses,controlPauses,...check}
   console.log('G21_SURVEY',first,name,JSON.stringify(scores[name]))
   if(check.issues.length)process.exitCode=1
 }

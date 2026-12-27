@@ -94,7 +94,7 @@ jobs:
       - name: Reproduce five original stops and both G.2 saves
         run: WOB_G2=.g2 node tests/encounters/stops.mjs
       - name: Reproduce build and test simulation and UI
-        run: WOB_RC1=.rc1 npm run check
+        run: WOB_RC1=.rc1 WOB_G23=.g23 npm run check
       - name: Verify autonomous pack progression, duel balance, succession and long simulations
         run: npm run test:simulation
       - name: Exercise standalone file in Chrome

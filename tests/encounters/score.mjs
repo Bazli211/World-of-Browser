@@ -6,7 +6,10 @@ const median=v=>{const a=v.slice().sort((x,y)=>x-y),i=a.length>>1;return (a[i]+a
 const stats=v=>({median:median(v),p90:v.slice().sort((x,y)=>x-y)[Math.ceil(v.length*.9)-1],max:Math.max(...v)})
 export function summary(rows){
   const n=rows.length,sum=f=>rows.reduce((s,r)=>s+Number(f(r)),0)
-  return {n,complete:sum(r=>r.complete),falls:sum(r=>r.falls),withoutFall:sum(r=>r.complete&&!r.falls),
+  // Old rows may have continued after a pause. Preserve the reported
+  // return but never count it as an uninterrupted success.
+  return {n,complete:sum(r=>r.complete),uninterrupted:sum(r=>r.complete&&!r.pause),
+    interrupted:sum(r=>!!r.pause),falls:sum(r=>r.falls),withoutFall:sum(r=>r.complete&&!r.falls),
     empty:sum(r=>r.full.first===null),early:sum(r=>r.full.first!==null&&r.full.first-r.entered<=300),
     outbound:sum(r=>r.out.first!==null),gap:stats(rows.map(r=>r.gap)),episodes:stats(rows.map(r=>r.full.episodes.length)),
     duration:stats(rows.map(r=>r.home?r.home-r.start:12000)),distinct:sum(r=>r.ids.length),
@@ -20,6 +23,7 @@ export function evaluate(route,a,b){
   const issues=[]
   const gate=(test,name)=>{if(!test)issues.push(name)}
   gate(b.complete===24,'completion')
+  gate(!b.interrupted,'walk paused')
   if(route==='default'){
     gate(!b.falls,'falls');gate(b.early>=18,'early');gate(b.empty<=1,'empty')
     gate(b.gap.median<=500,'median');gate(b.gap.p90<=900,'p90')
@@ -38,7 +42,7 @@ export function evaluate(route,a,b){
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
   const [start,...files]=process.argv.slice(2)
-  assert([1,101,201,301,401,501,601,701,801,901].includes(+start))
+  assert([1,101,201,301,401,501,601,701,801,901,1001].includes(+start))
   const data=files.flatMap(file=>readFileSync(file,'utf8').trim().split('\n').map(JSON.parse))
   const output={}
   for(const [name,rows] of Object.entries(Object.groupBy(data,r=>r.route))){
@@ -51,7 +55,8 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
     const control=get('legacy'),candidate=get('encounters')
     output[name]={control,candidate,...evaluate(name,control,candidate)}
     const pauses=sets.encounters.filter(r=>r.pause).map(r=>[r.seed,r.pause])
-    if(pauses.length){output[name].pauses=pauses;output[name].issues.push('walk paused')}
+    if(pauses.length)output[name].pauses=pauses
+    output[name].controlPauses=sets.legacy.filter(r=>r.pause).map(r=>[r.seed,r.pause])
   }
   console.log(JSON.stringify(output,null,2))
 // A score report can be complete and still contain a failed trip. Keep stdout

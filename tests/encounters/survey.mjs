@@ -45,7 +45,7 @@ export function journey(seed,route,policy='legacy'){
   const goal=find(site)
   for(let i=0;i<idle;i++)tick(w)
   function trip(){
-    const watch=process.env.WOB_WATCH&&policy==='encounters'?trailWatch():null
+    const watch=trailWatch()
     let pause
     let entered=null,arrival=null,home=null,firstNear=null,firstFall=null,peakChase=0
     const full=segment(),out=segment(),back=segment(),near=segment(),start=w.tick,clock=r.clock
@@ -73,7 +73,8 @@ export function journey(seed,route,policy='legacy'){
     })
     for(let i=0;i<12000;i++){
       const atGate=!dist(h,gate)
-      const effects=tick(w,!entered?{travel:r.id}:arrival?{travel:gate.to,attack}:{goal:targets[0],attack})
+      const input=!entered?{travel:r.id}:arrival?{travel:gate.to,attack}:{goal:targets[0],attack}
+      const effects=tick(w,input)
       fx.update(JSON.stringify(effects))
       if(h.regionId!==r.id){
         if(!entered)continue
@@ -95,10 +96,15 @@ export function journey(seed,route,policy='legacy'){
         assert(h.notes.visited.includes(s.id))
         checkpoints.push([s.id,w.tick])
         if(!targets.length)arrival=w.tick
-      }
-      if(watch&&!pause){
-        const issue=watch.observe(w,arrival?undefined:targets[0],arrival?gate.to:undefined)
-        if(issue)pause={tick:w.tick,x:h.x,y:h.y,issue}
+        watch.reset()
+      }else if(input.travel!==r.id){
+        // A dialog clears the live command. Stop both engines at the first
+        // warning. A separate replay may issue a new command after import.
+        const issue=watch.observe(w,input.goal,input.travel)
+        if(issue){
+          pause={tick:w.tick,x:h.x,y:h.y,issue}
+          break
+        }
       }
       if(h.trip?.reason)seen.push([w.tick,h.trip.reason])
     }
@@ -109,7 +115,10 @@ export function journey(seed,route,policy='legacy'){
       checkpoints,peakChase,ids:[...slots],species:[...kinds],lives:[...lives],actors,events,retreats:seen,
       digest:hash().update(JSON.stringify(w)).digest('hex'),fx:fx.digest('hex'),rng:r.rng}
   }
-  if(repeat)assert(trip().complete)
+  if(repeat){
+    const first=trip()
+    if(!first.complete)return {...first,leg:1}
+  }
   return trip()
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
