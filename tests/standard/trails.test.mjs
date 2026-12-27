@@ -22,10 +22,18 @@ test('G4 signs, personal visits, interrupted travel and closures',()=>{
   assert.match(list(),/North Bridge.*?Closed/)
   closeCrossings(w,r,[])
   const b=r.beasts.find(b=>!b.spawn)
-  for(let n=0;n<24;n++)assert.equal(watch.observe(w,b),undefined)
-  assert.match(watch.observe(w,b),/creature/)
+  // Sample a stationary position on 25 distinct ticks. Re-reading a
+  // frame must not advance the deadline or alter the live journey below.
+  const sample={...w}
+  for(let n=0;n<24;n++){
+    sample.tick++
+    assert.equal(watch.observe(sample,b),undefined)
+    assert.equal(watch.observe(sample,b),undefined)
+  }
+  sample.tick++
+  assert.match(watch.observe(sample,b),/creature/)
   watch.reset()
-  assert.equal(watch.observe(w,b),undefined)
+  assert.equal(watch.observe(sample,b),undefined)
   for(let i=0;i<400&&!signpost(r,h);i++)tick(w,{goal:bridge,attack:true})
   assert.match(list(),/✓ North Bridge/)
   assert.equal(signpost(r,h),undefined)
