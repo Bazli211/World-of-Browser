@@ -188,7 +188,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   navigation:
-    if: github.ref == 'refs/heads/ci/wob-f05-g22-navigation'
+    if: github.ref == 'refs/heads/ci/wob-f05-g22-navigation' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -203,6 +203,15 @@ jobs:
           ref: df12931ecdd714de8948cf978bb46f1d23c0b147
           path: .g21
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 480083cb9a9c4e854172581bdd7ee7456b9c55bf
+          path: .g22
+          persist-credentials: false
+      - name: Pin all six boundary outcomes on both historical engines
+        run: |
+          WOB_G22=.g22 node tests/encounters/boundary/gate809.mjs --control
+          WOB_G21=.g21 node tests/encounters/boundary/gate809.mjs --previous
       - name: Reproduce 51 mixed-input stops against G.2.1
         run: WOB_G21=.g21 node tests/encounters/transitions.mjs --control
       - name: Require all 51 walks to return on the candidate
