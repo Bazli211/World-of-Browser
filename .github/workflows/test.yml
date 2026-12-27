@@ -272,3 +272,25 @@ jobs:
           for seed in 801 804 807 810 813 816 819 822; do
             node tests/encounters/fairness.mjs patrol "$seed"
           done
+  recovery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/checkout@v4
+        with:
+          ref: 3876a924ebc08bf5217dce0b0cd06c85f197fdc4
+          path: .pin/src
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 6f7b92bb5bea25aa46dab9a1d1f6db25e72ca5d6
+          path: .g23
+          persist-credentials: false
+      - name: Reproduce all twelve original clicks and both waypoint controls
+        run: node tests/hosted/baseline.mjs .pin/src .g23
