@@ -29,9 +29,16 @@ export function frame(s,view,tick,durable,events=[],result=null,notice=''){
   return {b:s.binding,r:s.rev+1,t:tick,d:durable,a:s.ack,o:result,n:notice,f:events,
     base:delta?old.rev:null,v:delta?changes(old.view,view):view,h:summary(view)}
 }
-function validate(v,id){
+function validate(v,id,t,standard){
   const {area,entities,pages,self}=v,h=entities['h'+id]
   check(self.id===id&&valid(v.ctx)&&v.ctx>0&&h&&typeof area.id==='string'&&typeof area.arena==='boolean')
+  if(standard&&v.nav!==null){
+    const nav=v.nav
+    check(nav&&!area.arena&&keys(nav).join(',')==='ctx,id,reason,status,tick')
+    check(nav.ctx===v.ctx&&valid(nav.id)&&nav.id>0&&valid(nav.tick)&&nav.tick<=t)
+    check(nav.status==='arrived'?nav.reason===null:nav.status==='stopped'&&
+      ['occupied','closed','outside','blocked','expired'].includes(nav.reason))
+  }else check(standard||!Object.hasOwn(v,'nav'))
   for(const n of [area.width,area.height])check(valid(n)&&n>0&&n<=1000)
   check(visible(area,h,h)&&keys(entities).length<=256)
   for(const k of keys(entities)){
@@ -60,10 +67,11 @@ export function apply(state,m,binding){
   if(state&&m.r<=state.rev)return state
   const id=Number(binding.split('/').at(-2))
   check(valid(m.t)&&m.t>=(state?.tick??0)&&valid(m.a)&&m.a>=(state?.ack??0)&&(m.d===null||valid(m.d)&&m.d<=m.t))
+  const standard=binding.startsWith('wob-coop-5/')
   let v=m.v
   if(m.base!==null){
     check(state&&state.binding===binding&&state.rev===m.base&&m.r===m.base+1)
-    validate(state.view,id)
+    validate(state.view,id,state.tick,standard)
     check(summary(state.view)===state.hash)
     v={...state.view}
     for(const k of keys(m.v)){
@@ -80,7 +88,7 @@ export function apply(state,m,binding){
       }
     }
   }
-  validate(v,id)
+  validate(v,id,m.t,standard)
   check(summary(v)===m.h&&(!state||v.ctx>state.view.ctx||v.ctx===state.view.ctx&&json(v.area)===json(state.view.area)))
   let cursor=state?.cursor??0
   const effects=[]

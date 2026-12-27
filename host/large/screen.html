@@ -15,6 +15,9 @@ canvas{width:100%;display:block;background:#071111;touch-action:none;outline:1px
 progress{width:100%;accent-color:#89e7bd;height:11px}#actions,#routes,#kit{display:flex;gap:5px;flex-wrap:wrap;margin:10px 0}
 #actions button{flex:auto}#pad{display:grid;grid-template-columns:repeat(3,1fr);margin:12px auto;gap:5px;max-width:230px}#pad button{font-size:19px}
 #pad button:first-child{grid-column:2}#pad button:nth-child(2){grid-column:1}#pad button:last-child{grid-column:2}
+#walkStop{margin:10px 0;padding:12px 14px;border-left:3px solid #edbc72;background:#202f2a;border-radius:4px}
+#walkStop strong{color:#ffcf84}#walkStop button{min-height:44px;margin:9px 6px 0 0}
+#walkStop #retry{background:#9fefd2;color:#09201d}
 #note{min-height:23px}footer{padding:10px 0;border-top:1px solid #355051}summary{cursor:pointer;color:#9fefd2;padding:6px 0}
 @media(max-width:760px){body{padding:10px 12px}header{padding-bottom:7px}header b{font-size:10px}main{display:block;margin:6px 0}aside{border:0;padding:0}h1{font-size:24px}h2{font-size:19px}button{font-size:13px;padding:8px}#pad{grid-template-columns:repeat(4,1fr);max-width:none}#pad button:first-child,#pad button:nth-child(2),#pad button:last-child{grid-column:auto}#stats{line-height:1.35}#actions{margin:4px 0}canvas{max-height:47vh;max-width:47vh;margin:7px auto}}
 </style>
@@ -24,7 +27,11 @@ progress{width:100%;accent-color:#89e7bd;height:11px}#actions,#routes,#kit{displ
 <main><section>
 <div class="line"><h1 id="name">The frontier</h1><button id="zoom">Zoom · Z</button></div>
 <div class="line"><span class="tag" id="coord"></span><small id="time">Waiting for room</small></div>
-<canvas width="560" height="336" aria-label="Local map. Click to walk or hunt, or use arrow keys."></canvas>
+<canvas tabindex="0" width="560" height="336" aria-label="Local map. Click to walk or hunt, or use arrow keys."></canvas>
+<div id="walkStop" hidden>
+<div role="status" aria-atomic="true"><strong>Walk stopped.</strong> <span id="walkWhy"></span> The world is still running.</div>
+<button id="retry">Retry</button><button id="dismiss">Dismiss</button>
+</div>
 <div id="actions"><button id="attack">Strike</button><button id="burst">Burst</button><button id="s0">1</button><button id="s1">2</button><button id="s2">3</button></div>
 <div id="note" aria-live="polite"></div>
 <div id="trail"></div><div id="routes"></div>

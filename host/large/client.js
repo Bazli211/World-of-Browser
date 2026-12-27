@@ -10,14 +10,57 @@ const invite=fresh||recall('room')
 if(fresh){remember('room',fresh);remember('controller','')}
 let controller=fresh||performance.getEntriesByType('navigation')[0]?.type!=='reload'?'':recall('controller')
 let binding,state,frameView,z=0,queue=[],head,goal,dir,attacking=false,joining=true,waiting=0,number=0,cache={},sync=true
-let walkNumber=0
+let walkNumber=0,recovery
+const messages={
+  occupied:'A creature is on that tile.',
+  blocked:'Choose another route or retry.',
+  closed:'The route is closed. Choose a visible destination.',
+  outside:'Choose a visible destination.',
+  expired:'Movement input expired. Choose a destination or retry.'
+}
+function dismissWalk(){
+  if(!recovery)return
+  recovery=null
+  const focused=[el('dismiss'),el('retry')].includes(document.activeElement)
+  el('walkStop').hidden=true
+  if(focused)map.focus?.({preventScroll:true})
+}
+function canRetry(v){
+  if(!recovery||v.ctx!==recovery.ctx||v.area.arena||['outside','closed'].includes(recovery.reason))return false
+  const {x,y}=recovery.goal,c=cellAt(v,x,y)
+  return !!c&&!'#~O'.includes(c)&&!v.signs?.some(s=>s.closed&&s.x===x&&s.y===y)
+}
+function navigation(v){
+  const nav=v.nav
+  if(nav&&goal?.goal&&nav.id===walkNumber&&nav.ctx===v.ctx){
+    if(nav.status==='stopped'){
+      recovery={...nav,goal:goal.goal}
+      text('walkWhy',messages[nav.reason])
+      el('walkStop').hidden=false
+    }
+    goal=null
+  }
+  if(recovery)el('retry').disabled=!canRetry(v)
+}
+el('retry').onclick=()=>{
+  if(active()&&canRetry(state.view))select({goal:recovery.goal})
+}
+el('dismiss').onclick=dismissWalk
 function select(to){
+  dismissWalk()
   goal=to
   if(to.goal)walkNumber++
 }
 let flashes=[],message='',lastRoutes='',lastKit='',stopped=false
 const active=()=>!el('controls').disabled
-function clearMotion(){dir=goal=null;attacking=false}
+function cancelGoal(){goal=null;dismissWalk()}
+function clearMotion(){dir=null;cancelGoal();attacking=false}
+// Keep the matching ground selection through frame assembly. No input
+// gets sent while disabled. A disconnect or a changed context cancels it.
+function resync(){
+  if(!goal?.goal||protocol!=='wob-coop-5')return disable('Synchronizing…')
+  dir=null;attacking=false;el('controls').disabled=true;say('Synchronizing…')
+}
 function disable(label){clearMotion();el('controls').disabled=true;say(label)}
 function once(cmd){
   if(!active()||waiting)return
@@ -83,6 +126,7 @@ function render(next){
   if(state?.view.ctx!==v.ctx){
     clearMotion();frameView=null;flashes=[];queue=[]
   }
+  navigation(v)
   if(goal?.prey!==undefined&&v.entities['b'+goal.prey]?.life!==goal.life||goal?.goal?.x===h.x&&goal.goal.y===h.y)goal=null
   if(next.outcome&&next.ack!==(state?.ack??0))message='Action '+next.outcome.seq+' · '+next.outcome.status
   if(head&&head.seq<=next.ack)head=null
@@ -140,14 +184,17 @@ function hold(b,fn){
   b.onpointerdown=e=>{if(active()){b.setPointerCapture(e.pointerId);fn(true)}}
   b.onlostpointercapture=()=>fn(false)
 }
-hold(el('attack'),x=>{attacking=x;if(x)goal=null})
-for(const b of document.querySelectorAll('[data-dir]'))hold(b,x=>{dir=x?b.dataset.dir.split(',').map(Number):null;goal=null})
+hold(el('attack'),x=>{attacking=x;if(x)cancelGoal()})
+for(const b of document.querySelectorAll('[data-dir]'))hold(b,x=>{dir=x?b.dataset.dir.split(',').map(Number):null;cancelGoal()})
 const directions={w:[0,-1],arrowup:[0,-1],s:[0,1],arrowdown:[0,1],a:[-1,0],arrowleft:[-1,0],d:[1,0],arrowright:[1,0]}
 window.onkeydown=e=>{
   const k=e.key.toLowerCase()
   if(!active()||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return
-  if(Object.hasOwn(directions,k)){dir=directions[k];goal=null}
-  else if(k===' '){attacking=true;goal=null}
+  if(Object.hasOwn(directions,k)){dir=directions[k];cancelGoal()}
+  else if(k===' '){
+    if(recovery&&[el('retry'),el('dismiss')].includes(e.target))return
+    attacking=true;cancelGoal()
+  }
   else if(k==='z')zoom()
   else if(k==='b')once('burst')
   else if(/^[1-3]$/.test(k))castSlot(+k-1)
@@ -201,8 +248,8 @@ async function poll(){
         const next=apply(state,m,binding)
         if(next!==state)render(next)
         sync=false
-      }else{disable('Synchronizing…');delay=0}
-    }catch{cache={};sync=true;disable('Synchronizing…')}
+      }else{resync();delay=0}
+    }catch{cache={};sync=true;resync()}
   }catch{
     if(!stopped){joining=true;disable('Reconnecting…');delay=1000}
   }finally{if(!stopped)setTimeout(poll,delay)}
