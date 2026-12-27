@@ -34,5 +34,31 @@ test('Central Bridge preserves the exact approach, promotion and first twelve re
   assert.deepEqual([entered,arrival,w.tick,h.falls],[11,517,569,0])
   assert.equal(digest(await e.encode(w)),turn)
   assert(!r.beasts.some(b=>!b.spawn&&e.dist(b,h)<=14))
-  console.log('Central Bridge observation',w.tick,issue??'walking')
+  assert.equal(issue,undefined)
+  while(h.regionId===r.id&&w.tick<1000){
+    e.tick(w,{travel,attack:true})
+    if(h.regionId!==r.id)break
+    e.signpost(r,h)
+    assert.equal(watch.observe(w,undefined,travel),undefined)
+  }
+  assert.deepEqual([w.tick,h.regionId,h.falls],[989,travel,0])
+  assert.equal(digest(await e.encode(w)),'19460ca922bfbaed245efb85e2f4cac801e1025f16109eec27232fe73417e9c8')
+})
+
+test('Standing on the entrance without crossing regions still stops at observation 25',()=>{
+  const w=fresh(e,1305,256),r=w.regions[1],h=e.player(w),home=w.regions[0].id
+  for(let n=0;n<11;n++)e.tick(w,{travel:r.id})
+  assert.equal(h.regionId,r.id)
+  assert.equal(e.dist(h,e.gates(w.regions,r.id).find(g=>g.to===home)),0)
+  for(let at=0;at<=25;at++){
+    const watch=e.trailWatch()
+    h.level=1
+    for(let n=1;n<=25;n++){
+      w.tick++
+      if(n===at)h.level=2
+      const issue=watch.observe(w,undefined,home)
+      if(n<25)assert.equal(issue,undefined)
+      else assert.match(issue,/blocked/)
+    }
+  }
 })
