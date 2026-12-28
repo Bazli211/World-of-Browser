@@ -12,7 +12,12 @@ import { data, gates, dist, open, occupant, quarry, spec, bundled } from './regi
 import type { Pack } from './regions.ts'
 import type { XY } from './regions.ts'
 import type { World, Action } from './engine.ts'
+/* #standard
 import { stagePack, load, save, decode, originals, upgrading, SAVE_LIMIT } from './storage.ts'
+#classic */
+import { stagePack, inspect, rotate, matches, decode, originals, upgrading, SAVE_LIMIT } from './storage.ts'
+import type { Writer } from './storage.ts'
+// #end
 import { logo, icon, champion, vista } from './art.ts'
 import { camera, pick } from './camera.ts'
 import type { Frame } from './camera.ts'
@@ -165,6 +170,37 @@ function bookAction(id:string){
   return false
 }
 #end */
+/* #standard
+#classic */
+type Read=ReturnType<typeof inspect>
+let preview:Read,writer:Writer|undefined
+function describe(w:World){
+  const h=player(w)
+  return html(h.name)+' · World '+w.seed+' · Day '+day(w)+' · Reinforcement '+h.reinforcement+'/3 · '+h.ore+' ore'
+}
+function notice(r:Read){
+  return r.error==='read'?'Could not check every save. A newer copy may exist.':
+    r.error==='version'?'Newer or ambiguous save version. Keep the originals.':
+    r.error?'Two saves share a revision. Export both before choosing a copy.':''
+}
+function review(r=inspect(),changed=false){
+  preview=r;writer=world=pending=undefined
+  cached=r.head?.w;older=!!r.older;recovery=r.damaged&&!r.error
+  try{copies=originals(localStorage)}catch{}
+  unavailable=(changed?'Local save changed. Review before continuing. ':'')+
+    (notice(r)||(!cached&&r.damaged?'No readable save. Import a backup or confirm a new world.':''))
+}
+function choicesForSave(){
+  return (unavailable?'<p role="alert">'+unavailable+'</p>'+btn('check','Check again'):'')+
+    (cached?'<p>'+describe(cached)+'</p>'+btn('copy','Export readable copy','link'):'')+
+    (preview.error==='tie'?'<p>'+describe(preview.tie!.w)+'</p>'+btn('other','Export second copy'):'')
+}
+function beginLocal(r:Read,w:World,raw?:string,terrain?:HTMLCanvasElement,blocked=false){
+  writer={base:r,blocked}
+  pending=raw&&upgrading(raw)?raw:undefined
+  start(w,terrain)
+}
+// #end
 function showTitle(creating=false){
   if(modal.open)modal.close()
   screenTitle.hidden=false;el('play').hidden=true
@@ -174,7 +210,12 @@ function showTitle(creating=false){
     race=h.race;affinity=h.affinity
     panel.innerHTML=heading('Continue in '+html(spec(region(cached)).name))+'<h3>'+html(h.name)+' · Lv. '+h.level+'</h3><p>'+html(factionsIn(cached)[h.faction].name)+' · '+html(affinityOf(cached,h).name)+' · Day '+day(cached)+'</p>'+
       (older?'<p role="status">The new snapshots are unreadable. Recover this older world from before the upgrade?</p>':recovery?'<p role="status">One snapshot was unreadable. Recovered a valid save. Export a backup after continuing.</p>':'')+
+/* #standard
       btn('resume',(older?'Recover older save ':'Continue journey ')+pic('arrow'),'primary')+'<div class="sub">'+btn('replace','New world','link')+' · '+btn('import','Import save','link')+'</div>'+recoveryLink()
+#classic */
+      choicesForSave()+(preview.error?btn('offline','Play without saving'):btn('resume',(older?'Recover older save ':'Continue journey ')+pic('arrow'),'primary'))+
+      '<div class="sub">'+btn('replace','New world','link')+' · '+btn('import','Import save','link')+'</div>'+recoveryLink()
+// #end
   }else{
     const choice=(items:{name:string}[],act:string,selected:number)=>items.map((n,i)=>
       '<button type="button" data-act="'+act+i+'"'+pressed(i===selected)+'>'+pic(n.name)+n.name+'</button>').join('')
@@ -182,7 +223,7 @@ function showTitle(creating=false){
     panel.innerHTML=heading(shifted?'A new legacy':'Explore the Basin')+
 #classic */
     panel.innerHTML=heading(shifted?'A new legacy':'Create your hero')+
-      (!cached&&unavailable?'<p role="alert">'+unavailable+'</p>':'')+
+      (shifted?'':choicesForSave())+
 // #end
       '<form id="creator"><label for="heroName">Name</label><div class="input"><input id="heroName" value="'+html(draft)+'" maxlength="16" autocomplete="off" spellcheck="false" required>'+
       '<button type="button" title="Random name" aria-label="Random name" data-act="roll">'+pic('die')+'</button></div>'+
@@ -217,7 +258,7 @@ function showTitle(creating=false){
 #classic */
         const fresh=createWorld(Math.floor(Math.random()*4294967296),name,race,affinity,globalThis.crypto?.randomUUID?.())
         install(fresh,bundled)
-        start(fresh)
+        beginLocal(preview,fresh,undefined,undefined,!!preview.error)
 // #end
       }
     }
@@ -280,7 +321,7 @@ function persist(){
   if(!book.busy)void book.save(world)
 #classic */
   try{
-    save(localStorage,world,pending)
+    if(!writer||!rotate(localStorage,writer,world,pending))throw Error()
     if(pending){copies=originals(localStorage);pending=undefined;transferred=true}
     el('saved').textContent='Saved locally';el('saved').style.color=''
   }catch{
@@ -827,15 +868,37 @@ function action(id:string){
     case 'sound':music=!music;tone(640,.2);setSound();if(modal.open)menu();break
     case 'guide':guide();break
     case 'close':modal.close();break
+/* #standard
     case 'resume':if(cached){pending=resumeSource??pending;start(cached)}break
     case 'home':persist();showTitle();break
+#classic */
+    case 'check':review();showTitle();break
+    case 'other':case 'copy':download((id==='copy'?preview.head:preview.tie)!.source,'Vale-copy');break
+    case 'offline':beginLocal(preview,cached!,preview.head!.source,undefined,true);break
+    case 'resume':{
+      const r=inspect()
+      if(!matches(preview,r)){
+        // A confirmed healthy recovery source may retry after a failed read of its
+        // damaged sibling. An incomplete title itself never authorizes rotation.
+        if(!preview.error&&preview.head&&r.error==='read'&&preview.damaged&&r.head?.key===preview.head.key&&r.raw[r.head.key]===preview.raw[r.head.key]){
+          beginLocal(preview,cached!,preview.head.source)
+        }else{review(r,true);showTitle()}
+      }else if(r.head)beginLocal(r,r.head.w,r.head.source)
+      break
+    }
+    case 'home':persist();review();showTitle();break
+// #end
     case 'replace':dialog('New world','<p>Entering a new world will replace this local save. Continue your current journey and use Menu to export it first if you want to keep a copy.</p>'+btn('create','Create a new world','primary'));break
     case 'create':race=0;affinity=0;draft=randomName();showTitle(true);break
     case 'back':showTitle();break
     case 'import':picker.click();break
     case 'confirmImport':if(imported&&modal.open){
+/* #standard
       pending=upgrading(imported.source)?imported.source:undefined
       start(imported.world,imported.terrain);imported=undefined
+#classic */
+      beginLocal(inspect(),imported.world,imported.source,imported.terrain);imported=undefined
+// #end
     }break
     case 'previous':if(!session)previous();break
     case 'export':if(world)download(JSON.stringify(world),'Vale-'+world.seed+'-day-'+day(world));break
@@ -941,14 +1004,7 @@ if(session){
 /* #standard
 
 #classic */
-  try{
-    const prior=load(localStorage,()=>{unavailable='No readable save. Import a backup or start a new world.'})
-    cached=prior?.w;older=prior?.fallback??false;recovery=prior?.recovered??false
-    if(prior&&upgrading(prior.source))resumeSource=prior.source
-    copies=originals(localStorage)
-  }catch(e){
-    unavailable=(e as Error).name==='NotSupportedError'?'Newer or ambiguous save version. Keep the originals.':'Storage unavailable. Export before closing.'
-  }
+  review()
 // #end
   showTitle()
 }

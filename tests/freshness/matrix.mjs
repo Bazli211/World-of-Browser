@@ -81,7 +81,7 @@ for(const [group,cases] of [intro,active].entries())for(const mode of cases){
     const output=decode(await reopened.downloads.at(-1).text())
     const healthy=['normal','control'].includes(mode),firstUnexpected=healthy?undefined:writes[boundary]
     const ok=JSON.stringify(output)===JSON.stringify(before.w)&&
-      (healthy?load(db).rev>before.rev:!firstUnexpected&&slots.every(k=>read(k)===start.get(k)))
+      (healthy?load(db).rev>before.rev:!firstUnexpected&&slots.every(k=>read(k)===(start.get(k)??null)))
     console.log(JSON.stringify({mode,width,side,history,writes,firstUnexpected,errors,ok}))
     assert.equal(ok,!baseline||['normal','persistent','control'].includes(mode),mode+' '+side)
     if(ok)counts[group]++
