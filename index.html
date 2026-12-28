@@ -3415,7 +3415,37 @@ champion(ctx,a.width,t,race,affinity,(elements[affinity]??elementsIn(cached )[af
 }
 const owner=()=>world?player(world):undefined
 const recoveryLink=()=>copies.length?btn('previous','Previous version saves','link'):''
-let preview ,writer
+let preview ,writer ,busy ,leaving
+let destination ,unsaved=false
+const saved=el('saved')
+function statusText(text ,warning=true){
+unsaved=warning
+saved.textContent=text;saved.style.color=warning?'#ffa686':''
+const label=document.getElementById('receipt')
+if(label)label.textContent=text
+}
+function resolveSave(check=false){
+const s=writer
+if(!s||!world)return
+const r=inspect()
+const local=r.head?describe(r.head.w):'No readable save'
+dialog(s.blocked?'Local saving stopped':unsaved?'Save unconfirmed':'Saved world',
+'<p role="alert">'+(s.blocked?'The local save may have changed. This journey is available for export.':'Your current journey is still open.')+' '+notice(r)+'</p><p>Here · '+describe(world)+'</p>'+
+btn('export','Export this journey')+(check?'<p>Local · '+local+'</p>'+
+(r.head?btn('local','Export saved world'):'')+btn('discard','Leave this journey and review title'):btn('review','Review saved world'))+
+(!s.blocked&&unsaved?btn('retry','Check again'):'')+btn('portable','Keep playing without saving'),false)
+destination=r
+}
+function cancelImport(){
+selection++;imported=destination=undefined
+}
+function verify(r ){
+if(matches(r,inspect()))return true
+cancelImport()
+if(!writer){review(inspect(),true);showTitle()}
+else dialog('Save changed','<p role="alert">Review the local world again before replacing it.</p>'+btn('import','Choose file again'),false)
+return false
+}
 function describe(w ){
 const h=player(w)
 return html(h.name)+' · World '+w.seed+' · Day '+day(w)+' · Reinforcement '+h.reinforcement+'/3 · '+h.ore+' ore'
@@ -3426,7 +3456,7 @@ r.error==='version'?'Newer or ambiguous save version. Keep the originals.':
 r.error?'Two saves share a revision. Export both before choosing a copy.':''
 }
 function review(r=inspect(),changed=false){
-preview=r;writer=world=pending=undefined
+cancelImport();preview=r;writer=world=pending=leaving=undefined
 cached=r.head?.w;older=!!r.older;recovery=r.damaged&&!r.error
 try{copies=originals(localStorage)}catch{}
 unavailable=(changed?'Local save changed. Review before continuing. ':'')+
@@ -3438,7 +3468,7 @@ return (unavailable?'<p role="alert">'+unavailable+'</p>'+btn('check','Check aga
 (preview.error==='tie'?'<p>'+describe(preview.tie .w)+'</p>'+btn('other','Export second copy'):'')
 }
 function beginLocal(r ,w ,raw ,terrain ,blocked=false){
-writer={base:r,blocked}
+cancelImport();writer={base:r,blocked};leaving=undefined
 pending=raw&&upgrading(raw)?raw:undefined
 start(w,terrain)
 }
@@ -3457,7 +3487,8 @@ choicesForSave()+(preview.error?btn('offline','Play without saving'):btn('resume
 const choice=(items ,act ,selected )=>items.map((n,i)=>
 '<button type="button" data-act="'+act+i+'"'+pressed(i===selected)+'>'+pic(n.name)+n.name+'</button>').join('')
 panel.innerHTML=heading(shifted?'A new legacy':'Create your hero')+
-(shifted?'':choicesForSave())+
+(shifted?'':choicesForSave()+(preview.error?'<p>Play without saving. Export before leaving.</p>':
+preview.damaged&&!cached?'<p>Starting replaces damaged local data.</p>':''))+
 '<form id="creator"><label for="heroName">Name</label><div class="input"><input id="heroName" value="'+html(draft)+'" maxlength="16" autocomplete="off" spellcheck="false" required>'+
 '<button type="button" title="Random name" aria-label="Random name" data-act="roll">'+pic('die')+'</button></div>'+
 '<div class="label">Race</div><div class="choices" id="races">'+choice(factions,'race',race)+'</div><p id="raceInfo" class="desc"></p>'+
@@ -3477,7 +3508,11 @@ start(world)
 }else{
 const fresh=createWorld(Math.floor(Math.random()*4294967296),name,race,affinity,globalThis.crypto?.randomUUID?.())
 install(fresh,bundled)
-beginLocal(preview,fresh,undefined,undefined,!!preview.error)
+if(preview.damaged&&!cached&&!preview.error){
+destination=preview
+imported={world:fresh,terrain:background(fresh,ascii),source:JSON.stringify(fresh)}
+dialog('Replace damaged save?',describe(fresh)+btn('confirmImport','Start new world'),false)
+}else if(preview.error||verify(preview))beginLocal(preview,fresh,undefined,undefined,!!preview.error)
 }
 }
 selectHero()
@@ -3526,17 +3561,39 @@ held.clear();next={};route=undefined;prey=undefined;goal=undefined;lag=0
 let transferred=false
 function persist(){
 if(session||!world||!screenTitle.hidden)return
-try{
-if(!writer||!rotate(localStorage,writer,world,pending))throw Error()
-if(pending){copies=originals(localStorage);pending=undefined;transferred=true}
-el('saved').textContent='Saved locally';el('saved').style.color=''
-}catch{
-if(pending){try{copies=originals(localStorage)}catch{}}
-el('saved').textContent='Unsaved · Export';el('saved').style.color='#ffa686'
+const s=writer
+if(!s||busy===s||imported)return
+if(s.blocked){
+statusText('Unsaved · Export only')
+if(leaving===s){leaving=undefined;resolveSave()}
+return
 }
+busy=s
+statusText('Saving…')
+function finish(lock ){
+if(s!==writer||busy!==s)return
+busy=undefined
+const home=leaving===s
+leaving=undefined
+if(!screenTitle.hidden||imported)return statusText('Unsaved · Check again')
+try{
+if(!lock||!rotate(localStorage,s ,world ,pending))throw Error()
+if(pending){copies=originals(localStorage);pending=undefined;transferred=true}
+statusText('Saved locally',false)
+if(home){review();showTitle()}
+}catch{
+statusText(s .blocked?'Unsaved · Save changed':'Unsaved · Export')
+if(home||s .blocked)resolveSave()
+}
+}
+try{
+const locks=typeof navigator!=='undefined'&&navigator.locks
+if(locks)void locks.request('wob.classic',{ifAvailable:true},finish).catch(()=>finish(null))
+else finish(true)
+}catch{finish(null)}
 }
 function start(w ,terrain=background(w,ascii)){
-if(!session){selection++;cached=w;resumeSource=undefined;recovery=false;older=false}
+if(!session){cancelImport();cached=w;recovery=false;older=false}
 world=w;shifted=false
 el('legacy').hidden=!!session
 if(modal.open)modal.close()
@@ -3687,7 +3744,7 @@ return
 dialog('Paused','<p style="text-align:center">Day '+day(world )+' · World '+world .seed+'</p><div class="stack">'+
 btn('close','Resume','primary')+btn('guide','Field guide')+btn('pets','Companions')+btn('view',ascii?'Switch to pixel art':'Switch to ASCII')+
 btn('sound',music?'Mute sounds':'Enable sounds')+btn('export','Export world')+btn('import','Import world')+recoveryLink()+
-btn('home','Save and return to title')+'</div><p>'+el('saved').textContent+'. '+(pending?'Upgrade save incomplete. Keep the original and export this world before closing.':'Export a copy before moving the HTML file or clearing browser data.')+'</p>')
+btn('home','Save and return to title')+btn('review','Review saved world')+'</div><p><span id="receipt" role="status">'+el('saved').textContent+'</span>. '+(pending?'Upgrade save incomplete. Keep the original and export this world before closing.':'Export a copy before moving the HTML file or clearing browser data.')+'</p>')
 }
 function chronicle(filter=''){
 const w=world ,groups=factionsIn(w),{log,archive}=w.civ
@@ -3853,14 +3910,18 @@ const file=picker.files?.[0]
 if(!file)return
 picker.value=''
 const request=++selection
-imported=undefined
+imported=destination=undefined
 try{
 if(file.size>SAVE_LIMIT)throw Error()
 const source=await file.text()
 if(request!==selection)return
 const candidate=decode(source)
+const r=destination=inspect()
 imported={world:candidate,terrain:background(candidate,ascii),source}
-dialog('Import world','<p>'+html(player(candidate).name)+' · Day '+day(candidate)+'</p><p>This replaces the current local world. Export any world you want to keep before importing.</p>'+(upgrading(source)?'<p>Keep the original file. An existing upgrade backup will stay unchanged.</p>':'')+btn('confirmImport','Use imported world','primary'),false)
+dialog('Import world','<p>File · '+describe(candidate)+'</p><p>Replaces · '+(r.head?describe(r.head.w):'No readable save')+'</p>'+
+(world?btn('export','Export this journey'):'')+(r.head?btn('local','Export saved world'):'')+
+(upgrading(source)?'<p>Keep the original file.</p>':'')+
+(r.error?'<p role="alert">'+notice(r)+'</p>'+btn('fileOnly','Play without saving'):btn('confirmImport','Use imported world','primary')),false)
 }catch(error){
 if(request!==selection)return
 imported=undefined
@@ -3928,6 +3989,23 @@ previewPack(JSON.parse(await file.text()))
 }catch{dialog('Cannot add region','<p>Choose a pack JSON file under 32 KB.</p>',false)}
 }
 function action(id ){
+if(!session){
+if(id==='close'||id==='import'||id==='replace'||id==='create')cancelImport()
+if(id==='review')return resolveSave(true)
+if(id==='local'&&destination?.head)return download(destination.head.source,'Vale-local')
+if(id==='discard'&&modal.open&&destination){
+if(!matches(destination,inspect())&&!destination.error)return resolveSave(true)
+review();showTitle();return
+}
+if(id==='retry'){modal.close();persist();return}
+if(id==='portable'&&writer){
+writer.blocked=true;busy=leaving=undefined
+statusText('Unsaved · Export only');modal.close();return
+}
+if(id==='fileOnly'&&modal.open&&imported&&destination){
+beginLocal(destination,imported.world,imported.source,imported.terrain,true);return
+}
+}
 tone()
 if(world&&id==='steel'){toggleSteel();draw(performance.now());journal();return}
 if(world&&id.startsWith('node:')){
@@ -4003,13 +4081,13 @@ beginLocal(preview,cached ,preview.head.source)
 }else if(r.head)beginLocal(r,r.head.w,r.head.source)
 break
 }
-case 'home':persist();review();showTitle();break
+case 'home':leaving=writer;persist();break
 case 'replace':dialog('New world','<p>Entering a new world will replace this local save. Continue your current journey and use Menu to export it first if you want to keep a copy.</p>'+btn('create','Create a new world','primary'));break
 case 'create':race=0;affinity=0;draft=randomName();showTitle(true);break
-case 'back':showTitle();break
+case 'back':review();showTitle();break
 case 'import':picker.click();break
 case 'confirmImport':if(imported&&modal.open){
-beginLocal(inspect(),imported.world,imported.source,imported.terrain);imported=undefined
+if(destination&&verify(destination))beginLocal(destination,imported.world,imported.source,imported.terrain)
 }break
 case 'previous':if(!session)previous();break
 case 'export':if(world)download(JSON.stringify(world),'Vale-'+world.seed+'-day-'+day(world));break
@@ -4056,7 +4134,7 @@ const r=modal.getBoundingClientRect()
 if(e.target===modal&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))modal.close()
 })
 modal.addEventListener('close',()=>{
-if(!modal.open){imported=undefined;staged=undefined}
+if(!modal.open){cancelImport();staged=undefined}
 if(screenTitle.hidden)map.focus({preventScroll:true})
 })
 map.addEventListener('click',e=>{
@@ -4101,6 +4179,7 @@ if(session){
 panel.textContent='Joining shared world…';resize()
 session.start(receive,status)
 }else{
+saved.setAttribute('role','status')
 review()
 showTitle()
 }

@@ -4,7 +4,7 @@ import {runInNewContext} from 'node:vm'
 import {load} from '../src/storage.ts'
 export const page=readFileSync(new URL('../index.html',import.meta.url),'utf8')
 export const script=page.split('<script>')[1].split('</script>')[0]
-export function harness(memory=new Map(),width=1280,wobSession,code=script) {
+export function harness(memory=new Map(),width=1280,wobSession,code=script,locks) {
   const events={},nodes={},draws=[]
   const context={createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}}),
     fillRect(){},clearRect(){},beginPath(){},stroke(){},strokeRect(){},arc(){},fillText(){},
@@ -26,7 +26,7 @@ export function harness(memory=new Map(),width=1280,wobSession,code=script) {
   math.random=()=>2026/4294967296
   const downloads=[]
   const URL={createObjectURL:blob=>{downloads.push(blob);return 'blob:test'},revokeObjectURL(){}}
-  runInNewContext(code,{Blob,URL,DOMException,setTimeout:f=>f(),document,window,localStorage,structuredClone,Math:math,performance:{now:()=>now},requestAnimationFrame:f=>raf=f})
+  runInNewContext(code,{navigator:{locks},Blob,URL,DOMException,setTimeout:f=>f(),document,window,localStorage,structuredClone,Math:math,performance:{now:()=>now},requestAnimationFrame:f=>raf=f})
   const advance=n=>{for(let i=0;i<n;i++)raf(now+=100)}
   const key=k=>events['window:keydown']({key:k,preventDefault(){}})
   const release=k=>events['window:keyup']({key:k})

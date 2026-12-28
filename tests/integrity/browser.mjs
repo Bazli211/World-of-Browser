@@ -67,6 +67,7 @@ try{
         }
       }
       await click('resume')
+      await evaluate('navigator.locks?.request("wob.classic",()=>{})')
       const saved=await snapshot(),record=load(store(saved)),h=record.w.heroes[0]
       assert.deepEqual([h.reinforcement,h.ore],[3,5])
       if(!restart){
@@ -76,7 +77,7 @@ try{
           assert.equal(saved.get(keys[1-side]),newer)
         }
         // Time actual browser persistence, including localStorage readback. No networking.
-        const ms=await evaluate('Array.from({length:31},()=>{const t=performance.now();window.dispatchEvent(new Event("blur"));return performance.now()-t})')
+        const ms=await evaluate('(async()=>{const ms=[];for(let i=0;i<31;i++){const t=performance.now();window.dispatchEvent(new Event("blur"));await navigator.locks?.request("wob.classic",()=>{});ms.push(performance.now()-t)}return ms})()')
         const cold=ms.shift()
         ms.sort((a,b)=>a-b)
         const fresh=load(store(await snapshot()))

@@ -31,6 +31,10 @@ jobs:
         run: |
           node --test tests/freshness/title.test.mjs
           node tests/freshness/matrix.mjs --preview > preview.jsonl
+      - name: Check active writers, interruptions, portables and replacements
+        run: |
+          node --test tests/freshness/session.test.mjs
+          node tests/freshness/matrix.mjs > session.jsonl
   integrity:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

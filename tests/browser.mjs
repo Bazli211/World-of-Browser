@@ -15,12 +15,15 @@ async function smoke(){
     return item
   }
   function check(ok,message){if(!ok)throw Error(message)}
+  // Drain the Classic writer before inspecting durable state or replacing a session.
+  const settled=()=>navigator.locks?.request('wob.classic',()=>{})
   const click=name=>q('[data-act="'+name+'"]').click()
   const key=(name,type='keydown')=>window.dispatchEvent(new KeyboardEvent(type,{key:name}))
   let t=performance.now()
   function run(n){for(let i=0;i<n;i++)window.gameFrame(t+=100)}
   function fits(){check(document.documentElement.scrollWidth<=innerWidth+1,'Horizontal overflow')}
   async function chooseSave(w){
+    await settled()
     const picker=q('#import'),transfer=new DataTransfer()
     transfer.items.add(new File([JSON.stringify(w)],'test.wob.json',{type:'application/json'}))
     picker.files=transfer.files
@@ -33,6 +36,7 @@ async function smoke(){
     q('#creator').requestSubmit()
     fits()
     check(!q('#play').hidden&&q('#info').textContent.includes('Demon / Water'),'Creation failed')
+    await settled()
     check(q('#saved').textContent==='Saved locally','Local save failed')
     key(' ');run(45);key(' ','keyup')
     check(!q('#xpText').textContent.startsWith('0 /'),'Attack failed')
@@ -47,9 +51,9 @@ async function smoke(){
     check(q('#name').textContent.startsWith('Tern'),'Switch failed')
     key('l');click('dormant');click('take1')
     check(q('#name').textContent.startsWith('Rowan'),'Reclaim failed')
-    key('Escape');click('home')
+    key('Escape');click('home');await settled()
     check(q('#panel').innerText.includes('Continue journey'),'Save menu failed')
-    click('resume')
+    click('resume');await settled()
     check(q('#name').textContent.startsWith('Rowan'),'Resume failed')
     const {engine,storage,world}=modules
     const snapshots=()=>JSON.stringify(storage.slots.map(key=>localStorage.getItem(key)))
@@ -62,6 +66,7 @@ async function smoke(){
       const layer=world.background(bad,ascii)
       check(layer.getContext('2d').getImageData(0,0,16,16).data.some(v=>v>0),'Empty boundary tile')
       key('Escape')
+      await settled()
       const before=snapshots()
       await chooseSave(bad)
       check(q('dialog h2').textContent==='Cannot import','Open border accepted')
@@ -78,6 +83,7 @@ async function smoke(){
       r.terrain[camp.y+dy]=row.join('')
     }
     key('Escape')
+    await settled()
     const savedBeforeIsland=snapshots()
     await chooseSave(boxed)
     check(q('dialog h2').textContent==='Cannot import','Disconnected camp accepted')
@@ -85,12 +91,13 @@ async function smoke(){
     click('close')
     key('Escape')
     await chooseSave(candidate)
-    click('confirmImport')
+    click('confirmImport');await settled()
     key('Escape');click('view');run(1)
     check(q('#name').textContent.startsWith('Mira'),'Valid import failed')
     check(engine.player(storage.load(localStorage).w).name==='Mira','Valid import not saved')
     fits()
     key('m')
+    await settled()
     const beforePack=snapshots(),file=q('#packInput'),transfer=new DataTransfer()
     transfer.items.add(new File(['{"api":999}'],'invalid.json'))
     file.files=transfer.files
@@ -102,7 +109,7 @@ async function smoke(){
     check(q('#place').textContent==='Ember Reach'&&window.source===modules.regions.bundled.region.id,'Atlas crossing failed')
     fits()
     key('Escape');click('view');run(2)
-    key('Escape');click('home');click('resume')
+    key('Escape');click('home');await settled();click('resume');await settled()
     check(q('#place').textContent==='Ember Reach','Did not resume in expansion')
     key('m');click('gate-'+modules.regions.VALE);run(4)
     check(q('#place').textContent==='The Vale'&&window.source===modules.regions.VALE,'Return crossing failed')
@@ -128,7 +135,7 @@ async function smoke(){
     key('Escape');click('pets');click('pet-wob.moonrise:pip')
     check(q('dialog').textContent.includes('Following you · Pip'),'Pack companion failed')
     click('close');run(2)
-    key('Escape');click('home');run(2);click('resume')
+    key('Escape');click('home');await settled();run(2);click('resume');await settled()
     check(q('#info').textContent.includes('Night Watch / Lunar'),'Lost expansion on resume')
     key('l');click('bio-2')
     check(q('dialog').textContent.includes('Allies and rivals'),'History missing')
@@ -139,20 +146,20 @@ async function smoke(){
       while(dated.tick<t)engine.tick(dated,{})
       check(engine.command(dated,engine.player(dated),'pledge-'+modules.regions.data.factions[1-engine.player(dated).faction].id),'Pledge')
     }
-    key('Escape');await chooseSave(dated);click('confirmImport')
+    key('Escape');await chooseSave(dated);click('confirmImport');await settled()
     key('j');click('chronicle')
     const dates=[...document.querySelectorAll('article')].filter(a=>a.textContent.includes('new pledge')).map(a=>a.querySelector('em').textContent)
     check(dates.join(',')==='Day 3,Day 2,Day 1','Chronicle dates '+dates)
     click('close')
     for(let i=0;i<75;i++)modules.civ.record(dated,'defend',0,'trial',2,3)
-    key('Escape');await chooseSave(dated);click('confirmImport')
+    key('Escape');await chooseSave(dated);click('confirmImport');await settled()
     key('j');click('chronicle');q('#milestones summary').click()
     check(q('#milestones').open&&q('#milestones').innerText.includes('commissioned'),'Lost milestones')
     q('#milestones button').click();check(q('dialog').textContent.includes('Recent memories'),'Missing archived biography')
     click('close')
     const idle=engine.createWorld(1,'Idle',1,1)
     for(let i=0;i<7200;i++)engine.tick(idle,{})
-    key('Escape');await chooseSave(idle);click('confirmImport')
+    key('Escape');await chooseSave(idle);click('confirmImport');await settled()
     for(let i=0;i<2;i++){
       const readable=()=>{fits();check(q('dialog').scrollWidth<=q('dialog').clientWidth+1,'Panel clipped')}
       key('j');check(q('dialog').textContent.includes('materials'),'Missing public stores');readable()
@@ -174,7 +181,7 @@ async function smoke(){
     names.version++;names.factions[0].name=wide;names.factions[0].title=wide
     const revised=storage.stagePack(original,names)
     revised.heroes[1].life.titles[0].start=null
-    key('Escape');await chooseSave(revised);click('confirmImport')
+    key('Escape');await chooseSave(revised);click('confirmImport');await settled()
     key('c')
     check(q('dialog').textContent.includes(wide)&&q('dialog').scrollWidth<=q('dialog').clientWidth+1,'Renamed faction clipped')
     click('close');key('l');click('bio-2')
@@ -187,11 +194,11 @@ async function smoke(){
       Object.assign(w.heroes[0],pack.link.exit)
       engine.trial(w,w.heroes[0])
       w.tick=w.regions[0].clock=clock
-      key('Escape');await chooseSave(w);click('confirmImport')
+      key('Escape');await chooseSave(w);click('confirmImport');await settled()
       key('Escape');click(q('[data-act="view"]').textContent.includes('ASCII')===!!ascii?'view':'close')
       key('m');click('gate-'+pack.region.id);run(1)
       check((q('#place').textContent==='Crown trial')===(clock===301),'Crossing did not match setup')
-      if(clock===301&&ascii){key('Escape');click('home');click('resume')}
+      if(clock===301&&ascii){key('Escape');click('home');await settled();click('resume');await settled()}
       let limit=245
       while(q('#place').textContent==='Crown trial'&&limit-->0)run(1)
       const map=q('#map'),box=map.getBoundingClientRect(),entry=pack.link.entry
@@ -215,7 +222,7 @@ async function smoke(){
     const trial=engine.createWorld(70,'Sora',0,0)
     for(const h of trial.heroes.slice(0,2))Object.assign(h,{level:3,points:2,mastery:12})
     engine.trial(trial,trial.heroes[1])
-    key('Escape');await chooseSave(trial);click('confirmImport')
+    key('Escape');await chooseSave(trial);click('confirmImport');await settled()
     key('k');click('do-fury')
     check(q('.links path')&&q('.study'),'Skill tree missing')
     const tree=q('dialog')
@@ -231,7 +238,7 @@ async function smoke(){
     click('close');fits()
     key('1');run(2)
     check(q('#hot0').disabled&&q('#hot0').textContent.includes('s'),'Cooldown did not start')
-    key('Escape');click('home');click('resume')
+    key('Escape');click('home');await settled();click('resume');await settled()
     check(q('#hot0').disabled&&q('#hot3').textContent.includes('Iron Skin'),'Lost loadout or cooldown')
     run(40);click('cast:0');run(1)
     check(q('#hot0').disabled,'Hotbar tap did not cast')
@@ -239,7 +246,7 @@ async function smoke(){
     key('c');click('trial');key(' ');run(4)
     check(q('#place').textContent==='Crown trial'&&q('#map').width===360,'Trial did not start')
     fits()
-    key('Escape');click('home');click('resume')
+    key('Escape');click('home');await settled();click('resume');await settled()
     key(' ');run(245);key(' ','keyup')
     check(q('#place').textContent==='The Vale'&&window.source===modules.regions.VALE,'Trial did not resolve')
     key('c')
