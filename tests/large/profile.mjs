@@ -8,7 +8,7 @@ import {cpus} from 'node:os'
 import {writeFileSync,readFileSync} from 'node:fs'
 import {monitorEventLoopDelay} from 'node:perf_hooks'
 import {sharedGame} from '../../host/large/standard.mjs'
-import {Room,manifest,protocol as previous,standardProtocol} from '../../host/large/room.mjs'
+import {Room,manifest as original,runeManifest,runeProtocol,protocol as previous,standardProtocol} from '../../host/large/room.mjs'
 import {entry} from '../../host/large/entry.mjs'
 import {frontier} from '../../host/large/world.mjs'
 import {serve} from '../../host/large/server.mjs'
@@ -17,7 +17,8 @@ import {encode} from '../../src/persistence/codec.ts'
 import {pair} from './oracle.mjs'
 import baseline from './reference.json' with {type:'json'}
 
-const standard=process.argv.includes('--standard'),protocol=standard?standardProtocol:previous
+const strict=process.argv.includes('--runes'),manifest=strict?runeManifest:original
+const standard=strict||process.argv.includes('--standard'),protocol=strict?runeProtocol:standard?standardProtocol:previous
 const rows=[],cold=[],stalls=[]
 const clock=()=>performance.now()
 function stats(list){
@@ -27,7 +28,7 @@ function stats(list){
 }
 function log(name,data){console.log((standard?'G7_':'F7_')+name,JSON.stringify(data))}
 async function profile(seed,layout,size){
-  const mixed=!!size,w=standard?sharedGame(seed,size||128):mixed?frontier(seed,size):pair(seed)
+  const mixed=!!size,w=standard?sharedGame(seed,size||128,'encounters',strict):mixed?frontier(seed,size):pair(seed)
   const room=new Room(w,undefined,standard)
   const server=serve(room),bindings=[],states=[],count=mixed?601:150
   const cpu=new WeakMap()

@@ -3,8 +3,10 @@
 .inscription button:focus-visible,.modes button:focus-visible,#channel button:focus-visible{outline:3px solid white;outline-offset:2px}
 .fork,.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:9px 0}
 .fork button{display:flex;flex-direction:column;align-items:center}
-.fork button:first-child{grid-column:1/-1;color:var(--ink);border-color:var(--ink)}
-.inscription [aria-pressed=true],.modes [aria-pressed=true],.inscription [data-act=release]:enabled{background:var(--ink,#8af2c4);border-color:transparent;color:#091c21}
+.fork button:first-child{grid-column:1/-1}
+.fork button:first-child:not([aria-pressed=true]){color:var(--ink);border-color:var(--ink)}
+.inscription button[aria-pressed=true]:enabled,.modes button[aria-pressed=true]:enabled,.inscription [data-act=release]:enabled{background:var(--ink,#8af2c4);border-color:transparent;color:#091c21}
+.modes{--ink:#8af2c4}
 .inscription [aria-pressed=true] small{color:#223436}
 .inscription small,.etch,.runeRow{display:block;margin:.4rem 0}
 .etch{background:#ffffff09;padding:12px;border-left:2px solid var(--ink)}

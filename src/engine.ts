@@ -554,7 +554,7 @@ function damage(w:World,r:Region,b:Beast,h:Hero,n:number,fx:Effect[]){
   }
 }
 function impact(w:World,r:Region,b:Beast,h:Hero,fx:Effect[],burst=false,origin:XY=h,extra=0){
-  if(w.progression){h.mastery++;damage(w,r,b,h,12+Math.min(12,h.power*3)+h.reinforcement*2+(h.path==='fury'?5:0)+fieldOrigin(h,dist(origin,b),false),fx);return} // @basin
+  if(w.progression){h.mastery+=1;damage(w,r,b,h,12+Math.min(12,h.power*3)+h.reinforcement*2+(h.path==='fury'?5:0)+fieldOrigin(h,dist(origin,b),false),fx);return} // @basin
   h.mastery++
   const effect=affinityOf(w,h).reaction
   const technique=equipped(w,h)

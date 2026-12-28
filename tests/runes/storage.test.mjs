@@ -139,3 +139,47 @@ test('E | Live versus cold after guided Turn, pending ash, re-entry, with 300 su
   assert.equal(await encode(w),await encode(b))
  }
 })
+
+test('H | Strict Howler credit survives lost payout, repeated order and cold rejoin in either seat',async t=>{
+ const {client}=await import('../large/client.mjs')
+ for(const i of [0,1]){
+  const path=await mkdtemp(join(tmpdir(),'wob-howler-'))
+  t.after(()=>rm(path,{recursive:true,force:true}))
+  const opts={standard:true,strict:true,create:()=>{
+   const w=start(1-i,true,21,128,true,i)
+   const h=w.heroes[i?3:0],b=w.regions[0].beasts.find(b=>b.boss)
+   Object.assign(h,{x:b.x-1,y:b.y})
+   b.hp=4
+   return w
+  }}
+  const v=await openVault(path,opts),{room}=v
+  const players=[0,1].map(k=>client(room,k))
+  for(const c of players)c.poll(0)
+  const c=players[i],order={seq:1,ctx:c.state.view.ctx,rev:c.state.rev,cmd:'burst@1'}
+  c.send(1,{order})
+  assert(room.step(2))
+  assert(await v.save())
+  for(let n=3;n<=4;n++)assert(room.step(n))
+  const wallets=r=>r.seats.map(s=>{
+   const h=r.w.heroes[s.id-1]
+   return [h.kills,h.xp,h.ore,h.gold,h.mastery,h.soul.seq]
+  })
+  const after=wallets(room)
+  assert.deepEqual(after[i],[1,40,2,2,1,1])
+  assert.deepEqual(after[1-i],[0,0,0,0,0,0])
+  assert.equal(room.w.regions[0].beasts.find(b=>b.boss).spawn,603)
+  assert.equal(c.send(5,{order}).o.status,'applied') // deliberately discard
+  assert(await v.save())
+  const expected=await encode(room.w)
+  await v.close(false)
+  const cold=await openVault(path,opts)
+  try{
+   const retry=client(cold.room,i)
+   retry.poll(0)
+   assert.equal(retry.send(1,{order}).o.status,'applied')
+   assert.equal(await encode(cold.room.w),expected)
+   for(let n=2;n<=9;n++)assert(cold.room.step(n))
+   assert.deepEqual(wallets(cold.room),after)
+  }finally{await cold.close(false)}
+ }
+})

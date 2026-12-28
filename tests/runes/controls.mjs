@@ -1,4 +1,4 @@
-// Private F06-A controls. Point at a built, unmodified R1 working directory.
+// Compare a local build against frozen R1 controls.
 import assert from 'node:assert/strict'
 import {mkdirSync,readFileSync,writeFileSync,mkdtempSync} from 'node:fs'
 import {resolve,join} from 'node:path'

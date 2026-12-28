@@ -2,7 +2,7 @@
 
 [Release notes and save compatibility](RELEASE-NOTES.md) · [Standard guide](docs/standard.md) · [Private hosting](docs/hosting.md)
 
-**F05.1 development build.** Read the [workshop and save transfer guide](docs/reinforcement.md) before opening a previous save.
+**F06 playtest.** Choose [Runescript in Standard](docs/F06.md) to try Breathcaller or Emberheart in a separate world. Read the [workshop and save transfer guide](docs/reinforcement.md) before opening a previous save.
 
 The earlier RC1 remains available. For a ready-to-play copy, download **World-of-Browser-Offline** from the successful [Game tests run](https://github.com/Bazli211/World-of-Browser/actions/workflows/test.yml?query=branch%3Aci%2Fwob-v0.6.0-rc.1) for this candidate. Unzip it first. Open **index.html** for Classic or **Standard.html** for a generated world. Both run offline.
 
