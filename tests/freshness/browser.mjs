@@ -91,11 +91,13 @@ const cases=['continue','blur','visibility','timer','import','empty','replace','
 async function check(url,mobile,side,mode){
   const transport=url===file?'file':'http'
   const id=[transport,mobile?390:1360,side,mode].join('-')
-  const profile=join(root,id),opts={selector:'#panel',preload,mobile,offline:url===file}
+  const profile=join(root,transport+'-shared'),opts={selector:'#panel',preload,mobile,offline:url===file}
   let durable
   console.log('BEGIN',id)
   await chrome(profile,async tab=>{
     const setupTab=await tab(url,opts)
+    // Only clear the synthetic pair between completed cases, never at restart.
+    await setupTab.evaluate(q(slots)+'.forEach(k=>localStorage.removeItem(k))')
     if(mode!=='empty')await setSlots(setupTab,values(side))
     await setupTab.evaluate('localStorage.setItem("probe","shared")')
     const a=await tab(url,opts)
@@ -188,7 +190,6 @@ async function check(url,mobile,side,mode){
     console.log('RESTART',q({id,hashes:fresh.map(sha),rev:state(fresh).rev,world:sha(q(state(fresh).w))}))
     await t.close()
   })
-  await rm(profile,{recursive:true,force:true,maxRetries:4})
 }
 async function race(url,first){
   const transport=url===file?'file':'http'
@@ -248,12 +249,23 @@ async function race(url,first){
       Object.defineProperty(picker,'files',{value:[{size:1,text:async()=>${q(before)}}]})
       await picker.onchange();press('confirmImport');await drain()
     })()`)
+    // If the superseded request still held its grant the replacement must be
+    // visibly unsaved and the pair untouched. Exercise a fresh explicit request.
+    const queued=await p.evaluate('({writes,grants,label:document.querySelector("#saved").innerText})')
+    console.log('SUPERSEDE',q(queued))
+    if(!queued.writes.length){
+      assert.equal(queued.grants.at(-1)[0],false)
+      assert.match(queued.label,/Unsaved/)
+      assert.equal(state(await snapshot(p)).rev,41)
+      await click(p,'menu')
+    }
     assert.equal(await p.evaluate('writes.length'),1)
+    assert.equal(state(await snapshot(p)).rev,42)
     assert.equal(state(await snapshot(p)).w.heroes[0].reinforcement,2)
     const nav=await p.invoke('Page.getNavigationHistory')
     await p.invoke('Page.navigate',{url:'about:blank'})
     await sleep(350)
-    await setSlots(holder,[packet(43,replacement),packet(44,replacement)])
+    await setSlots(holder,[packet(60,replacement),packet(61,replacement)])
     await p.invoke('Page.navigateToHistoryEntry',{entryId:nav.entries[nav.currentIndex].id})
     for(let i=0;i<100;i++){
       if(await p.evaluate('!!document.querySelector("#saved")').catch(()=>false))break
@@ -261,7 +273,7 @@ async function race(url,first){
     }
     assert(await p.evaluate('!!document.querySelector("#saved")'))
     await p.evaluate('dispatchEvent(new Event("blur"));drain()')
-    assert.equal(state(await snapshot(holder)).rev,44)
+    assert.equal(state(await snapshot(holder)).rev,61)
     console.log('HISTORY',transport,first,await p.evaluate('focusLog.filter(e=>e[0]==="pageshow")'))
     await p.close();await holder.close()
   })
@@ -269,6 +281,12 @@ async function race(url,first){
 try{
   for(const url of [file,loop]){
     for(const side of [0,1])await race(url,side)
+    // Start with a pre-existing profile. No controls or world are written here.
+    await chrome(join(root,(url===file?'file':'http')+'-shared'),async tab=>{
+      const t=await tab(url,{selector:'#panel',offline:url===file})
+      assert.deepEqual(await snapshot(t),[null,null])
+      await sleep(1500)
+    })
     for(const mobile of [true,false])for(const side of [0,1])for(const mode of cases)await check(url,mobile,side,mode)
   }
 }finally{

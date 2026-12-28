@@ -173,7 +173,7 @@ function bookAction(id:string){
 /* #standard
 #classic */
 type Read=ReturnType<typeof inspect>
-let preview:Read,writer:Writer|undefined,busy:Writer|undefined,leaving:Writer|undefined
+let preview:Read|undefined,writer:Writer|undefined,busy:Writer|undefined,leaving:Writer|undefined
 let destination:Read|undefined,unsaved=false
 const saved=el('saved')
 function statusText(text:string,warning=true){
@@ -213,7 +213,8 @@ function notice(r:Read){
     r.error==='version'?'Newer or ambiguous save version. Keep the originals.':
     r.error?'Two saves share a revision. Export both before choosing a copy.':''
 }
-function review(r=inspect(),changed=false){
+function review(r:Read=inspect(),changed=false){
+  if(r.error==='read'&&!r.head&&preview?.head)r.head=preview.head
   cancelImport();preview=r;writer=world=pending=leaving=undefined
   cached=r.head?.w;older=!!r.older;recovery=r.damaged&&!r.error
   try{copies=originals(localStorage)}catch{}
@@ -223,10 +224,11 @@ function review(r=inspect(),changed=false){
 function choicesForSave(){
   return (unavailable?'<p role="alert">'+unavailable+'</p>'+btn('check','Check again'):'')+
     (cached?'<p>'+describe(cached)+'</p>'+btn('copy','Export readable copy','link'):'')+
-    (preview.error==='tie'?'<p>'+describe(preview.tie!.w)+'</p>'+btn('other','Export second copy'):'')
+    (preview!.error==='tie'?'<p>'+describe(preview!.tie!.w)+'</p>'+btn('other','Export second copy'):'')
 }
 function beginLocal(r:Read,w:World,raw?:string,terrain?:HTMLCanvasElement,blocked=false){
-  cancelImport();writer={base:r,blocked};leaving=undefined
+  cancelImport();preview=undefined;leaving=busy=undefined
+  writer={base:{raw:r.raw,error:r.error,head:r.head&&{key:r.head.key}},blocked}
   pending=raw&&upgrading(raw)?raw:undefined
   start(w,terrain)
 }
@@ -243,7 +245,7 @@ function showTitle(creating=false){
 /* #standard
       btn('resume',(older?'Recover older save ':'Continue journey ')+pic('arrow'),'primary')+'<div class="sub">'+btn('replace','New world','link')+' · '+btn('import','Import save','link')+'</div>'+recoveryLink()
 #classic */
-      choicesForSave()+(preview.error?btn('offline','Play without saving'):btn('resume',(older?'Recover older save ':'Continue journey ')+pic('arrow'),'primary'))+
+      choicesForSave()+(preview!.error?btn('offline','Play without saving'):btn('resume',(older?'Recover older save ':'Continue journey ')+pic('arrow'),'primary'))+
       '<div class="sub">'+btn('replace','New world','link')+' · '+btn('import','Import save','link')+'</div>'+recoveryLink()
 // #end
   }else{
@@ -253,8 +255,8 @@ function showTitle(creating=false){
     panel.innerHTML=heading(shifted?'A new legacy':'Explore the Basin')+
 #classic */
     panel.innerHTML=heading(shifted?'A new legacy':'Create your hero')+
-      (shifted?'':choicesForSave()+(preview.error?'<p>Play without saving. Export before leaving.</p>':
-        preview.damaged&&!cached?'<p>Starting replaces damaged local data.</p>':''))+
+      (shifted?'':choicesForSave()+(preview!.error?'<p>Play without saving. Export before leaving.</p>':
+        preview!.damaged&&!cached?'<p>Starting replaces damaged local data.</p>':''))+
 // #end
       '<form id="creator"><label for="heroName">Name</label><div class="input"><input id="heroName" value="'+html(draft)+'" maxlength="16" autocomplete="off" spellcheck="false" required>'+
       '<button type="button" title="Random name" aria-label="Random name" data-act="roll">'+pic('die')+'</button></div>'+
@@ -289,11 +291,11 @@ function showTitle(creating=false){
 #classic */
         const fresh=createWorld(Math.floor(Math.random()*4294967296),name,race,affinity,globalThis.crypto?.randomUUID?.())
         install(fresh,bundled)
-        if(preview.damaged&&!cached&&!preview.error){
+        if(preview!.damaged&&!cached&&!preview!.error){
           destination=preview
           imported={world:fresh,terrain:background(fresh,ascii),source:JSON.stringify(fresh)}
           dialog('Replace damaged save?',describe(fresh)+btn('confirmImport','Start new world'),false)
-        }else if(preview.error||verify(preview))beginLocal(preview,fresh,undefined,undefined,!!preview.error)
+        }else if(preview!.error||verify(preview!))beginLocal(preview!,fresh,undefined,undefined,!!preview!.error)
 // #end
       }
     }
@@ -355,8 +357,8 @@ function persist(){
 /* #standard
   if(!book.busy)void book.save(world)
 #classic */
+  if(!writer||busy===writer||imported)return
   const s=writer
-  if(!s||busy===s||imported)return
   if(s.blocked){
     statusText('Unsaved · Export only')
     if(leaving===s){leaving=undefined;resolveSave()}
@@ -371,13 +373,13 @@ function persist(){
     leaving=undefined
     if(!screenTitle.hidden||imported)return statusText('Unsaved · Check again')
     try{
-      if(!lock||!rotate(localStorage,s!,world!,pending))throw Error()
+      if(!lock||!rotate(localStorage,s,world!,pending))throw Error()
       if(pending){copies=originals(localStorage);pending=undefined;transferred=true}
       statusText('Saved locally',false)
       if(home){review();showTitle()}
     }catch{
-      statusText(s!.blocked?'Unsaved · Save changed':'Unsaved · Export')
-      if(home||s!.blocked)resolveSave()
+      statusText(s.blocked?'Unsaved · Save changed':'Unsaved · Export')
+      if(home||s.blocked)resolveSave()
     }
   }
   try{
@@ -769,6 +771,7 @@ picker.onchange=async()=>{
     if(w)start(w)
   })
 #classic */
+  if(session)return
   const request=++selection
   imported=destination=undefined
   try{
@@ -866,6 +869,7 @@ function action(id:string){
 /* #standard
   if(bookAction(id))return
 #classic */
+  if(['copy','other','offline','resume','check','back','replace','create'].includes(id)&&!preview)return
   if(!session){
     if(id==='close'||id==='import'||id==='replace'||id==='create')cancelImport()
     if(id==='review')return resolveSave(true)
@@ -952,15 +956,15 @@ function action(id:string){
     case 'home':persist();showTitle();break
 #classic */
     case 'check':review();showTitle();break
-    case 'other':case 'copy':download((id==='copy'?preview.head:preview.tie)!.source,'Vale-copy');break
-    case 'offline':beginLocal(preview,cached!,preview.head!.source,undefined,true);break
+    case 'other':case 'copy':download((id==='copy'?preview!.head:preview!.tie)!.source,'Vale-copy');break
+    case 'offline':beginLocal(preview!,cached!,preview!.head!.source,undefined,true);break
     case 'resume':{
       const r=inspect()
-      if(!matches(preview,r)){
+      if(!matches(preview!,r)){
         // A confirmed healthy recovery source may retry after a failed read of its
         // damaged sibling. An incomplete title itself never authorizes rotation.
-        if(!preview.error&&preview.head&&r.error==='read'&&preview.damaged&&r.head?.key===preview.head.key&&r.raw[r.head.key]===preview.raw[r.head.key]){
-          beginLocal(preview,cached!,preview.head.source)
+        if(!preview!.error&&preview!.head&&r.error==='read'&&preview!.damaged&&r.head?.key===preview!.head.key&&r.raw[r.head.key]===preview!.raw[r.head.key]){
+          beginLocal(preview!,cached!,preview!.head.source)
         }else{review(r,true);showTitle()}
       }else if(r.head)beginLocal(r,r.head.w,r.head.source)
       break
@@ -1091,6 +1095,7 @@ if(session){
 /* #standard
 
 #classic */
+  picker.addEventListener('cancel',cancelImport)
   saved.setAttribute('role','status')
   review()
 // #end

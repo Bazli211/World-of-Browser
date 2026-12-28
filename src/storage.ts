@@ -274,11 +274,12 @@ export function inspect(db?:Store){
   }
   return {raw,bad,error,damaged}
 }
-export function matches(a:Inspection,b:Inspection,omit?:string){
+type Parent={head?:{key:string},raw:Inspection['raw'],error:string}
+export function matches(a:Parent,b:Inspection,omit?:string){
   return !a.error&&!b.error&&a.head?.key===b.head?.key&&
     Object.keys(a.raw).every(k=>a.raw[k]===b.raw[k]||k===omit&&b.bad.has(k))
 }
-export type Writer={base:Inspection,attempt?:{key:string,packet:string},blocked?:boolean}
+export type Writer={base:Parent,attempt?:{key:string,packet:string},blocked?:boolean}
 export function rotate(db:Store,s:Writer,w:World,source?:string){
   if(s.blocked)return false
   let now=inspect(db)
@@ -287,9 +288,16 @@ export function rotate(db:Store,s:Writer,w:World,source?:string){
     const a=s.attempt
     return !now.error&&a&&now.head?.key===a.key&&now.raw[a.key]===a.packet
   }
+  // Once confirmed, retain only the published packet. Never retain decoded worlds
+  // or pin obsolete destination bytes for the lifetime of an active journey.
+  const adopt=()=>{
+    const {key,packet}=s.attempt!
+    s.base={raw:{[key]:packet},error:'',head:{key}}
+    s.attempt=undefined
+  }
   const stop=()=>{s.blocked=true;return false}
   if(owns()){
-    s.base=now;s.attempt=undefined
+    adopt()
     if(JSON.stringify(w)===now.head!.source)return true
   }else if(!matches(s.base,now,s.attempt?.key))return stop()
   s.attempt=undefined
@@ -307,7 +315,7 @@ export function rotate(db:Store,s:Writer,w:World,source?:string){
   },w,source)
   now=inspect(db)
   if(!owns())return stop()
-  s.base=now;s.attempt=undefined
+  adopt()
   return true
 }
 // #end

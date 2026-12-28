@@ -76,6 +76,8 @@ for(const [side,key] of slots.entries()){
       assert.equal(rotate(db,s,edited),!external)
       if(external){assert.deepEqual(m,before);continue}
       assert.equal(s.attempt,undefined)
+      assert.deepEqual(Object.keys(s.base.raw),[dest])
+      assert.deepEqual(s.base.head,{key:dest})
       assert.equal(load(db).rev,9)
       assert.equal(m.get(key),good)
       if(['after','readback'].includes(mode))assert.deepEqual(m,before)

@@ -2531,9 +2531,14 @@ if(now.error==='read')throw Error()
 const a=s.attempt
 return !now.error&&a&&now.head?.key===a.key&&now.raw[a.key]===a.packet
 }
+const adopt=()=>{
+const {key,packet}=s.attempt
+s.base={raw:{[key]:packet},error:'',head:{key}}
+s.attempt=undefined
+}
 const stop=()=>{s.blocked=true;return false}
 if(owns()){
-s.base=now;s.attempt=undefined
+adopt()
 if(JSON.stringify(w)===now.head .source)return true
 }else if(!matches(s.base,now,s.attempt?.key))return stop()
 s.attempt=undefined
@@ -2549,7 +2554,7 @@ db.setItem(k,v)
 },w,source)
 now=inspect(db)
 if(!owns())return stop()
-s.base=now;s.attempt=undefined
+adopt()
 return true
 }
 function stagePack(current ,p ){
@@ -3455,7 +3460,8 @@ return r.error==='read'?'Could not check every save. A newer copy may exist.':
 r.error==='version'?'Newer or ambiguous save version. Keep the originals.':
 r.error?'Two saves share a revision. Export both before choosing a copy.':''
 }
-function review(r=inspect(),changed=false){
+function review(r =inspect(),changed=false){
+if(r.error==='read'&&!r.head&&preview?.head)r.head=preview.head
 cancelImport();preview=r;writer=world=pending=leaving=undefined
 cached=r.head?.w;older=!!r.older;recovery=r.damaged&&!r.error
 try{copies=originals(localStorage)}catch{}
@@ -3465,10 +3471,11 @@ unavailable=(changed?'Local save changed. Review before continuing. ':'')+
 function choicesForSave(){
 return (unavailable?'<p role="alert">'+unavailable+'</p>'+btn('check','Check again'):'')+
 (cached?'<p>'+describe(cached)+'</p>'+btn('copy','Export readable copy','link'):'')+
-(preview.error==='tie'?'<p>'+describe(preview.tie .w)+'</p>'+btn('other','Export second copy'):'')
+(preview .error==='tie'?'<p>'+describe(preview .tie .w)+'</p>'+btn('other','Export second copy'):'')
 }
 function beginLocal(r ,w ,raw ,terrain ,blocked=false){
-cancelImport();writer={base:r,blocked};leaving=undefined
+cancelImport();preview=undefined;leaving=busy=undefined
+writer={base:{raw:r.raw,error:r.error,head:r.head&&{key:r.head.key}},blocked}
 pending=raw&&upgrading(raw)?raw:undefined
 start(w,terrain)
 }
@@ -3481,14 +3488,14 @@ const h=player(cached)
 race=h.race;affinity=h.affinity
 panel.innerHTML=heading('Continue in '+html(spec(region(cached)).name))+'<h3>'+html(h.name)+' · Lv. '+h.level+'</h3><p>'+html(factionsIn(cached)[h.faction].name)+' · '+html(affinityOf(cached,h).name)+' · Day '+day(cached)+'</p>'+
 (older?'<p role="status">The new snapshots are unreadable. Recover this older world from before the upgrade?</p>':recovery?'<p role="status">One snapshot was unreadable. Recovered a valid save. Export a backup after continuing.</p>':'')+
-choicesForSave()+(preview.error?btn('offline','Play without saving'):btn('resume',(older?'Recover older save ':'Continue journey ')+pic('arrow'),'primary'))+
+choicesForSave()+(preview .error?btn('offline','Play without saving'):btn('resume',(older?'Recover older save ':'Continue journey ')+pic('arrow'),'primary'))+
 '<div class="sub">'+btn('replace','New world','link')+' · '+btn('import','Import save','link')+'</div>'+recoveryLink()
 }else{
 const choice=(items ,act ,selected )=>items.map((n,i)=>
 '<button type="button" data-act="'+act+i+'"'+pressed(i===selected)+'>'+pic(n.name)+n.name+'</button>').join('')
 panel.innerHTML=heading(shifted?'A new legacy':'Create your hero')+
-(shifted?'':choicesForSave()+(preview.error?'<p>Play without saving. Export before leaving.</p>':
-preview.damaged&&!cached?'<p>Starting replaces damaged local data.</p>':''))+
+(shifted?'':choicesForSave()+(preview .error?'<p>Play without saving. Export before leaving.</p>':
+preview .damaged&&!cached?'<p>Starting replaces damaged local data.</p>':''))+
 '<form id="creator"><label for="heroName">Name</label><div class="input"><input id="heroName" value="'+html(draft)+'" maxlength="16" autocomplete="off" spellcheck="false" required>'+
 '<button type="button" title="Random name" aria-label="Random name" data-act="roll">'+pic('die')+'</button></div>'+
 '<div class="label">Race</div><div class="choices" id="races">'+choice(factions,'race',race)+'</div><p id="raceInfo" class="desc"></p>'+
@@ -3508,11 +3515,11 @@ start(world)
 }else{
 const fresh=createWorld(Math.floor(Math.random()*4294967296),name,race,affinity,globalThis.crypto?.randomUUID?.())
 install(fresh,bundled)
-if(preview.damaged&&!cached&&!preview.error){
+if(preview .damaged&&!cached&&!preview .error){
 destination=preview
 imported={world:fresh,terrain:background(fresh,ascii),source:JSON.stringify(fresh)}
 dialog('Replace damaged save?',describe(fresh)+btn('confirmImport','Start new world'),false)
-}else if(preview.error||verify(preview))beginLocal(preview,fresh,undefined,undefined,!!preview.error)
+}else if(preview .error||verify(preview ))beginLocal(preview ,fresh,undefined,undefined,!!preview .error)
 }
 }
 selectHero()
@@ -3561,8 +3568,8 @@ held.clear();next={};route=undefined;prey=undefined;goal=undefined;lag=0
 let transferred=false
 function persist(){
 if(session||!world||!screenTitle.hidden)return
+if(!writer||busy===writer||imported)return
 const s=writer
-if(!s||busy===s||imported)return
 if(s.blocked){
 statusText('Unsaved · Export only')
 if(leaving===s){leaving=undefined;resolveSave()}
@@ -3577,13 +3584,13 @@ const home=leaving===s
 leaving=undefined
 if(!screenTitle.hidden||imported)return statusText('Unsaved · Check again')
 try{
-if(!lock||!rotate(localStorage,s ,world ,pending))throw Error()
+if(!lock||!rotate(localStorage,s,world ,pending))throw Error()
 if(pending){copies=originals(localStorage);pending=undefined;transferred=true}
 statusText('Saved locally',false)
 if(home){review();showTitle()}
 }catch{
-statusText(s .blocked?'Unsaved · Save changed':'Unsaved · Export')
-if(home||s .blocked)resolveSave()
+statusText(s.blocked?'Unsaved · Save changed':'Unsaved · Export')
+if(home||s.blocked)resolveSave()
 }
 }
 try{
@@ -3909,6 +3916,7 @@ picker.onchange=async()=>{
 const file=picker.files?.[0]
 if(!file)return
 picker.value=''
+if(session)return
 const request=++selection
 imported=destination=undefined
 try{
@@ -3989,6 +3997,7 @@ previewPack(JSON.parse(await file.text()))
 }catch{dialog('Cannot add region','<p>Choose a pack JSON file under 32 KB.</p>',false)}
 }
 function action(id ){
+if(['copy','other','offline','resume','check','back','replace','create'].includes(id)&&!preview)return
 if(!session){
 if(id==='close'||id==='import'||id==='replace'||id==='create')cancelImport()
 if(id==='review')return resolveSave(true)
@@ -4070,13 +4079,13 @@ case 'sound':music=!music;tone(640,.2);setSound();if(modal.open)menu();break
 case 'guide':guide();break
 case 'close':modal.close();break
 case 'check':review();showTitle();break
-case 'other':case 'copy':download((id==='copy'?preview.head:preview.tie) .source,'Vale-copy');break
-case 'offline':beginLocal(preview,cached ,preview.head .source,undefined,true);break
+case 'other':case 'copy':download((id==='copy'?preview .head:preview .tie) .source,'Vale-copy');break
+case 'offline':beginLocal(preview ,cached ,preview .head .source,undefined,true);break
 case 'resume':{
 const r=inspect()
-if(!matches(preview,r)){
-if(!preview.error&&preview.head&&r.error==='read'&&preview.damaged&&r.head?.key===preview.head.key&&r.raw[r.head.key]===preview.raw[r.head.key]){
-beginLocal(preview,cached ,preview.head.source)
+if(!matches(preview ,r)){
+if(!preview .error&&preview .head&&r.error==='read'&&preview .damaged&&r.head?.key===preview .head.key&&r.raw[r.head.key]===preview .raw[r.head.key]){
+beginLocal(preview ,cached ,preview .head.source)
 }else{review(r,true);showTitle()}
 }else if(r.head)beginLocal(r,r.head.w,r.head.source)
 break
@@ -4179,6 +4188,7 @@ if(session){
 panel.textContent='Joining shared world…';resize()
 session.start(receive,status)
 }else{
+picker.addEventListener('cancel',cancelImport)
 saved.setAttribute('role','status')
 review()
 showTitle()

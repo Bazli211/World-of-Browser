@@ -29,6 +29,12 @@ try{
     const entries=[[keys[side],good],[keys[1-side],newer]]
     const read='Object.entries(localStorage).filter(([k])=>k.startsWith("wob.world."))'
     const options={preload:'window.requestAnimationFrame=()=>1;',selector:'#panel',mobile,offline:true}
+    // Initialize a clean Chrome profile separately from the fixture writer.
+    await chrome(dir,async tab=>{
+      const blank=await tab(url,options)
+      assert.deepEqual(await blank.evaluate(read),[])
+      await sleep(1500)
+    })
     // An existing checkpoint must predate the repair process. Never inject on either read.
     await chrome(dir,async tab=>{
       const t=await tab(url,{...options,preload:options.preload+

@@ -50,3 +50,15 @@ test('Conflicting revisions offer both exact exports. Future versions stay visib
     assert.deepEqual(m,before)
   }
 })
+test('If both reads fail on Continue the last preview remains exportable but has no write authority',async()=>{
+  const m=pair(),read=m.get.bind(m),before=new Map(m),t=harness(m)
+  m.get=()=>{throw Error('blocked')}
+  t.click('resume')
+  assert.doesNotMatch(t.el('panel').innerHTML,/data-act="resume"/)
+  t.click('copy')
+  assert.equal(await t.downloads[0].text(),b)
+  t.click('offline')
+  m.get=read
+  t.advance(52);t.events['window:pagehide']()
+  assert.deepEqual(new Map(m),before)
+})
