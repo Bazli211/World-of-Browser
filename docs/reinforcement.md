@@ -15,7 +15,7 @@ The hero keeps each rank through retirement, dormancy, changes of allegiance and
 
 1. Stop all writers. Keep the old game, a portable export, and a separate copy of any room file or directory. Use the same edition. Keep your backup outside browser storage.
 2. Open the old world with the new edition. World schema 4 carries the previous paid rank on each hero. For example, a rank-one blade with five ore becomes reinforcement 1/3 with five ore. Buying the second rank leaves two ore. No purchase runs during conversion. Nothing assigns a Soul Rune.
-3. Classic writes new slots. Standard opens a new world copy on upgrade. The original remains in Saved worlds. Track the short copy ID shown there, since names and ticks can match. Save and reopen the new copy before continuing. Export again if browser space runs low.
+3. Classic writes new slots. Standard opens a new world copy on upgrade. The original remains in Saved worlds, marked **Pre-upgrade original** by the new build. Track the short copy ID shown there, since names and ticks can match. Save and reopen the new copy before continuing. Export again if browser space runs low.
 4. Classic hosts keep the original file with a migration suffix such as `.pre-v4`. Standard hosts preserve the original generations under `before-v4`. Keep this archive separate from the running server. Verify the restored tick and both heroes before inviting a guest.
 5. To go back, export new progress separately and stop the host. Run the earlier game with the **original** export or a fresh copy of the old room. With the earlier Standard browser, select the original ID. Later purchases and play cannot load in the old version. Never replace the original backup with a converted copy.
 

@@ -26,7 +26,13 @@ async function sync(){
   }
 }
 async function start(desktop,mobile,folder='room',restore){
-  vault=await openVault(join(dir,folder),{standard:true,restore,create:()=>['edges','bridge'].includes(folder)?pairFixture(folder):sharedGame(1,256),approve:async seats=>{
+  const create=()=>{
+    if(['edges','bridge'].includes(folder))return pairFixture(folder)
+    const w=sharedGame(1,256)
+    if(folder==='workshop')for(const i of [0,3])w.heroes[i].ore=5
+    return w
+  }
+  vault=await openVault(join(dir,folder),{standard:true,restore,create,approve:async seats=>{
     assert.deepEqual(seats.map(s=>s.name),['Rowan','Arden'])
     return true
   }})
@@ -49,7 +55,7 @@ const steps=(n,done=()=>false)=>{
 }
 async function both(fn){await Promise.all(tabs.map(fn))}
 async function order(label,cmd,drop=false){
-  await both(t=>label?click(t,'kit',label):t.invoke('Input.dispatchKeyEvent',{type:'keyDown',key:'1'}))
+  await both(t=>label==='forge'?t.evaluate("el('forge').click()"):label?click(t,'kit',label):t.invoke('Input.dispatchKeyEvent',{type:'keyDown',key:'1'}))
   await wait(()=>room.seats.every(s=>s.head?.cmd===cmd),cmd)
   let lost=0
   if(drop){
@@ -188,6 +194,26 @@ try{
     assert.ok(await encode(room.w)===await readFile(backup,'utf8'))
     assert.ok(await readFile(source,'utf8')===original)
     console.log('G1_CHROME',JSON.stringify({guest:heroes()[1].name,arrived,durable:room.durable,restart:room.w.tick,region:home,exportMatches:true}))
+    await stop()
+
+    // A separate funded fixture. Submit one visible quote from each browser,
+    // lose a guest reply, then read the persisted balances from two fresh tabs.
+    await start(desktop,mobile,'workshop')
+    await both(async t=>{
+      await t.evaluate("document.querySelector('details').open=true")
+      assert.match(await t.evaluate("el('quote').textContent"),/Spend 3 ore · 2 remaining/)
+    })
+    await order('forge','forge:0',true)
+    assert(await vault.save())
+    await stop()
+    await start(desktop,mobile,'workshop')
+    assert.equal(room.durable,1)
+    await both(async t=>{
+      assert.match(await t.evaluate("el('quote').textContent"),/1\/3 · 2 ore.*Need 1 more ore/)
+      assert.equal(await t.evaluate("el('forge').disabled"),true)
+    })
+    assert.deepEqual(heroes().map(h=>[h.reinforcement,h.ore]),[[1,2],[1,2]])
+    console.log('FORGE_SHARED',JSON.stringify({seats:2,ore:2,rank:1,dropped:1,durable:room.durable}))
     await stop()
   }))
 }finally{

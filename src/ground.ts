@@ -244,6 +244,9 @@ export function prepareGround(p:Plan,version:number,entry:XY,required:readonly X
       }
     }
     let best=origin,distance=Math.abs(end.x-start.x)+Math.abs(end.y-start.y)
+    // At distance one the axis check just rejected the destination. No
+    // other square can improve on one, including at the search bound.
+    if(distance===1)return
     for(const [i,via] of first){
       for(const j of [i+1,i-1,i+w,i-w]){
         if(j<0||j>=w*h||first.has(j)||Math.abs(i%w-j%w)+Math.abs(Math.floor(i/w)-Math.floor(j/w))!==1)continue

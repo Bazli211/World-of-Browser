@@ -44,7 +44,10 @@ try{
           // World IDs are random. Verify both copies and reopen each by ID.
           await wait(`document.querySelectorAll('[data-act^="world-"]').length===`+ (phase==='upgrade'?1:2))
           const ids=await evaluate(`Array.from(document.querySelectorAll('[data-act^="world-"]'),b=>b.dataset.act)`)
-          if(phase==='upgrade')original=ids[0]
+          if(phase==='upgrade'){
+            original=ids[0]
+            assert.match(await evaluate(`document.querySelector('[data-act^="world-"]').innerText`),/Pre-upgrade original/)
+          }
           assert(ids.includes(original))
           const id=phase==='resume'?ids.find(x=>x!==original):original
           await hit('[data-act="'+id+'"]')

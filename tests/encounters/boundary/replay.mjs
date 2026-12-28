@@ -1,6 +1,7 @@
 // Compare a warm engine with an independently reloaded, cold standalone game.
 // Keep the input outside both worlds, as the two controllers would do.
 import assert from 'node:assert/strict'
+import {historical} from '../../forge/compare.mjs'
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {modules} from '../stops.mjs'
@@ -14,8 +15,9 @@ async function check(name,delay){
   const raw=readFileSync(new URL('rowan-809-'+name+'.wob.json',import.meta.url),'utf8')
   const w=await e.decode(raw),h=e.player(w),r=w.regions[1]
   let copy=await bundle.decode(raw)
-  assert.equal(await e.encode(w),raw)
-  assert.equal(await bundle.encode(copy),raw)
+  const migrated=await e.encode(w)
+  assert.equal(historical(migrated),raw)
+  assert.equal(await bundle.encode(copy),migrated)
   const gate=w.regions[0].id,site=e.ground(r).sites.find(p=>p.name==='Sun Spire')
   const goal={x:site.x,y:site.y},watch=e.trailWatch()
   const start=w.tick,kills=h.kills,falls=h.falls,hp=h.hp

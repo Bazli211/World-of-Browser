@@ -1,5 +1,6 @@
 // Compare all committed steps. Keep the network poll schedule separate.
 import assert from 'node:assert/strict'
+import {historical} from '../forge/compare.mjs'
 import {createHash} from 'node:crypto'
 import {gzipSync,gunzipSync} from 'node:zlib'
 import {frontier} from '../../host/large/world.mjs'
@@ -72,7 +73,8 @@ export async function trace(seed,layout,flip){
         room.w=await decode(raw)
         assert.notEqual(room.w,old)
         assert.equal(json(room.w)===json(ref),true)
-        hash.update(raw)
+        assert.equal(await encode(room.w),raw)
+        hash.update(historical(raw))
         checkpoints++
       }
     }

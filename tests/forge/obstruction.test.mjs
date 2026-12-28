@@ -34,3 +34,26 @@ test('A genuine North Bridge stop survives the migration and a short retreat wor
   const h=e.player(w)
   assert.deepEqual([w.tick,h.regionId,h.kills,h.falls,h.hp],[1652,home,0,0,41])
 })
+
+test('Only the destination can improve on one step. Check occupancy again on retry.',async()=>{
+  const e=await engine('.')
+  for(const size of [128,256,1000]){
+    const d=e.prepareFrontier(1,size,'Rowan',0,0,false)
+    while(!d.stage.slice()){}
+    const grid=d.finish().regions[1],index=e.ground(grid)
+    let count=0
+    for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]]){
+      const a={x:14,y:8},b={x:14+dx,y:8+dy}
+      if(!index.same(a,b))continue
+      for(const [from,to] of [[a,b],[b,a]]){
+        const visits=[]
+        assert.equal(index.step(from,to,q=>{visits.push(q);return true}),undefined)
+        assert.deepEqual(visits,[to])
+        assert.deepEqual(index.step(from,to,()=>false),to)
+        assert.throws(()=>index.step(from,to,()=>{throw Error('interrupted')}),/interrupted/)
+        count++
+      }
+    }
+    assert(count>=4)
+  }
+})

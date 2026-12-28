@@ -21,8 +21,8 @@ export function campbook(status:(s:string)=>void){
     const copies=[]
     for(const id of all.slice(offset,offset+4)){
       try{
-        const {world,tick,source}=await db!.read(id)
-        const label=player(world).name+' · Seed '+world.seed+' · Tick '+tick+(source==='fallback'?' · Recovered':'')
+        const {world,tick,source,upgrade}=await db!.read(id)
+        const label=player(world).name+' · Seed '+world.seed+' · Tick '+tick+(source==='fallback'?' · Recovered':'')+(upgrade?' · Pre-upgrade original':'')
         copies.push({id,label})
       }catch{copies.push({id,label:'Unreadable · inspect copy'})}
     }
