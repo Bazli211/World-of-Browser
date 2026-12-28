@@ -10,3 +10,7 @@
 #modal .fieldnote{padding:12px 14px;border-left:2px solid var(--gold);background:#171321}
 #modal .fieldnote small{display:block;margin-top:5px}
 #modal .stack button{overflow-wrap:anywhere}
+#elements[hidden]{display:none}
+#channel:not([hidden])+#hotbar button{min-height:44px}
+#channel:not([hidden])+#hotbar span{font-size:13px;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:600px){#channel:not([hidden])+#hotbar button{padding-top:15px}}

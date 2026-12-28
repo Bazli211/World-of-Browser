@@ -23,7 +23,7 @@ export function campbook(status:(s:string)=>void,strict=false){
     for(const id of all.slice(offset,offset+4)){
       try{
         const {world,tick,source,upgrade}=await db!.read(id)
-        const label=player(world).name+' · Seed '+world.seed+' · Tick '+tick+(source==='fallback'?' · Recovered':'')+(upgrade?' · Pre-upgrade original':'')
+        const label=player(world).name+(strict?' · Runescript':' · Standard')+' · '+world.regions[1].width+'² · Seed '+world.seed+' · Tick '+tick+(source==='fallback'?' · Recovered':'')+(upgrade?' · Pre-upgrade original':'')
         copies.push({id,label})
       }catch{copies.push({id,label:'Unreadable · inspect copy'})}
     }

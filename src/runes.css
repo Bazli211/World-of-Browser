@@ -1,0 +1,17 @@
+.inscription{--ink:#9beacb;text-align:center;line-height:1.4}
+.inscription button,#channel button,.modes button{min-height:44px;padding:7px 10px;overflow-wrap:anywhere;line-height:1.2}
+.inscription button:focus-visible,.modes button:focus-visible,#channel button:focus-visible{outline:3px solid white;outline-offset:2px}
+.fork,.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:9px 0}
+.fork button{display:flex;flex-direction:column;align-items:center}
+.fork button:first-child{grid-column:1/-1;color:var(--ink);border-color:var(--ink)}
+.inscription [aria-pressed=true],.modes [aria-pressed=true],.inscription [data-act=release]:enabled{background:var(--ink,#8af2c4);border-color:transparent;color:#091c21}
+.inscription [aria-pressed=true] small{color:#223436}
+.inscription small,.etch,.runeRow{display:block;margin:.4rem 0}
+.etch{background:#ffffff09;padding:12px;border-left:2px solid var(--ink)}
+.runeRow,#channel{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap}
+#channel{font:bold 12px/1.5 ui-monospace,monospace;color:#f5e4b9;margin-top:5px}
+.sight{display:grid;grid-template-columns:repeat(9,1fr);max-width:min(200px,36vh);margin:auto;background:#0d1520;border:1px solid #49526a;padding:7px}
+.sight i{display:grid;place-items:center;aspect-ratio:1;font:700 14px/1 monospace;color:#b2bad1}
+.sight i.lit{background:var(--ink);color:#111c21}
+#channel[hidden],.modes[hidden]{display:none}
+@media(max-width:460px){.inscription button{font-size:13px;padding:6px}.inscription p{font-size:13px}}

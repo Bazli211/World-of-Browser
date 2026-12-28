@@ -28,6 +28,9 @@ import type { Visual } from './world.ts'
 import { siteList, trailWatch } from './trails.ts'
 import { signpost } from './frontier.ts'
 import { campbook } from './campbook.ts'
+import { panelFor } from './runepanel.ts'
+import { book as spells, origins, source } from './runes.ts'
+import { aimFor } from './aim.ts'
 import { ground, reachable } from './regions.ts'
 #end */
 const el=(id:string)=>document.getElementById(id)!
@@ -89,17 +92,51 @@ function resize(){
 function animateHero(t:number){
   const a=canvas('hero'),ctx=a.getContext('2d')!
   ctx.clearRect(0,0,a.width,a.height)
+/* #standard
+  if(strict){champion(ctx,a.width,t,race,0,origins[race].color);return}
+#end */
   champion(ctx,a.width,t,race,affinity,(elements[affinity]??elementsIn(cached!)[affinity]).color)
 }
 const owner=()=>world?player(world):undefined
 const recoveryLink=()=>copies.length?btn('previous','Previous version saves','link'):''
 /* #standard
 const tracker=trailWatch()
-const book=campbook(message=>{
+let strict=false,scriptBook,aiming
+const lens=panelFor(spells,origins,aimFor)
+const report=message=>{
   el('saved').textContent=message
   if(modal.open&&document.getElementById('checkpoint'))el('checkpoint').textContent=message
   el('saved').dataset.warn=/Unsaved|Portable/.test(message)?'yes':'no'
-})
+}
+const ordinary=campbook(report)
+let book=ordinary
+function aimSpell(i,aim?){
+  const w=world,h=player(w),z=duelFor(w,h)??region(w,h)
+  const p=z.fighters?.find(f=>f.id===h.id)??h
+  const n=i<0?lens.list(h)[0]:lens.item(h.build.slots[i])
+  if(!n){if(!z.fighters)skills();return}
+  const preview=lens.preview(z,h,p,n,aim,w.tick)
+  aiming={...preview,n,i}
+  dialog(n.name+' · '+h.soul.channel+' '+source(h.race),preview.body,false)
+  modal.querySelector('[data-act=release]:enabled')?.focus({preventScroll:true})
+}
+function spellAction(id){
+  if(id==='burst'||id.startsWith('cast:')){aimSpell(id==='burst'?-1:+id[5]);return true}
+  const h=player(world),c=h.soul.pending
+  if(id==='guideTurn'){if(c?.aim.pivot&&!c.guided)next={guide:c.seq};return true}
+  if(modal.open&&aiming){
+    if(id==='release'){
+      if(!aiming.issue){
+        const {n,i,aim}=aiming
+        next={...(i<0?{burst:true}:{slot:i,expected:n.id}),aim}
+        aiming=undefined;modal.close()
+      }
+      return true
+    }
+    if(lens.steer(aiming.aim,id)){aimSpell(aiming.i,aiming.aim);return true}
+  }
+  return false
+}
 function runBook(work:()=>Promise<void>){
   clearInput()
   void book.run(work,message=>{
@@ -111,7 +148,7 @@ function worlds(offset=0){
     el('error').textContent='Checking local checkpoints…'
     try{
       const {copies,more}=await book.list(offset)
-      dialog('Saved expeditions','<p>Check your hero and last verified tick. Taking control pauses saving in other tabs.</p><div class="stack">'+
+      dialog(strict?'Runescript worlds':'Saved expeditions','<p>Check your hero and last verified tick. Taking control pauses saving in other tabs.</p><div class="stack">'+
         (copies.length?copies.map(({id,label})=>btn('world-'+id,html(label)+'<small>'+html(id.slice(0,8))+'</small>')).join(''):'<p>No readable list. Start a new expedition or import a portable save.</p>')+
         (offset?btn('copies-'+(offset-4),'Previous'):'')+(more?btn('copies-'+(offset+4),'Next'):'')+
         btn('import','Import a copy')+'</div>',false)
@@ -137,6 +174,14 @@ function begin(name:string){
 function bookAction(id:string){
   if(id==='stopDrawing'){generation?.abort();return true}
   if(book.busy)return true
+  if(!world&&(id==='ordinary'||id==='strict')){
+    strict=id==='strict'
+    book=strict?(scriptBook??=campbook(report,true)):ordinary
+    for(const key of ['strict','ordinary'])el(key).setAttribute('aria-pressed',String(id===key))
+    selectHero()
+    return true
+  }
+  if(world?.progression&&spellAction(id))return true
   if(id.startsWith('copies-')){worlds(Number(id.slice(7)));return true}
   if(id==='worlds'){worlds();return true}
   if(id.startsWith('world-')){
@@ -253,6 +298,7 @@ function showTitle(creating=false){
       '<button type="button" data-act="'+act+i+'"'+pressed(i===selected)+'>'+pic(n.name)+n.name+'</button>').join('')
 /* #standard
     panel.innerHTML=heading(shifted?'A new legacy':'Explore the Basin')+
+      (shifted?'':'<div class="modes" role="group" aria-label="Progression"><button id="ordinary" data-act="ordinary"'+pressed(!strict)+'>Standard</button><button id="strict" data-act="strict"'+pressed(strict)+'>Runescript</button></div>')+
 #classic */
     panel.innerHTML=heading(shifted?'A new legacy':'Create your hero')+
       (shifted?'':choicesForSave()+(preview!.error?'<p>Play without saving. Export before leaving.</p>':
@@ -277,6 +323,7 @@ function showTitle(creating=false){
       e.preventDefault()
 /* #standard
       if(book.busy)return
+      if(strict&&validName(draft.trim())&&!confirm(draft.trim()+' will always carry '+origins[race].name+' ('+source(race)+'). '+(shifted?'Switch to this hero?':'Create a separate Runescript world?')))return
 #end */
       const name=draft.trim()
       if(!validName(name)){el('error').textContent='Start with a letter or number. Use up to 16 letters, spaces, digits, apostrophes or hyphens.';return}
@@ -308,6 +355,14 @@ function selectHero(){
   el('elements').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===affinity)))
   el('raceInfo').textContent=race?'Feral instinct grants +3 damage up close.':'Steady aim grants +3 damage at range.'
   el('elemInfo').innerHTML='<b style="color:'+elements[affinity].color+'">'+elements[affinity].skill+'</b> · '+elements[affinity].effect
+/* #standard
+  el('elements').hidden=strict
+  if(el('elements').previousElementSibling)el('elements').previousElementSibling.hidden=strict
+  if(strict){
+    const o=origins[race]
+    el('elemInfo').innerHTML='<b style="color:'+o.color+'">'+o.glyph+' '+o.name+' · '+source(race)+'</b><br>'+(race?'Cindervile · Kindle leaves pulsing ash.':'Drakenheart · Exhale in a short fan.')+' Permanent Rune.'
+  }
+#end */
   animateHero(performance.now())
 }
 function notify(msg:string,duration=3000){
@@ -444,6 +499,20 @@ function update(){
   el('xp').style.width=(100*h.xp/needed(h))+'%'
   change('burst',(remaining?'Burst · '+remaining+'s':'Burst')+' <kbd>Q</kbd>')
   ;(el('burst') as HTMLButtonElement).disabled=remaining>0
+/* #standard
+  el('channel').hidden=!w.progression
+  if(w.progression){
+    const c=h.soul.pending,n=lens.list(h)[0]
+    change('channel',lens.state(h,w.tick,d?.age??region(w).clock)+(c?.aim.pivot&&!c.guided?btn('guideTurn','Reverse · R'):''))
+    change('burst',lens.tag(h,n,w.tick)+' <kbd>Q</kbd>')
+    ;(el('burst') as HTMLButtonElement).disabled=false
+    for(const [i,id] of h.build.slots.entries()){
+      const item=lens.item(id),b=el('hot'+i)
+      change('hot'+i,'<b>'+(i===3?'P':i+1)+'</b><span>'+(item?lens.tag(h,item,w.tick):i===3?'Passive':'Empty')+'</span>')
+      b.title=item?.desc??'Open tree';b.disabled=!!d&&(!item||i===3)
+    }
+  }else
+#end */
   for(let i=0;i<4;i++){
     const item=hotkey(w,h,i),id='hot'+i,b=el(id) as HTMLButtonElement
     change(id,item.label)
@@ -476,6 +545,17 @@ function draw(t:number){
     effects=effects.filter(f=>t-f.time<600)
     paint(c,base,world,v,ascii,t,effects,goal||quarry(r,prey))
   }
+/* #standard
+  if(world.progression){
+    const z=duel??r,tells=[]
+    for(const a of world.heroes){
+      const p=a.soul.pending
+      if(p&&(duelFor(world,a)??region(world,a))===z)
+        for(const tile of [p.origin,...p.cells])tells.push({...tile,hot:a.race})
+    }
+    lens.draw(c,v,z.residue,tells,z.age??z.clock,t,ascii)
+  }
+#end */
   view=v
 }
 function advance(t:number){
@@ -553,6 +633,10 @@ function dialog(title:string,body:string,checkpoint=true){
 }
 function guide(){
 /* #standard
+  if(strict){
+    dialog('Runescript','<p>Choose your origin once. J opens the workshop, M shows trails and L opens Legacy.</p><p>Hold Space to strike. Q aims your signature. Use arrows in the preview, then Cast or Cancel. A step during the next two ticks breaks the spell without refund.</p><p>K opens your tree. Learn and equip techniques, then press 1–3. Plan Turn before casting or reverse once with R. An ash ring pulses after four ticks. Detonate only your own ash. A frost strip slows up to two foes.</p>'+btn('close','Back','primary'),false)
+    return
+  }
   dialog('Field guide','<h3>Travel</h3><p>Open Travel with M or tap a blue gate (&gt;). The hero walks to the crossing. Click another tile to cancel. Gates connect regions in both directions. From the Vale, choose Basin. Press M again to walk to a bridge, pass or landmark. Reach Sun Spire and find the gate home. Use Legacy to check on your roaming heroes. Moonrise and Wayfarer are included.</p><h3>Win a crown</h3><p>Hunt the creatures with red marks to earn XP. At level 3, open Crowns to claim a vacant title or challenge its holder. You can keep playing as ruler.</p>'+
 #classic */
   dialog('Field guide','<h3>Travel</h3><p>Open Travel with M or tap a blue gate (&gt;). The hero walks to the crossing. Click another tile to cancel. Gates connect regions in both directions. Existing worlds can enable Ember Reach in Travel. Add Moonrise there to unlock new choices under Skills and Companions.</p><h3>Win a crown</h3><p>Hunt the creatures with red marks to earn XP. At level 3, open Crowns to claim a vacant title or challenge its holder. You can keep playing as ruler.</p>'+
@@ -645,6 +729,9 @@ function workshop(w:World,h:Hero){
     reason==='ore'?'Need '+(cost-h.ore)+' more ore.':reason?'Workshop unavailable.':''
   const next=r<3
   return '<h3>Camp workshop</h3><b>Reinforcement · '+r+'/3</b>'+
+/* #standard
+    (w.progression?'<p>'+lens.hdr(h)+'</p>':'')+
+#end */
     '<p>Field bonus +'+r*2+(next?' → +'+n*2:'')+' · Arena bonus +'+r+(next?' → +'+n:'')+
     '<br>Permanent for '+name+'. Changing appearance keeps this strength.</p>'+
     (next?'<p>Spend '+cost+' ore'+(h.ore>=cost?' · '+h.ore+' → '+(h.ore-cost)+' remaining':'')+
@@ -673,6 +760,19 @@ function politics(w:World,h:Hero){
 }
 let selectedSkill='wob.base:lance'
 function skills(browse=false){
+/* #standard
+  if(world.progression){
+    const h=player(world)
+    dialog(lens.hdr(h),'<p>Level '+h.level+' · '+h.points+' free points · Reinforcement '+h.reinforcement+'/3</p>'+lens.tree(h,selectedSkill)+
+      '<h3>Training · 1 point</h3><div class="runeRow">'+btn('power','Power '+h.power+'/4')+btn('guard','Guard '+h.guard)+'</div>'+
+      '<p>Mastery · '+h.mastery+' hits · '+(h.path||'Reach level 3 and 12 hits to specialize.')+'</p>'+
+      (!h.path&&h.level>=3&&h.mastery>=12?btn('do-fury','Fury · +5 attack')+btn('do-ward','Ward · +35 HP'):'')+
+      '<h3>Allegiance</h3>'+(world.crowns.includes(h.id)?'A ruler must keep their allegiance.':factionsIn(world).map((f,i)=>i===h.faction?html(f.name)+' ':btn('do-pledge-'+f.id,'Join '+html(f.name))).join(' '))+
+      btn('close','Return','primary'),!browse)
+    if(browse)modal.querySelector('.fork [aria-pressed=true]')?.focus({preventScroll:true})
+    return
+  }
+#end */
   const scroll=modal.querySelector<HTMLElement>('.canopy')?.scrollTop??0
   const h=owner()!,name=factions[h.race].discipline,e=affinityOf(world!,h)
   dialog(name,'<div class="points">'+html(h.name)+' · Level '+h.level+' · <strong>'+h.points+' free points</strong></div>'+
@@ -715,6 +815,9 @@ function biography(id:number){
   dialog(name(h.id),'<p>'+(w.civ.members[id-1].origin>=0?'Captain':h===player(w)?'You':session&&h.owned?'Player':h.mode==='auto'?'Roaming':'Dormant')+' · '+h.persona+' · '+html(groups[h.faction].name)+' · Level '+h.level+'</p>'+
     '<h3>'+(h.mode==='dormant'?'Resting':life.goal)+'</h3><p>'+place(h.regionId)+(h.exploration.target?' → '+place(h.exploration.target):'')+'</p>'+
     '<p>Discovered '+h.exploration.recent.map(place).join(' · ')+'</p>'+
+/* #standard
+    (w.progression?'<p>'+lens.hdr(h)+' · '+(h.race?'Demon':'Human')+' origin · Rank '+h.reinforcement+'/3</p>':'')+
+#end */
     '<h3>Allies and rivals</h3>'+(tieList||'<p>Share a hunt or meet an opponent in a trial to form a bond.</p>')+
     '<h3>Reigns</h3>'+(life.titles.map(t=>'<p>'+html(groups[t.faction].title)+' · '+(t.end===-1?'Past reign':date(t.start)+' – '+(t.end===null?'Present':date(t.end)))+'</p>').join('')||'<p>No titles yet.</p>')+
     '<h3>Crown battles</h3>'+(life.battles.map(b=>'<p>'+date(b.tick)+' · '+b.outcome+' against '+name(b.opponent)+' · '+html(groups[b.faction].title)+'</p>').join('')||'<p>No battles yet.</p>')+
@@ -1040,7 +1143,7 @@ modal.addEventListener('click',e=>{
 })
 modal.addEventListener('close',()=>{
 /* #standard
-  if(!modal.open){imported=undefined;staged=undefined}
+  if(!modal.open){aiming=undefined;imported=undefined;staged=undefined}
 #classic */
   // A closed dialog queues this event. It may belong to the previous
   // file, while the next title selection is still reading asynchronously.
@@ -1073,6 +1176,12 @@ map.addEventListener('click',e=>{
 window.addEventListener('keydown',e=>{
   if(e.repeat&&(e.key==='Enter'||e.key===' ')&&modal.open){e.preventDefault();return}
 /* #standard
+  if(modal.open&&aiming){
+    const d=['ArrowUp','ArrowRight','ArrowDown','ArrowLeft'].indexOf(e.key)
+    if(d>=0){e.preventDefault();action('face'+d)}
+    return
+  }
+  if(strict&&!paused()&&e.key.toLowerCase()==='r'&&!e.repeat&&!e.ctrlKey&&!e.metaKey)action('guideTurn')
   if(paused()||e.ctrlKey||e.metaKey||e.altKey)return
 #classic */
   if(modal.open||!screenTitle.hidden||e.ctrlKey||e.metaKey||e.altKey)return

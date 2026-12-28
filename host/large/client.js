@@ -58,7 +58,7 @@ function clearMotion(){dir=null;cancelGoal();attacking=false}
 // Keep the matching ground selection through frame assembly. No input
 // gets sent while disabled. A disconnect or a changed context cancels it.
 function resync(){
-  if(!goal?.goal||protocol!=='wob-coop-6')return disable('Synchronizing…')
+  if(!goal?.goal||!['wob-coop-6','wob-coop-7'].includes(protocol))return disable('Synchronizing…')
   dir=null;attacking=false;el('controls').disabled=true;say('Synchronizing…')
 }
 function disable(label){clearMotion();el('controls').disabled=true;say(label)}
@@ -103,6 +103,7 @@ function draw(){
   for(const [k,a] of Object.entries(v.entities))if(a!==h)paint(a,null,k[0]==='h'?'#dfc491':'#ff9586',a.glyph||'+')
   for(const q of v.shots)paint(q,null,'#fff4a1','•')
   paint(h,'#92edc4','#072820','@')
+  if(v.magic)glyphs.draw(pen,{...f,size},v.magic.marks,v.magic.tells,v.magic.clock,performance.now(),true)
   flashes=flashes.filter(e=>e.end>performance.now())
   for(const e of flashes){
     pen.strokeStyle=e.kind==='hit'?'#ff8871':'#fcd382';pen.lineWidth=3
@@ -124,6 +125,7 @@ function slotInfo(i){
 function render(next){
   const v=next.view,h=v.entities['h'+v.self.id],a=v.self
   if(state?.view.ctx!==v.ctx){
+    if(v.magic)el('ink').close()
     clearMotion();frameView=null;flashes=[];queue=[]
   }
   navigation(v)
@@ -178,6 +180,7 @@ function render(next){
     }
   }
   if(json(kit)!==lastKit){lastKit=json(kit);buttons('kit',kit,once)}
+  if(v.magic)refreshGlyphs(v,a)
   draw()
   if(/^Save paused|^Terrain|^Simulation|^Closing/.test(next.notice))disable('Paused · host recovery')
   else{el('controls').disabled=false;say('Connected')}
@@ -185,9 +188,10 @@ function render(next){
 function zoom(){z=(z+1)%3;draw()}
 el('zoom').onclick=zoom
 el('trial').onclick=()=>once('trial')
-el('burst').onclick=()=>once('burst')
+el('burst').onclick=()=>state?.view.magic?openGlyph(-1):once('burst')
 function castSlot(i){
   if(!state||!active()||!Number.isInteger(i)||i<0||i>=3)return
+  if(state.view.magic){openGlyph(i);return}
   const {node,enabled}=slotInfo(i)
   if(enabled&&!el('s'+i).disabled)once('cast:'+i+':'+node)
 }
@@ -203,6 +207,7 @@ const directions={w:[0,-1],arrowup:[0,-1],s:[0,1],arrowdown:[0,1],a:[-1,0],arrow
 window.onkeydown=e=>{
   const k=e.key.toLowerCase()
   if(!active()||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return
+  if(state?.view.magic&&glyphKey(e,k))return
   if(Object.hasOwn(directions,k)){dir=directions[k];cancelGoal()}
   else if(k===' '){
     if(recovery&&[el('retry'),el('dismiss')].includes(e.target))return
@@ -254,7 +259,7 @@ async function poll(){
     const a=goal||{dx:dir?.[0]||0,dy:dir?.[1]||0,attack:attacking}
     const raw=await send({binding,control:controller,rev:sync?0:state.rev,cursor:state?.cursor??0,
       part:cache.transfer?.part??'',index:cache.transfer?.items.length??0,
-      input:active()?{n:++number,ctx:state.view.ctx,a,...(a.goal&&protocol==='wob-coop-6'&&!state.view.area.arena?{walk:walkNumber}:{})}:null,order:active()?head??null:null})
+      input:active()?{n:++number,ctx:state.view.ctx,a,...(a.goal&&['wob-coop-6','wob-coop-7'].includes(protocol)&&!state.view.area.arena?{walk:walkNumber}:{})}:null,order:active()?head??null:null})
     try{
       const m=assemble(cache,raw,binding,performance.now())
       if(m){

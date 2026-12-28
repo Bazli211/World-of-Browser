@@ -1,0 +1,80 @@
+// The preview reads the same clipped neighbourhood the canvas already shows.
+const glyphs=(()=>{
+ const bounded=(n,lo,hi)=>Number.isInteger(n)&&n>=lo&&n<=hi
+ const dist=(a,b)=>Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))
+ const open=(z,p)=>'.,:='.includes(cellAt(z.view,p.x,p.y))
+/*aim*/
+ return panelFor(runeList,runeOrigins,aimFor)
+})()
+const ink=el('ink')
+let preview,treeNode
+function glyphZone(v){
+ const units=Object.entries(v.entities).filter(([key])=>key.startsWith(v.area.arena?'h':'b')).map(([key,a])=>({...a,id:+key.slice(1)}))
+ return {...v.area,view:v,age:v.age,clock:v.magic.clock,residue:v.magic.marks,[v.area.arena?'fighters':'beasts']:units}
+}
+function refreshGlyphs(v,h){
+ const c=h.soul.pending
+ const guide=c?.aim.pivot&&!c.guided
+ const label=glyphs.state(h,state.tick,v.magic.clock)
+ const bar=el('channel')
+ if(bar.dataset.label!==label+!!guide){
+   bar.dataset.label=label+!!guide;bar.textContent=label
+   if(guide){
+    const b=document.createElement('button')
+    b.textContent='Reverse · R';b.onclick=reverseBend;bar.append(b)
+   }
+ }
+ for(const [i,n] of [glyphs.list(h)[0],...h.build.slots.slice(0,3).map(glyphs.item)].entries()){
+   const b=el(i?'s'+(i-1):'burst')
+   b.disabled=!n
+   b.textContent=(i||'B')+' · '+(n?glyphs.tag(h,n,state.tick):'Empty')
+ }
+ const passive=glyphs.item(h.build.slots[3])
+ text('glyph','Rune tree · K · '+(passive?.name??'No passive'))
+}
+function reverseBend(){
+ const c=state.view.self.soul.pending
+ if(c?.aim.pivot&&!c.guided)once('guide:'+c.seq+':'+c.aim.pivot)
+}
+function openGlyph(i,aim){
+ if(!active())return
+ clearMotion()
+ const v=state.view,h=v.self,p=v.entities['h'+h.id]
+ const n=i===-1?glyphs.list(h)[0]:glyphs.item(h.build.slots[i])
+ if(!n&&i!==undefined)return
+ preview=n?{...glyphs.preview(glyphZone(v),h,p,n,aim,state.tick),i,n}:null
+ ink.innerHTML='<small>Live room · Time continues</small><h2>'+glyphs.hdr(h)+'</h2>'+
+  (n?preview.body:'<p>'+h.points+' free points · Lv '+h.level+'</p>'+glyphs.tree(h,treeNode)+'<button data-act="close">Back</button>')
+ if(!ink.open)ink.showModal()
+ ink.querySelector('[data-act=release]:enabled')?.focus()
+}
+el('glyph').onclick=()=>openGlyph()
+ink.onclick=event=>{
+ const id=event.target.closest('button')?.dataset.act
+ if(!id)return
+ if(id==='close'){ink.close();return}
+ if(!active())return
+ if(id.startsWith('node:')){treeNode=id.slice(5);openGlyph();return}
+ if(id.startsWith('do-')){once(id.slice(3));ink.close();return}
+ if(!preview)return
+ const {n,i,aim,issue}=preview
+ if(glyphs.steer(aim,id)){openGlyph(i,aim);return}
+ if(id!=='release'||issue)return
+ const a=aim.dir+(aim.pivot?','+aim.pivot+','+aim.turn:aim.mark?','+aim.mark:'')
+ once((i<0?'burst':'cast:'+i+':'+n.id)+'@'+a)
+ ink.close()
+}
+function glyphKey(e,k){
+ if(ink.open){
+  const d=['arrowup','arrowright','arrowdown','arrowleft'].indexOf(k)
+  if(preview&&d>=0){e.preventDefault();openGlyph(preview.i,{...preview.aim,dir:d})}
+  return true
+ }
+ if(k==='b'||k==='k'||k==='r'){
+  e.preventDefault()
+  if(k==='r')reverseBend()
+  else openGlyph(k==='b'?-1:undefined)
+  return true
+ }
+ return false
+}

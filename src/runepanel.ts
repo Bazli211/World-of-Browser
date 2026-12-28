@@ -1,0 +1,83 @@
+// Projection only. The small hosted client supplies its own clipped terrain view.
+export function panelFor(book,origins,aimFor){
+ const item=id=>book.find(n=>n.id===id)
+ const list=h=>book.filter(n=>n.owner===h.soul.id)
+ const origin=h=>origins[h.race]
+ const resource=h=>h.race?'Blight':'Mana'
+ const pending=h=>h.soul.pending
+ const time=(h,n,t)=>Math.max(h.soul[n.group]||0,h.soul.shared)-t
+ const seconds=t=>(t/10).toFixed(1)+'s'
+ const tag=(h,n,t)=>n.name+(n.cost?' · '+(time(h,n,t)>0?seconds(time(h,n,t)):n.cost):'')
+ const hdr=h=>origin(h).glyph+' '+origin(h).name+' · '+resource(h)+' '+h.soul.channel+'/100'
+ const state=(h,t,now)=>{
+  const c=pending(h)
+  return hdr(h)+(c?' · '+item(c.id).name+' in '+(c.due-now)+' ticks':h.soul.shared>t?' · Lock '+seconds(h.soul.shared-t):'')
+ }
+ const reason=(h,n,t)=>pending(h)?'Channel in progress':time(h,n,t)>0?'Recovering · '+seconds(time(h,n,t)):
+  h.soul.channel<n.cost?'Need '+(n.cost-h.soul.channel)+' more '+resource(h):''
+ const button=(id,label,off=false,active=false)=>'<button type="button" data-act="'+id+'"'+(off?' disabled':'')+(active?' aria-pressed="true"':'')+'>'+label+'</button>'
+ function tree(h,id){
+  const rows=list(h),n=rows.find(n=>n.id===id)??rows[0],own=!n.parent||h.build.ranks[n.id],i=h.build.slots.indexOf(n.id)
+  const parent=item(n.parent),locked=h.level<n.level?'Level '+n.level+' required':parent?.parent&&!h.build.ranks[n.parent]?'Learn '+parent.name+' first':!h.points?'No free point':''
+  const slots=n.kind==='passive'?[3]:[0,1,2]
+  return '<section class="inscription" style="--ink:'+origin(h).color+'"><div class="fork">'+[0,1,3,2,4].map(k=>{
+   const a=rows[k]
+   return button('node:'+a.id,(k?a.kind==='passive'?'◇ ':'↳ ':origin(h).glyph+' ')+a.name+'<small>'+(!a.parent?'Signature · Free':h.build.slots.includes(a.id)?'Equipped':h.build.ranks[a.id]?'Learned':'Lv '+a.level+' · 1 point')+'</small>',false,a===n)
+  }).join('')+'</div><div class="etch"><b>'+n.name+'</b> · '+(n.parent?'Requires '+parent.name:'Level 1')+
+   '<p>'+n.desc+'</p>'+(n.cost?'<small>'+n.cost+' '+resource(h)+' · '+n.group+' '+seconds(n.cooldown)+' · '+n.range+' tiles · Base '+n.base+'<br>Release after 2 ticks. A step interrupts without refund.</small>':'')+
+   '<div class="runeRow">'+(!n.parent?'Use the signature key to aim.':!own?button('do-learn:'+n.id,locked||'Learn · 1 point',!!locked):
+    slots.map(k=>button('do-slot:'+k+':'+(i===k?'':n.id),(i===k?'Remove ':'Equip ')+(k===3?'P':k+1))).join(''))+'</div></div></section>'
+ }
+ function preview(z,h,p,n,aim,t){
+  const target=aimFor(z,h,p,n,aim),bend=n.op==='bend',mark=n.op==='detonate'
+  const ash=z.residue.filter(m=>m.kind==='ash'&&m.owner===h.id)
+  const chosen=target?.aim??aim??{dir:1,...(bend?{pivot:2,turn:1}:mark?{mark:ash[0]?.id}:{})}
+  const path=target??aimFor(z,h,p,n,chosen)
+  const issue=reason(h,n,t)||(!path?(mark?'No owned ash in reach along this ray':'Blocked direction'):'')
+  let grid=''
+  const occupied=b=>!b.spawn&&b.id!==undefined
+  for(let y=p.y-4;y<=p.y+4;y++)for(let x=p.x-4;x<=p.x+4;x++){
+   const at=b=>b.x===x&&b.y===y
+   const hit=path?.cells.some(at),b=(z.fighters??z.beasts).find(b=>occupied(b)&&at(b))
+   const m=ash.some(at)
+   const glyph=at(p)?'@':b?'!':m?'*':hit?'×':'·'
+   grid+='<i'+(hit?' class="lit"':'')+'>'+glyph+'</i>'
+  }
+  const coord=q=>q.x+','+q.y
+  const body='<section class="inscription" style="--ink:'+origin(h).color+'"><div class="sight" aria-hidden="true">'+grid+'</div>'+
+    '<small>@ You · ! Target · * Ash · × Path</small><div class="runeRow">'+['North','East','South','West'].map((v,d)=>button('face'+d,v,false,d===chosen.dir)).join('')+'</div>'+
+    (bend?'<div class="runeRow">'+[1,2,3].map(k=>button('pivot'+k,'Bend '+k,false,chosen.pivot===k)).join('')+button('turnSide',chosen.turn===1?'↷ Right':'↶ Left')+'</div>':'')+
+    (mark?'<div class="runeRow">'+ash.map(m=>button('ash'+m.id,'Ash '+coord(m),false,chosen.mark===m.id)).join('')+'</div>':'')+
+    '<p role="status">'+(issue||path.cells.map(coord).join(' → '))+'</p><div class="runeRow">'+button('release','Cast '+n.name+' · '+n.cost+' '+resource(h),!!issue)+button('close','Cancel')+'</div></section>'
+  return {body,aim:chosen,issue}
+ }
+ function steer(a,key){
+  if(/^face[0-3]$/.test(key))a.dir=Number(key[4])
+  else if(/^pivot[1-3]$/.test(key))a.pivot=Number(key[5])
+  else if(key==='turnSide')a.turn=-a.turn
+  else if(key.startsWith('ash'))a.mark=key.slice(3)
+  else return false
+  return true
+ }
+ function draw(c,f,marks,tells,now,t,ascii){
+  const s=f.size,motion=!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  c.save()
+  c.font='bold '+Math.round(s*.68)+'px monospace'
+  c.textBaseline='middle';c.textAlign='center';c.lineWidth=2
+  for(const m of [...marks,...tells]){
+   const x=Math.round((m.x-f.x+.5)*s),y=Math.round((m.y-f.y+.5)*s)
+   const ice=m.kind==='frost',ash=m.kind==='ash',hot=ash||m.hot
+   c.strokeStyle=c.fillStyle=hot?'#ffaf5e':'#a8fff1'
+   const radius=s*(motion&&m.pulse?Math.min(.49,(m.pulse-now+2)/12):.38)
+   if(ascii)c.fillText(ash?'*':ice?'+':'!',x,y)
+   else if(hot){c.beginPath();c.arc(x,y,radius,0,Math.PI*2);c.stroke()}
+   else{
+    const q=motion&&!ice?Math.round(1.5*Math.sin(t/55)):0
+    for(const a of [-1,1])c.fillRect(x-s*.32,y+a*(s*.31+q),s*.64,2)
+    if(ice)c.fillRect(x-1,y-s*.25,2,s*.5)
+   }
+  }
+  c.restore()
+ }
+ return {item,list,origin,resource,tag,hdr,state,reason,tree,preview,steer,draw}
+}

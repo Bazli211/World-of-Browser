@@ -1,84 +1,12 @@
 // One resolver for an advancing region or trial. All writes are in the tick draft.
-import {dist,open,bounded} from './regions.ts'
+import {dist} from './regions.ts'
 import {soul,choice,rune,debit,gain} from './runes.ts'
-const dirs=[[0,-1],[1,0],[0,1],[-1,0]]
-const point=p=>({x:p.x,y:p.y})
-const clock=z=>z.fighters?z.age:z.clock
-const width=z=>z.fighters?15:z.width
-const key=(z,p)=>p.y*width(z)+p.x
-const free=(z,p)=>z.fighters?p.x>=0&&p.x<15&&p.y>=0&&p.y<9:open(z,p)
-const step=(p,i)=>({x:p.x+dirs[i][0],y:p.y+dirs[i][1]})
-const enemies=(z,h)=>z.fighters?z.fighters.filter(f=>f.id!==h.id):z.beasts.filter(b=>!b.spawn)
-const context=z=>z.fighters?'trial-'+z.faction:z.id
-const same=(a,b)=>a.x===b.x&&a.y===b.y
-const order=(a,b)=>a.owner-b.owner||a.seq-b.seq
+import {clock,free,same,context,order,contacts,ash,cross,shape as path,aimFor as targetPlan} from './aim.ts'
+export const shape=path
+export const aimFor=targetPlan
 export function forget(w,h){
   h.soul.pending=null
   for(const z of [...w.regions,...w.duels])if(z.residue)z.residue=z.residue.filter(m=>m.owner!==h.id)
-}
-export function shape(z,p,n,aim){
-  if(!aim||!bounded(aim.dir,0,3))return []
-  const bend=n.op==='bend'
-  if(bend&&(!bounded(aim.pivot,1,3)||![1,-1].includes(aim.turn)))return []
-  let a=point(p)
-  const tiles=[]
-  for(let i=1;i<=n.range;i++){
-    a=step(a,bend&&i>aim.pivot?(aim.dir+4+aim.turn)%4:aim.dir)
-    if(!free(z,a))break
-    tiles.push(a)
-    if(n.op==='fan'&&i===2)for(const k of [1,3]){
-      const side=step(a,(aim.dir+k)%4)
-      if(free(z,side))tiles.push(side)
-    }
-  }
-  return bend&&tiles.length<=aim.pivot?[]:tiles
-}
-function contacts(z,h,cells){
-  const seen=new Set(),hits=[]
-  for(const b of enemies(z,h)){
-    const i=cells.findIndex(p=>same(p,b))
-    if(i<0||seen.has(b.id))continue
-    seen.add(b.id)
-    hits.push({b,i})
-  }
-  return hits.sort((a,b)=>a.i-b.i||key(z,a.b)-key(z,b.b)||a.b.id-b.b.id)
-}
-function ash(z,h,aim,cells){
-  return z.residue.find(m=>m.owner===h.id&&m.kind==='ash'&&m.id===aim.mark&&m.end>clock(z)&&cells.some(p=>same(p,m)))
-}
-const cross=(z,a)=>[point(a),...dirs.map((_,i)=>step(a,i)).filter(p=>free(z,p)).sort((a,b)=>key(z,a)-key(z,b))]
-export function aimFor(z,h,p,n,explicit){
-  const found=[]
-  const add=a=>{
-    const cells=shape(z,p,n,a)
-    if(!cells.length)return
-    if(n.op==='detonate'){
-      const mark=ash(z,h,a,cells)
-      if(!mark)return
-      const area=cross(z,mark)
-      found.push({aim:a,cells:area,score:contacts(z,h,area).length?dist(p,mark):9,tile:key(z,mark)})
-    }else{
-      const hits=contacts(z,h,cells),first=hits[0]
-      if(!explicit&&!first)return
-      const line=first&&['ray','bend','ember'].includes(n.op)
-      found.push({aim:a,cells:line?cells.slice(0,first.i+1):cells,score:first?.i??9,tile:first?key(z,first.b):0})
-    }
-  }
-  if(explicit!==undefined){
-    if(!explicit||typeof explicit!=='object'||Array.isArray(explicit))return
-    const keys=n.op==='bend'?['dir','pivot','turn']:n.op==='detonate'?['dir','mark']:['dir']
-    if(Object.keys(explicit).length!==keys.length||!keys.every(k=>Object.hasOwn(explicit,k)))return
-    add({...explicit})
-  }else{
-    for(let dir=0;dir<4;dir++){
-      if(n.op==='bend'){
-        for(let pivot=1;pivot<=3;pivot++)for(const turn of [1,-1])add({dir,pivot,turn})
-      }else if(n.op==='detonate'){
-        for(const m of z.residue)if(m.owner===h.id&&m.kind==='ash')add({dir,mark:m.id})
-      }else add({dir})
-    }
-  }
-  return found.sort((a,b)=>a.score-b.score||a.tile-b.tile)[0]
 }
 export function strength(h,n,arena){
   return arena?Math.floor(n.base*4/5)+Math.min(4,h.power)*2+h.reinforcement+(h.path==='fury'?4:0):
@@ -93,7 +21,7 @@ function castStart(w,z,h,p,a){
   const path=aimFor(z,h,p,n,a.aim)
   if(!path)return
   const balance=h.soul.channel,seq=debit(h,n,w.tick)
-  h.soul.pending={owner:h.id,seq,balance,zone:context(z),id:n.id,origin:point(p),aim:path.aim,cells:path.cells,
+  h.soul.pending={owner:h.id,seq,balance,zone:context(z),id:n.id,origin:{x:p.x,y:p.y},aim:path.aim,cells:path.cells,
     guided:false,accepted:w.tick,due:clock(z)+2,base:strength(h,n,!!z.fighters),rank:h.reinforcement,
     power:h.power,path:h.path,refund:!!h.build.slots[3]}
 }
@@ -107,7 +35,7 @@ function place(z,c,p,index,ice,pulse,hit){
   if(old)all.splice(all.indexOf(old),1)
   if(all.filter(m=>m.owner===c.owner).length>=3)all.splice(all.findIndex(m=>m.owner===c.owner),1)
   if(all.length>=32)return
-  all.push({...point(p),kind:ice?'frost':'ash',owner:c.owner,seq:c.seq,id:c.owner+'.'+c.seq+'.'+index,
+  all.push({x:p.x,y:p.y,kind:ice?'frost':'ash',owner:c.owner,seq:c.seq,id:c.owner+'.'+c.seq+'.'+index,
     end:clock(z)+(ice?12:40),pulse:pulse?clock(z)+4:0,credit:pulse&&!hit,refund:pulse&&!hit&&c.refund,touched:[]})
 }
 export function frost(z,b){

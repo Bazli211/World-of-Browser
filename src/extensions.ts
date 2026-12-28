@@ -21,7 +21,11 @@ const color=(s:string)=>typeof s==='string'&&/^#[0-9a-fA-F]{6}$/.test(s)
 const indexed=(s:string)=>typeof s==='string'&&/^[a-z][a-z0-9-]{0,23}$/.test(s)
 export const factionsIn=(w:World):Faction[]=>[...data.factions,...w.addons.flatMap(a=>a.factions)]
 export const elementsIn=(w:World):Element[]=>[...data.elements,...w.addons.flatMap(a=>a.elements)]
+import { soul } from './runes.ts' // @basin
+export const affinityOf=(w:World,h:Hero)=>w.progression?soul(h):data.elements[h.affinity]??elementsIn(w)[h.affinity] // @basin
+/* // @basin
 export const affinityOf=(w:World,h:Hero):Element=>data.elements[h.affinity]??elementsIn(w)[h.affinity]
+*/ // @basin
 export const equipped=(w:World,h:Hero)=>h.skill?w.addons.flatMap(a=>a.skills).find(s=>s.id===h.skill):undefined
 export const bossesIn=(w:World,r:Region)=>w.addons.flatMap(a=>a.bosses).filter(b=>b.region===r.id)
 export const bossOf=(w:World,b:Beast)=>w.addons.flatMap(a=>a.bosses).find(d=>d.id===b.boss)!
