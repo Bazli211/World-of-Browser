@@ -33,6 +33,8 @@ export function project(room,s){
   if(w.progression){
     const z=d??region(w,h),near=q=>!!d||visible(z,h,q)
     self.soul=structuredClone(h.soul)
+    // Accounting evidence belongs to the checkpoint, never to a controller.
+    if(self.soul.pending)delete self.soul.pending.latePulse
     self.race=h.race
     self.learn=d?[]:options(h).filter(n=>canStudy(h,n)).map(n=>n.id)
     view.magic={clock:d?d.age:z.clock,

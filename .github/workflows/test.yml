@@ -616,6 +616,7 @@ jobs:
           node tests/refund/history.mjs | tee refund-report/history.jsonl
           node --test tests/refund/*.test.mjs
           node tests/refund/compat.mjs > refund-report/compat.jsonl
+          node tests/refund/host.mjs > refund-report/host.jsonl
           node tests/refund/interrupt.mjs > refund-report/interrupt.jsonl
           node build.mjs --check
           cmp .f06/index.html index.html
