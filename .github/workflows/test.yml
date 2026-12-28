@@ -3,6 +3,25 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
+  freshness:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/checkout@v4
+        with:
+          ref: fb8dbabcd04ccf51e4a90c43abc9e77c12662222
+          path: .f0511
+          persist-credentials: false
+      - name: Freeze stale title and active writer controls
+        run: |
+          (cd .f0511 && node build.mjs && node tools/standard.mjs)
+          node tests/freshness/matrix.mjs --control > control.jsonl
   integrity:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
