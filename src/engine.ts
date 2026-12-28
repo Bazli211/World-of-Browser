@@ -1,5 +1,5 @@
 // One deterministic 100 ms tick. Positions belong to exactly one local grid.
-import {bindSoul,denyLegacy} from './runes.ts' // @basin
+import {bindSoul,denyLegacy,study,replenish} from './runes.ts' // @basin
 import {steer} from './steering.ts' // @basin
 import {roam,returnSite} from './patrol.ts' // @basin
 import { data, BASE, VALE, spec, species, camp, gates, dist, live, occupant, quarry, reader, ground, reachable, landing, fixedLanding, inside, tile, open, clear, nextStep, neighbours, flood, validatePack, ensure } from './regions.ts'
@@ -293,7 +293,7 @@ function settle(w:World,d:Duel,id:number,humanControlled:boolean){
 }
 export function command(w:World,h:Hero,cmd:string){
   if(h.mode==='dormant'||!w.heroes.includes(h)||duelFor(w,h))return false
-  if(denyLegacy(w,h,cmd))return false // @basin
+  if(denyLegacy(w,h,cmd))return study(h,cmd) // @basin
   if(cmd.startsWith('learn:'))return learn(w,h,cmd.slice(6))
   if(/^slot:[0-3]:/.test(cmd))return put(w,h,Number(cmd[5]),cmd.slice(7))
   if(cmd==='trial')return !!trial(w,h)
@@ -402,6 +402,7 @@ function brain(w:World,r:Region,h:Hero):Action{
   const guardian=h.persona==='Warden'
   if(!h.path&&h.mastery>=12)command(w,h,guardian?'ward':'fury')
   if(h.points)develop(w,h)
+  if(!w.progression) // @basin
   if(r.clock%24===h.id&&h.build.slots.includes('')){
     for(const id of Object.keys(h.build.ranks)){
       if(h.build.slots.includes(id))continue
@@ -680,6 +681,7 @@ export function tick(w:World,input:Action={},guests=new Map<number,Action>()):Ef
 function advance(w:World,input:Action,guests:Map<number,Action>):Effect[]{
   ;(guests as HostedInputs).prepare?.(w) // @host
   w.tick++
+  if(w.progression)for(const actor of w.heroes)replenish(actor,w.tick) // @basin
   const lead=player(w),view=lead.regionId
   const groups=new Map<string,Hero[]>()
   for(const h of w.heroes)if(h.mode!=='dormant'){
