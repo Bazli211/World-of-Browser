@@ -79,9 +79,15 @@ For an optional expansion, press **M → Add Moonrise**, then **K → Change ele
 
 Classic keeps one world with up to eight playable heroes and two original rivals and up to two commissioned captains. Time stops while the page is hidden, closed or in a menu. **Export world** saves a portable JSON file. Browser storage can be unavailable or tied to the file's path. Export before moving the game, replacing a world or clearing browser data. Use one tab per world.
 
+### If Classic reports a changed save
+
+Open **Menu → Review saved world**. Export your journey before leaving it. You can also export the stored world, then compare both files before deciding which one to play. **Keep playing without saving** leaves progress in memory only. Export again before you close the page. Classic does not combine levels, ore or purchases from different journeys.
+
+If a slot is temporarily unreadable, use **Check again**. A newly available save requires a fresh choice. Classic coordinates cooperating windows with Web Locks where available. Use one window when playing offline, especially in older browsers or when switching versions. See [save recovery and backup steps](docs/save-freshness.md).
+
 ### Moving an older world
 
-Export your existing world from the old HTML before changing files. Open the new HTML and use **Import save**. If the browser has the earlier save at the same path, choose **Continue journey**. The original Vale is preserved. Use **M → Add Ember Reach** to add the expansion. New worlds start with both regions. Keep a backup for the old build. Classic writes v3 saves. It reads v1 and v2 without overwriting the old slots. If both v3 snapshots are damaged, **Recover older save** offers the earlier version when available. Export immediately after recovery. The 0.5.0 and 0.5.1 readers cannot load worlds resaved with political section 3.
+Export your existing world from the old HTML before changing files. Open the new HTML and use **Import save**. If the browser has the earlier save at the same path, choose **Continue journey**. The original Vale is preserved. Use **M → Add Ember Reach** to add the expansion. New worlds start with both regions. Keep a backup for the old build. Classic writes v4 saves. It reads v1 through v3 without overwriting their slots. If both v4 snapshots are damaged, **Recover older save** offers the earlier version when available. Export immediately after recovery. The 0.5.0 and 0.5.1 readers cannot load worlds resaved with political section 3.
 
 ### Returning to an earlier version
 

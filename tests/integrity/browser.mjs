@@ -37,11 +37,17 @@ try{
     })
     // An existing checkpoint must predate the repair process. Never inject on either read.
     await chrome(dir,async tab=>{
-      const t=await tab(url,{...options,preload:options.preload+
-        'for(const [k,v] of '+JSON.stringify(entries)+')localStorage.setItem(k,v)'})
+      const t=await tab(url,options)
+      await t.evaluate('for(const [k,v] of '+JSON.stringify(entries)+')localStorage.setItem(k,v)')
       assert.deepEqual(new Map(await t.evaluate(read)),new Map(entries))
-      // Give only the fixture writer an idle interval before normal browser shutdown.
+      // Publish the fixture in a fully loaded document. Verify both slots in a
+      // second reader, then close both pages before the browser process.
+      const observer=await tab(url,options)
+      assert.deepEqual(new Map(await observer.evaluate(read)),new Map(entries))
+      await t.close()
       await sleep(5500)
+      await observer.close()
+      await sleep(500)
     })
     let durable
     for(const restart of [false,true])await chrome(dir,async(tab,call)=>{
@@ -108,6 +114,8 @@ try{
         assert(final.rev>=record.rev+31&&!final.recovered)
         for(const key of slots)assert.deepEqual(decode(JSON.parse(durable.get(key)).world),record.w)
         await sleep(5500)
+        await observer.close()
+        await sleep(500)
         console.log('CLOSED_SLOTS',JSON.stringify({mobile,mode,rev:final.rev,rank:final.w.heroes[0].reinforcement}))
       }
     })
