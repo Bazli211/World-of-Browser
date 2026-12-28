@@ -249,6 +249,68 @@ export function save(store:Store,w:World,source?:string){
   if(store.getItem(slot)!==raw)throw Error('Write interrupted')
 }
 
+/* #standard
+#classic */
+// Browser-only authority. Every read in a family refers to the same captured bytes.
+// Preserve the legacy family, slot and exact envelope, even before conversion.
+type Inspection=ReturnType<typeof inspect>
+export function inspect(db?:Store){
+  const raw:Record<string,string|null>={},bad=new Set<string>()
+  let error='',damaged=false
+  for(const family of [slots,paidSlots,priorSlots,oldSlots,legacySlots]){
+    const [head,tie]=family.map(key=>{
+      try{raw[key]=(db||localStorage).getItem(key)??null}
+      catch{error||='read';return}
+      try{
+        const copy=latest({getItem:()=>raw[key],setItem:()=>{}},[key],()=>{damaged=true})
+        if(copy)return {key,...copy}
+        bad.add(key)
+      }catch{error='version'}
+    }).sort((a,b)=>(b?.rev||0)-(a?.rev||0))
+    if(head){
+      if(tie&&head.rev===tie.rev&&head.source!==tie.source)error||='tie'
+      return {raw,bad,head,tie,error,damaged,older:damaged&&family!==slots}
+    }
+  }
+  return {raw,bad,error,damaged}
+}
+export function matches(a:Inspection,b:Inspection,omit?:string){
+  return !a.error&&!b.error&&a.head?.key===b.head?.key&&
+    Object.keys(a.raw).every(k=>a.raw[k]===b.raw[k]||k===omit&&b.bad.has(k))
+}
+export type Writer={base:Inspection,attempt?:{key:string,packet:string},blocked?:boolean}
+export function rotate(db:Store,s:Writer,w:World,source?:string){
+  if(s.blocked)return false
+  let now=inspect(db)
+  const owns=()=>{
+    if(now.error==='read')throw Error()
+    const a=s.attempt
+    return !now.error&&a&&now.head?.key===a.key&&now.raw[a.key]===a.packet
+  }
+  const stop=()=>{s.blocked=true;return false}
+  if(owns()){
+    s.base=now;s.attempt=undefined
+    if(JSON.stringify(w)===now.head!.source)return true
+  }else if(!matches(s.base,now,s.attempt?.key))return stop()
+  s.attempt=undefined
+  // Reuse the existing validator, backup and rotation rules on the inspected pair.
+  // Never publish if the selection changed during backup preparation.
+  save({
+    getItem:k=>k in now.raw&&!s.attempt?now.raw[k]:db.getItem(k),
+    setItem(k,v){
+      if(slots.includes(k)){
+        if(Object.keys(now.raw).some(key=>(db.getItem(key)??null)!==now.raw[key]))throw Error()
+        s.attempt={key:k,packet:v}
+      }
+      db.setItem(k,v)
+    }
+  },w,source)
+  now=inspect(db)
+  if(!owns())return stop()
+  s.base=now;s.attempt=undefined
+  return true
+}
+// #end
 // Stage an additive install or compatible revision. A dependent pack pins its parent version.
 // Existing terrain, creature identities, gates and both camps must stay in place.
 export function stagePack(current:World,p:Pack|Addon){

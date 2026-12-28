@@ -22,6 +22,11 @@ jobs:
         run: |
           (cd .f0511 && node build.mjs && node tools/standard.mjs)
           node tests/freshness/matrix.mjs --control > control.jsonl
+      - name: Check exact-source rotation and interrupted writes
+        run: |
+          node build.mjs && node tools/standard.mjs
+          cmp Standard.html .f0511/Standard.html
+          node --test tests/freshness/storage.test.mjs
   integrity:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

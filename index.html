@@ -2499,6 +2499,59 @@ const slot=slots[last?.i===0?1:0]
 store.setItem(slot,raw)
 if(store.getItem(slot)!==raw)throw Error('Write interrupted')
 }
+function inspect(db ){
+const raw ={},bad=new Set ()
+let error='',damaged=false
+for(const family of [slots,paidSlots,priorSlots,oldSlots,legacySlots]){
+const [head,tie]=family.map(key=>{
+try{raw[key]=(db||localStorage).getItem(key)??null}
+catch{error||='read';return}
+try{
+const copy=latest({getItem:()=>raw[key],setItem:()=>{}},[key],()=>{damaged=true})
+if(copy)return {key,...copy}
+bad.add(key)
+}catch{error='version'}
+}).sort((a,b)=>(b?.rev||0)-(a?.rev||0))
+if(head){
+if(tie&&head.rev===tie.rev&&head.source!==tie.source)error||='tie'
+return {raw,bad,head,tie,error,damaged,older:damaged&&family!==slots}
+}
+}
+return {raw,bad,error,damaged}
+}
+function matches(a ,b ,omit ){
+return !a.error&&!b.error&&a.head?.key===b.head?.key&&
+Object.keys(a.raw).every(k=>a.raw[k]===b.raw[k]||k===omit&&b.bad.has(k))
+}
+function rotate(db ,s ,w ,source ){
+if(s.blocked)return false
+let now=inspect(db)
+const owns=()=>{
+if(now.error==='read')throw Error()
+const a=s.attempt
+return !now.error&&a&&now.head?.key===a.key&&now.raw[a.key]===a.packet
+}
+const stop=()=>{s.blocked=true;return false}
+if(owns()){
+s.base=now;s.attempt=undefined
+if(JSON.stringify(w)===now.head .source)return true
+}else if(!matches(s.base,now,s.attempt?.key))return stop()
+s.attempt=undefined
+save({
+getItem:k=>k in now.raw&&!s.attempt?now.raw[k]:db.getItem(k),
+setItem(k,v){
+if(slots.includes(k)){
+if(Object.keys(now.raw).some(key=>(db.getItem(key)??null)!==now.raw[key]))throw Error()
+s.attempt={key:k,packet:v}
+}
+db.setItem(k,v)
+}
+},w,source)
+now=inspect(db)
+if(!owns())return stop()
+s.base=now;s.attempt=undefined
+return true
+}
 function stagePack(current ,p ){
 const w=structuredClone(current)
 if(p.api===2||p.api===3){
@@ -2522,7 +2575,7 @@ announce(w,spec(area).name+' updated to version '+p.version+'.')
 return decode(JSON.stringify(w))
 }
 
-return {slots,paidSlots,priorSlots,rollbackKey,oldSlots,legacySlots,SAVE_LIMIT,decode,load,upgrading,originals,save,stagePack}
+return {slots,paidSlots,priorSlots,rollbackKey,oldSlots,legacySlots,SAVE_LIMIT,decode,load,upgrading,originals,save,inspect,matches,rotate,stagePack}
 })();
 modules.art = (() => {
 
