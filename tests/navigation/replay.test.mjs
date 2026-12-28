@@ -1,3 +1,4 @@
+import {legacy as asOld,historical} from '../forge/compare.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
@@ -86,13 +87,13 @@ function journey(mode){
     const fx=tick(w)
     if(w.tick===153)replan=performance.now()-t
     hash.update(JSON.stringify([fx,h.x,h.y,h.trip?.waiting]))
-    if(w.tick%100===0)hash.update(JSON.stringify(w))
+    if(w.tick%100===0)hash.update(JSON.stringify(asOld(w)))
     if(h.x===b.x&&h.y===b.y)arrived||=w.tick
   }
   assert.ok(arrived&&!h.trip)
   assert.deepEqual([h.x,h.y],[a.x,a.y])
   account()
-  const digest=hash.update(JSON.stringify(w)).digest('hex')
+  const digest=hash.update(JSON.stringify(asOld(w))).digest('hex')
   console.log('D7 replay',JSON.stringify({mode,digest,arrived,returned:w.tick,loads,reads,stats,
     footprint:router.footprint,replanTickMs:+replan.toFixed(4)}))
   return digest

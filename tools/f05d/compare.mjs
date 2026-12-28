@@ -1,3 +1,4 @@
+import {legacy} from '../../tests/forge/compare.mjs'
 // Local paired measurements from a pinned checkout. No machine-specific gate.
 // Only fixed-step work is timed. Validate complete worlds outside the timers.
 import assert from 'node:assert/strict'
@@ -42,9 +43,9 @@ for(const roster of ['four','ten','twoSeats']){
   const slots=[0,1].map(()=>({ordinary:[],day:[],digests:[]}))
   for(const [i,seed] of [7,31,47,83].entries()){
     const initial=start(seed,roster)
-    if(baseline)assert.deepEqual(initial,baseline.start(seed,roster))
+    if(baseline)assert.deepEqual(legacy(initial),baseline.start(seed,roster))
     for(const impl of replay?[1]:[i%2,1-i%2]){
-      const w=structuredClone(initial),row=slots[impl]
+      const w=structuredClone(impl?initial:legacy(initial)),row=slots[impl]
       caches[impl](w,'warm')
       const hash=createHash('sha256')
       for(let j=0;j<(i?6000:600);j++){
@@ -54,7 +55,7 @@ for(const roster of ['four','ten','twoSeats']){
         const elapsed=performance.now()-t
         if(i)(w.tick%600?row.ordinary:row.day).push(elapsed)
         hash.update(JSON.stringify(fx))
-        if(w.tick%100===0)hash.update(JSON.stringify(w))
+        if(w.tick%100===0)hash.update(JSON.stringify(legacy(w)))
       }
       const digest=hash.digest('hex')
       assert.equal(digest,expected[roster][i],roster+' '+seed)

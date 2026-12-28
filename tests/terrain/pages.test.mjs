@@ -1,3 +1,4 @@
+import {legacy as asOld,historical} from '../forge/compare.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {fresh,old,shot,compare,storage} from './reference.mjs'
@@ -73,7 +74,7 @@ test('B5 paged routes, gate travel, field expiry and in-flight saves match every
 })
 test('B5 both eight-region networks, Moonrise and Wayfarer keep autonomous outcomes',()=>{
   for(const branch of [true,false]){
-    const raw=JSON.stringify(expanded(2026,branch))
+    const raw=JSON.stringify(asOld(expanded(2026,branch)))
     const w=storage.stagePack(storage.stagePack(storage.decode(raw),moon),way)
     const pair=compare(w,decode(JSON.stringify(w)),paged('evict').world)
     for(let i=1;i<=1250;i++){

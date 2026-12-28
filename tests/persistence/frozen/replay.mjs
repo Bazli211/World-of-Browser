@@ -56,7 +56,7 @@ for(const ref of expected){
   }
   assert.equal(typeof loaded.regions[2][reader],'function')
   assert.ok(canonical(loaded)===before,'state differs immediately on seed '+seed)
-  const digest=createHash('sha256').update(before+'\n')
+  const digest=createHash('sha256').update(canonical(asOld(w))+'\n')
   let entry
   for(let step=1;step<=800;step++){
     const fx=tick(w),other=tick(loaded)

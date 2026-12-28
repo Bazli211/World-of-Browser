@@ -1,8 +1,15 @@
+import {legacy as asOld,historical} from '../forge/compare.mjs'
 import assert from 'node:assert/strict'
 // Compare reader-backed ticks with the independently pinned RC2 authored engine.
 import {old} from '../terrain/reference.mjs'
 import {tick as draft} from '../../src/engine.ts'
-const baseline=old.tick
+import {convertRanks} from '../../src/reinforcement.ts'
+function baseline(world,...cmd){
+  const raw=asOld(world),effects=old.tick(raw,...cmd)
+  convertRanks(raw)
+  Object.assign(world,raw)
+  return effects
+}
 import {decode} from '../../src/storage.ts'
 import {reader} from '../../src/regions.ts'
 const variant='C1.1'

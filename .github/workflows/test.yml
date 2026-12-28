@@ -27,6 +27,8 @@ jobs:
           node tests/forge/baseline.mjs accepted.jsonl
       - name: Check rank-bound quotes and purchases
         run: node --test tests/forge/*.test.mjs
+      - name: Upgrade, buy, restart and roll back in offline Chrome
+        run: node tests/forge/browser.mjs
   civilizations:
     runs-on: ubuntu-24.04
     timeout-minutes: 18
@@ -56,6 +58,11 @@ jobs:
         with:
           ref: f77cda2762687042c23c62124e7ca920f21c0cce
           path: .rc2
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 2d6e144901e71e73161ed5e4fe185406be26b0a5
+          path: .accepted
           persist-credentials: false
       - name: Compare terrain and combat with the released engine
         run: npm run terrain

@@ -11,7 +11,7 @@ type Store=Awaited<ReturnType<typeof openVault>>
 type Writer=Awaited<ReturnType<Store['takeover']>>
 export function campbook(status:(s:string)=>void){
   let db:Store|undefined,writer:Writer|undefined,task:Promise<boolean>|undefined
-  let busy=false,failed=false
+  let busy=false,failed=false,upgraded=false
   const ready=openVault('wob-standard-v1').then(v=>db=v,()=>undefined)
   // Decode at most four worlds at a time, sequentially. A broken copy must
   // not hide healthy ones. A fresh read still precedes any writer takeover.
@@ -28,7 +28,7 @@ export function campbook(status:(s:string)=>void){
     }
     return {copies,more:offset+4<all.length}
   }
-  async function activate(raw:string,ask:boolean,signal?:AbortSignal){
+  async function activate(raw:string,ask:boolean,signal?:AbortSignal,upgrade=false){
     await ready
     const draft=db?.writable?await db.preview(raw,{signal}):undefined
     const world=draft?.world??await decode(raw,{signal})
@@ -42,6 +42,7 @@ export function campbook(status:(s:string)=>void){
       }
       if(next)ensure(next.selected,'Another tab selected a different world. Open the saved copy from Worlds.')
     }else if(!confirm('Local storage unavailable. Export a file before closing to keep your progress. Continue?'))return
+    upgraded=!!next&&(upgrade||ask&&JSON.parse(raw).manifest.schemas.simulation===3)
     writer=next;failed=false
     return next?.world??world
   }
@@ -52,7 +53,7 @@ export function campbook(status:(s:string)=>void){
     const h=player(view.world)
     const info=h.name+' · Lv. '+h.level+' · Seed '+view.world.seed+' · Tick '+view.tick
     const warning=view.source==='fallback'?'Recovered an older checkpoint. Export a backup. ':''
-    if(view.upgrade)return activate(view.raw,true)
+    if(view.upgrade)return activate(view.raw,true,undefined,true)
     if(!db.writable){
       if(!confirm(warning+info+' — Storage full. Open in memory and export changes?'))return
       writer=undefined;failed=false
@@ -61,6 +62,7 @@ export function campbook(status:(s:string)=>void){
     if(!confirm(warning+info+' — Take control? Other tabs playing this copy will lose write access.'))return
     const next=await db.takeover(id)
     ensure(next.selected,'Another tab has control.')
+    upgraded=!!next&&(upgrade||ask&&JSON.parse(raw).manifest.schemas.simulation===3)
     writer=next;failed=false
     return next.world
   }
@@ -106,7 +108,7 @@ export function campbook(status:(s:string)=>void){
     task=request
     return request
   }
-  return {save,list,load,resume,create,encode,
+  return {get upgraded(){const value=upgraded;upgraded=false;return value},save,list,load,resume,create,encode,
     get busy(){return busy},
     async run(job:()=>Promise<void>,error:(s:string)=>void){
       if(busy)return

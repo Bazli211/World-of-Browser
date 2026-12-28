@@ -1,3 +1,4 @@
+import {legacy as asOld,historical} from '../forge/compare.mjs'
 // Run the released modules in their own module graph. Never derive expected values from the candidate.
 import assert from 'node:assert/strict'
 import {isDeepStrictEqual} from 'node:util'
@@ -32,15 +33,16 @@ function difference(a,b,path){
 }
 // Keep the oracle uninterrupted. Reload only the candidate and cross-read its save in RC2.
 export function compare(w,other=decode(JSON.stringify(w)),attach=()=>{}){
-  assert.deepEqual(other,w)
+  assert.deepEqual(asOld(other),w)
   attach(other)
   return {
     get world(){return other},
     reload(){
       const raw=JSON.stringify(other)
-      assert.deepEqual(storage.decode(raw),w)
+      assert.throws(()=>storage.decode(raw))
+      assert.deepEqual(storage.decode(JSON.stringify(asOld(other))),w)
       other=decode(raw)
-      assert.deepEqual(other,w)
+      assert.deepEqual(asOld(other),w)
       attach(other)
     },
     step(input={},guests=new Map()){
@@ -48,7 +50,7 @@ export function compare(w,other=decode(JSON.stringify(w)),attach=()=>{}){
       const region=old.player(w).regionId
       const expected=old.tick(w,structuredClone(input),structuredClone(guests))
       const actual=current.tick(other,input,guests)
-      for(const [name,a,b] of [['effects',expected,actual],['world',w,other]]){
+      for(const [name,a,b] of [['effects',expected,actual],['world',w,asOld(other)]]){
         if(!isDeepStrictEqual(a,b))assert.fail('seed '+w.seed+' tick '+w.tick+' region '+region+
           ' commands '+JSON.stringify(commands)+' first difference '+difference(a,b,name))
       }

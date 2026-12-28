@@ -1,3 +1,4 @@
+import {legacy as asOld,historical} from '../forge/compare.mjs'
 import {old as o,storage,reference} from '../terrain/reference.mjs'
 import * as c from '../../src/engine.ts'
 const {bundled}=await reference('regions')
@@ -36,9 +37,9 @@ for(let seed=25;seed<=40;seed++){
    const f=action(0,t),g=action(3,t)
    let ae=o.tick(a,{...f},new Map([[4,{...g}]])),be=c.tick(b,f,new Map([[4,g]]))
    assert.deepEqual(be,ae)
-   assert.equal(JSON.stringify(a)===JSON.stringify(b),true,'seed '+seed+' tick '+t)
+   assert.equal(JSON.stringify(a)===JSON.stringify(asOld(b)),true,'seed '+seed+' tick '+t)
    total++
-   if(t%100===99){const s=JSON.stringify(b);assert.deepEqual(rcRead(s),a);b=decode(s);cache.world(b);reloads++}
+   if(t%100===99){const s=JSON.stringify(b);assert.deepEqual(rcRead(JSON.stringify(asOld(b))),a);b=decode(s);cache.world(b);reloads++}
  }
  for(const i of [0,3]){kills+=a.heroes[i].kills;visits+=a.heroes[i].visits}
 }

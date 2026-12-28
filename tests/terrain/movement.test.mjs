@@ -69,7 +69,7 @@ test('B2 fixed Vale placements, random spawns, gate travel, lairs and respawn cl
 })
 test('B2 crowded first spawn uses row-major fallback and a later failure retries ten local ticks later',()=>{
   // Only one row is open. The four eligible spawn cells touch their neighbours.
-  const p=structuredClone(bundled),w=old.createWorld(10,'Arden',0,0),other=structuredClone(w)
+  const p=structuredClone(bundled),w=old.createWorld(10,'Arden',0,0),other=engine.createWorld(10,'Arden',0,0)
   Object.assign(p.region,{width:14,height:9,layout:Array(9).fill('#'.repeat(14)),capacity:4,
     camps:[{x:1,y:4},{x:12,y:4}]})
   p.region.layout[4]='#............#'

@@ -1,3 +1,4 @@
+import {legacy as asOld,historical} from '../forge/compare.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {old} from './reference.mjs'
@@ -31,7 +32,7 @@ test('B5 single-gate and through-route retirement control, seeds 1 to 24',()=>{
         old.tick(w)
         current.tick(v)
         if(a.regionId!==b.regionId||a.x!==b.x||a.y!==b.y||a.kills!==b.kills||i%600===0)
-          assert.deepEqual(v,w,'seed '+seed+' tick '+i+' through '+two)
+          assert.deepEqual(asOld(v),w,'seed '+seed+' tick '+i+' through '+two)
         if(b.regionId!==pack.region.id)continue
         max=Math.max(max,b.x)
         bridge||=tile(v.regions[1],b)==='='

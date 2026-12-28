@@ -1,3 +1,4 @@
+import {legacy as asOld,historical} from '../forge/compare.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
@@ -33,7 +34,7 @@ test('B0 seed 42 crosses four seams and returns to Vale twice with identical out
     assert.deepEqual(crossings,[[69,31,32],[133,63,64],[183,64,63],[247,32,31]])
     pair.step({travel:'wob.base:vale'})
     assert.deepEqual([w.tick,h.regionId,h.x,h.y,h.kills],[305,'wob.base:vale',10,10,15])
-    assert.equal(hash(pair.world),'d60fd72866ae967c58301cc575df9dfca3652a8698067be4f357691083e7a456')
+    assert.equal(hash(asOld(pair.world)),'d60fd72866ae967c58301cc575df9dfca3652a8698067be4f357691083e7a456')
   }
 })
 test('B0 eight bolts across seams and water survive a mid-flight reload',()=>{

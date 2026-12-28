@@ -20,6 +20,9 @@ const foe=[
   ['.0.....0....','.20...02..0.','.3200023.02.','02233222023.','03422342220.','02122121220.','02211223310.','.033322110..','..01100110..','..00...00...']
 ]
 const palettes=[['#14242e','#24565b','#66bb79','#aeeb88','#cef9d5'],['#21152d','#55386a','#a362aa','#d898d6','#ffa572'],['#301d35','#894250','#df704c','#ffb356','#ffeb94']]
+let steel=true
+export function visibleBlade(){return steel}
+export function toggleSteel(){steel=!steel}
 const heroBody=['...00000...','..0333340..','.033234340.','.032333440.','.011111110.','.011414110.','..0211110..','.055555550.','03352225330','02203330220','.100444001.','..0332330..','..0200020..','..00...00..']
 const tree=['.......1.......','......131......','......132......','.....13321.....','....1333221....','...113322211...','....2333221....','...133432221...','..13433222221..','.1133322221211.','...133332221...','..13332322221..','.1332222221221.','113221221222111','..11112211111..','.....0550......','......550......','......110......']
 function glyph(c:C,s:string,x:number,y:number,colour:string,size=14){
@@ -237,6 +240,7 @@ export function paint(c:C,base:HTMLCanvasElement,w:World,v:Frame,ascii:boolean,n
       disk(c,x+8,y+14,7,2,'#100e2277')
       const rows=h.race?['.3.......3.','.230000032.','.023333320.',...heroBody.slice(3)]:heroBody
       sprite(c,rows,x+2,y+1,['#1e142b','#2e273f',h.race?'#a74460':'#76799b',h.race?'#ff7657':'#d1d9e9','#fff0b2',tint],1,h.face<0)
+      if(hero&&steel)box(c,x+(h.face<0?0:14),y+2,1,6,'#ffecb9')
       box(c,x+(h.face<0?0:14),y+7,2,3,tint)
     }
     const crown=w.crowns.includes(h.id)
@@ -295,6 +299,7 @@ export function paintArena(c:C,w:World,d:Duel,ascii:boolean,now:number){
     else{
       glow(c,cx,cy,19,tint+'66')
       disk(c,cx,cy+7,9,3,'#181221')
+      if(mine&&steel)box(c,cx+(cx>centre?-7:6),cy-6,1,7,'#ffecb9')
       sprite(c,heroBody,cx-5,cy-6,['#130d26','#302541',mine?'#a66b36':'#99455c',mine?'#ffe08c':'#e87681','#fff3be',tint],1,cx>centre)
     }
     if(d.age>0&&f.pulse>d.age+30){

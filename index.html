@@ -2888,6 +2888,9 @@ const foe=[
 ['.0.....0....','.20...02..0.','.3200023.02.','02233222023.','03422342220.','02122121220.','02211223310.','.033322110..','..01100110..','..00...00...']
 ]
 const palettes=[['#14242e','#24565b','#66bb79','#aeeb88','#cef9d5'],['#21152d','#55386a','#a362aa','#d898d6','#ffa572'],['#301d35','#894250','#df704c','#ffb356','#ffeb94']]
+let steel=true
+function visibleBlade(){return steel}
+function toggleSteel(){steel=!steel}
 const heroBody=['...00000...','..0333340..','.033234340.','.032333440.','.011111110.','.011414110.','..0211110..','.055555550.','03352225330','02203330220','.100444001.','..0332330..','..0200020..','..00...00..']
 const tree=['.......1.......','......131......','......132......','.....13321.....','....1333221....','...113322211...','....2333221....','...133432221...','..13433222221..','.1133322221211.','...133332221...','..13332322221..','.1332222221221.','113221221222111','..11112211111..','.....0550......','......550......','......110......']
 function glyph(c ,s ,x ,y ,colour ,size=14){
@@ -3049,6 +3052,7 @@ else{
 disk(c,x+8,y+14,7,2,'#100e2277')
 const rows=h.race?['.3.......3.','.230000032.','.023333320.',...heroBody.slice(3)]:heroBody
 sprite(c,rows,x+2,y+1,['#1e142b','#2e273f',h.race?'#a74460':'#76799b',h.race?'#ff7657':'#d1d9e9','#fff0b2',tint],1,h.face<0)
+if(hero&&steel)box(c,x+(h.face<0?0:14),y+2,1,6,'#ffecb9')
 box(c,x+(h.face<0?0:14),y+7,2,3,tint)
 }
 const crown=w.crowns.includes(h.id)
@@ -3105,6 +3109,7 @@ if(ascii)glyph(c,mine?'@':'R',cx,cy+6,mine?'#ffdc7b':tint,18)
 else{
 glow(c,cx,cy,19,tint+'66')
 disk(c,cx,cy+7,9,3,'#181221')
+if(mine&&steel)box(c,cx+(cx>centre?-7:6),cy-6,1,7,'#ffecb9')
 sprite(c,heroBody,cx-5,cy-6,['#130d26','#302541',mine?'#a66b36':'#99455c',mine?'#ffe08c':'#e87681','#fff3be',tint],1,cx>centre)
 }
 if(d.age>0&&f.pulse>d.age+30){
@@ -3122,7 +3127,7 @@ else{glow(c,x(p),y(p),12,colour+'bb');disk(c,x(p),y(p),4,4,colour);box(c,x(p)-1,
 }
 }
 
-return {background,paint,paintArena}
+return {visibleBlade,toggleSteel,background,paint,paintArena}
 })();
 modules.skillview = (() => {
 
@@ -3252,6 +3257,7 @@ return {banner,diplomacy,story,totals}
 modules.app = (() => {
 const { banner, diplomacy, story, totals } = modules.chronicle
 const { dayAt, legitimacy, nextContest } = modules.civ
+const { quote } = modules.reinforcement
 const { hotkey, skillTree } = modules.skillview
 const moonrise = {"id":"wob.moonrise","name":"Moonrise","api":2,"version":1,"author":"World of Browser","license":"MIT","requires":{"wob.base":1},"skills":[{"id":"wob.moonrise:gleam","name":"Gleam","kind":"strike","level":1,"power":2},{"id":"wob.moonrise:tidal-bloom","name":"Tidal Bloom","kind":"mend","level":3,"power":5}],"elements":[{"id":"wob.moonrise:lunar","name":"Lunar","color":"#c1a5ff","reaction":"drain","skill":"Moon Thread","effect":"Recover 3 HP on each hit."}],"factions":[{"id":"wob.moonrise:watch","name":"Night Watch","title":"Moon Regent"}],"bosses":[{"id":"wob.moonrise:howler","name":"Eclipse Howler","region":"wob.base:vale","x":22,"y":5,"hp":180,"damage":12,"speed":6,"xp":40,"glyph":"E","sprite":2,"rage":8}],"companions":[{"id":"wob.moonrise:pip","name":"Pip","palette":["#251a37","#9276da","#e3ceff","#ffd879"],"frames":[[".0.....0.",".10...01.",".1211121.",".1222221.",".1032301.",".1200021.","..11211..","...101...","........."],[".........","0.......0","110...011",".1211121.",".1222221.",".1032301.",".1200021.","..11211..","...101..."]]}]}
 const { factionsIn, elementsIn, affinityOf, creature } = modules.extensions
@@ -3262,7 +3268,7 @@ const { data, gates, dist, open, occupant, quarry, spec, bundled } = modules.reg
 const { stagePack, load, save, decode, originals, upgrading, SAVE_LIMIT } = modules.storage
 const { logo, icon, champion, vista } = modules.art
 const { camera, pick } = modules.camera
-const { background, paint, paintArena } = modules.world
+const { background, paint, paintArena, visibleBlade, toggleSteel } = modules.world
 const el=(id )=>document.getElementById(id)
 const canvas=(id )=>el(id)
 const modal=el('modal')
@@ -3401,11 +3407,12 @@ function clearInput(){
 session?.input({})
 held.clear();next={};route=undefined;prey=undefined;goal=undefined;lag=0
 }
+let transferred=false
 function persist(){
 if(session||!world||!screenTitle.hidden)return
 try{
 save(localStorage,world,pending)
-if(pending){copies=originals(localStorage);pending=undefined}
+if(pending){copies=originals(localStorage);pending=undefined;transferred=true}
 el('saved').textContent='Saved locally';el('saved').style.color=''
 }catch{
 if(pending){try{copies=originals(localStorage)}catch{}}
@@ -3429,6 +3436,7 @@ el('attack').innerHTML=pic(elements[h.affinity]?.name??'crown')+'Attack <kbd>Spa
 icons(el('attack'));tone(520,.3)
 update();draw(performance.now());persist()
 notify(w.tick===0?'Hunt monsters to reach level 3 and claim a crown.':'Playing as '+h.name,3200)
+if(transferred){notify('Your previous forge upgrades are now Reinforcement. Your strength and supplies are unchanged.',7400);transferred=false}
 map.focus({preventScroll:true})
 }
 function change(id ,text ){
@@ -3595,19 +3603,31 @@ a.policy+' · '+(why[a.why]||a.why)+'</p>'+a.food+' food · '+a.wood+' materials
 (sites.map(r=>html(spec(r).name)).join(', ')||'Landless')+' '+html(diplomacy(w,i))+'</small></article>'
 }).join('')
 }
+function workshop(w ,h ){
+const {rank:r,cost,reason}=quote(w,h),n=r+1,name=html(h.name)
+const title='Strengthen to '+n+'/3'
+const note=reason==='duel'?'Workshop unavailable during a duel.':reason==='camp'?'Return to your home camp.':
+reason==='ore'?'Need '+(cost-h.ore)+' more ore.':reason?'Workshop unavailable.':''
+const next=r<3
+return '<h3>Camp workshop</h3><b>Reinforcement · '+r+'/3</b>'+
+'<p>Field bonus +'+r*2+(next?' → +'+n*2:'')+' · Arena bonus +'+r+(next?' → +'+n:'')+
+'<br>Permanent for '+name+'. Changing appearance keeps this strength.</p>'+
+(next?'<p>Spend '+cost+' ore'+(h.ore>=cost?' · '+h.ore+' → '+(h.ore-cost)+' remaining':'')+
+(note?'<br>'+note:'')+'</p><button class="primary" data-act="do-forge:'+r+'" aria-label="'+name+' · '+title+' for '+cost+' ore"'+
+(note?' disabled':'')+'>'+title+'</button> '+btn('close','Cancel','link'):'<p>Fully reinforced</p>')+
+'<p>'+btn('steel',visibleBlade()?'Hide blade':'Show blade','link')+' · Appearance only</p>'
+}
 function journal(){
 const w=world ,h=player(w),r=region(w),shop=atCamp(r,h)
 const place=h.contract&&spec(w.regions.find(a=>a.id===h.contract .place) ).name
 const offer=(id ,name ,cost ,ok )=>'<div class="row"><div>'+name+'<small>'+cost+'</small></div><button data-act="do-'+id+'"'+(ok?'':' disabled')+'>'+id[0].toUpperCase()+id.slice(1)+'</button></div>'
 dialog('Field journal','<p>'+h.gold+' gold · '+h.ore+' ore · '+h.potions+' tonics · '+h.renown+' renown</p>'+
-civilizations(w)+
 offer('drink','Healing tonic · H','Restore 60 HP',h.potions>0&&h.hp<maxHP(h))+
 '<h3>Hunting board</h3>'+(h.contract?'<p>'+html(place )+' · '+h.contract.progress+' of 3 creatures defeated</p>'+btn('do-abandon','Abandon hunt','link'):
 '<p>Defeat 3 creatures in '+html(spec(r).name)+' for 12 gold and 1 renown.</p>'+btn('do-contract','Accept hunt'))+
-'<h3>Camp workshop</h3><p>'+(shop?'Every second kill yields ore.':'Return to your camp to trade and forge.')+'</p>'+
-offer('forge','Weapon · '+h.reinforcement+'/3','3 ore · +2 damage',shop&&h.ore>=3&&h.reinforcement<3)+
+workshop(w,h)+'<p>Every second kill yields ore.</p>'+
 offer('sell','Sell one ore','Receive 4 gold',shop&&h.ore>0)+offer('buy','Healing tonic','6 gold · carry up to 5',shop&&h.gold>=6&&h.potions<5)+
-'<h3>Memories</h3>'+(h.memories.map(m=>'<p>'+html(m)+'</p>').join('')||'<p>Complete a hunt, travel or win a crown to record a memory.</p>'))
+civilizations(w)+'<h3>Memories</h3>'+(h.memories.map(m=>'<p>'+html(m)+'</p>').join('')||'<p>Complete a hunt, travel or win a crown to record a memory.</p>'))
 }
 function politics(w ,h ){
 const r=region(w),groups=factionsIn(w)
@@ -3620,7 +3640,7 @@ function skills(browse=false){
 const scroll=modal.querySelector ('.canopy')?.scrollTop??0
 const h=owner() ,name=factions[h.race].discipline,e=affinityOf(world ,h)
 dialog(name,'<div class="points">'+html(h.name)+' · Level '+h.level+' · <strong>'+h.points+' free points</strong></div>'+
-skillTree(world ,h,selectedSkill)+
+'<p>Reinforcement · '+h.reinforcement+'/3</p>'+skillTree(world ,h,selectedSkill)+
 (world .addons.length&&!session?btn('kit','Change element, technique or faction','primary'):'')+
 '<h3>Training · 1 point each</h3>'+
 ['power','guard'].map((k,i)=>'<div class="row"><div><b>'+(i?(h.race?'Iron hide':'Fortitude'):(h.race?'Fangs':'Precision'))+' · '+(i?h.guard:h.power)+'</b><small>'+(i?'+20 maximum HP':'+3 attack damage · max 4')+'</small></div>'+
@@ -3689,7 +3709,7 @@ return '<p>'+html(p.author)+' · '+html(p.license)+' · v'+p.version+'</p>'+
 }
 function legacy(){
 const w=world ,h=player(w)
-const list=w.heroes.map(a=>'<div class="row"><div><b>'+html(a.name)+(w.crowns.includes(a.id)?' ♛':'')+' · Lv. '+a.level+'</b><small>'+html(factionsIn(w)[a.faction].name)+' / '+html(affinityOf(w,a).name)+' · '+a.kills+' kills</small><small>'+html(spec(region(w,a)).name)+' · '+a.persona+'</small><small>Explored '+a.exploration.recent.length+'/'+w.regions.length+' regions</small><small>'+a.wins+' reigns · '+a.falls+' defeats</small>'+btn('bio-'+a.id,'View history','link')+'</div>'+
+const list=w.heroes.map(a=>'<div class="row"><div><b>'+html(a.name)+(w.crowns.includes(a.id)?' ♛':'')+' · Lv. '+a.level+'</b><small>'+html(factionsIn(w)[a.faction].name)+' / '+html(affinityOf(w,a).name)+' · '+a.kills+' kills</small><small>'+html(spec(region(w,a)).name)+' · '+a.persona+' · Reinforcement '+a.reinforcement+'/3</small><small>Explored '+a.exploration.recent.length+'/'+w.regions.length+' regions</small><small>'+a.wins+' reigns · '+a.falls+' defeats</small>'+btn('bio-'+a.id,'View history','link')+'</div>'+
 (a===h?'You':duelFor(w,a)?'Dueling':a.owned?'<div><small>'+ (a.mode==='auto'?'Roaming':'Dormant')+'</small>'+btn('take'+a.id,'Reclaim')+'</div>':'NPC')+'</div>').join('')
 dialog('Your legacy',list+'<h3>When you switch</h3><p>Choose what happens to '+html(h.name)+'.</p><div class="pair">'+
 btn('auto','Roam freely',leave==='auto'?'selected':'')+btn('dormant','Go dormant',leave==='dormant'?'selected':'')+'</div><p>'+
@@ -3787,6 +3807,7 @@ previewPack(JSON.parse(await file.text()))
 }
 function action(id ){
 tone()
+if(world&&id==='steel'){toggleSteel();draw(performance.now());journal();return}
 if(world&&id.startsWith('node:')){
 selectedSkill=id.slice(5);skills(true);return
 }
@@ -3810,7 +3831,8 @@ const raw=copies[Number(id.slice(9))]
 if(raw){const w=decode(raw);download(raw,'Vale-'+w.seed+'-before-upgrade-'+w.tick)}
 return
 }
-if(world&&duelFor(world,player(world))&&['journal','skills','travel','crowns','legacy','trial','drink','zoom'].includes(id))return
+if(id==='journal'&&world&&duelFor(world,player(world))){notify('Workshop unavailable during a duel.');return}
+if(world&&duelFor(world,player(world))&&['skills','travel','crowns','legacy','trial','drink','zoom'].includes(id))return
 if(id.startsWith('do-')&&world){
 const cmd=id.slice(3)
 command(world,player(world),cmd);update()
@@ -3895,7 +3917,7 @@ case 'burst':next.burst=true;break
 }
 document.addEventListener('click',event=>{
 const b=(event.target ).closest ('button[data-act]')
-if(b&&!b.disabled)action(b.dataset.act )
+if(b&&!b.disabled&&b.isConnected!==false&&!(event.detail>1&&b.dataset.act?.startsWith('do-forge:')))action(b.dataset.act )
 })
 modal.addEventListener('click',e=>{
 const r=modal.getBoundingClientRect()
@@ -3921,6 +3943,7 @@ else if(open(place,p)){goal=p;prey=undefined}
 else notify('Blocked. Use paths and bridges.',1200)
 })
 window.addEventListener('keydown',e=>{
+if(e.repeat&&(e.key==='Enter'||e.key===' ')&&modal.open){e.preventDefault();return}
 if(modal.open||!screenTitle.hidden||e.ctrlKey||e.metaKey||e.altKey)return
 const k=e.key.toLowerCase()
 if(moves[k]||k===' '){

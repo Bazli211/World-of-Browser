@@ -1,12 +1,13 @@
+import {legacy as asOld,historical} from '../forge/compare.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {old,shot,storage} from './reference.mjs'
 import {decode} from '../../src/storage.ts'
-import {command,player,region,tick} from '../../src/engine.ts'
+import {switchHero,command,player,region,tick} from '../../src/engine.ts'
 import {reader} from '../../src/regions.ts'
 
 function setup(action){
-  const w=shot(29,24,31,24),h=player(w),r=region(w)
+  const w=decode(JSON.stringify(shot(29,24,31,24))),h=player(w),r=region(w)
   Object.assign(h,{level:12,points:11,mastery:12,affinity:3})
   for(const b of r.beasts.slice(1))Object.assign(b,{hp:0,spawn:100})
   if(action==='bolt')tick(w,{attack:true})
@@ -20,7 +21,7 @@ function setup(action){
 // Preserve the actual objects captured by the caller, including a paid launch.
 // Test a live retry and a retry from the exact saved state after interruption.
 function interrupt(w,input,guests=new Map(),failOn=1){
-  const raw=JSON.stringify(w),control=storage.decode(raw),r=w.regions[1],h=w.heroes[0]
+  const raw=JSON.stringify(w),control=storage.decode(JSON.stringify(asOld(JSON.parse(raw)))),r=w.regions[1],h=w.heroes[0]
   const bolt=r.bolts[0],beast=r.beasts[0],observed=[]
   assert.deepEqual(decode(raw),w)
   let offline=true,reads=0
@@ -40,15 +41,15 @@ function interrupt(w,input,guests=new Map(),failOn=1){
   assert.equal(r.bolts[0],bolt)
   assert.equal(JSON.stringify(w)===raw,true,'failed step changed serialized state')
   const restored=decode(JSON.stringify(w))
-  assert.deepEqual(restored,control)
-  assert.deepEqual(storage.decode(JSON.stringify(w)),control)
+  assert.deepEqual(asOld(restored),control)
+  assert.deepEqual(storage.decode(JSON.stringify(asOld(w))),control)
   offline=false
   const expected=old.tick(control,input,guests)
   for(const state of [w,restored]){
     assert.deepEqual(tick(state,input,guests),expected)
-    assert.deepEqual(state,control)
-    assert.deepEqual(decode(JSON.stringify(state)),control)
-    assert.deepEqual(storage.decode(JSON.stringify(state)),control)
+    assert.deepEqual(asOld(state),control)
+    assert.deepEqual(asOld(decode(JSON.stringify(state))),control)
+    assert.deepEqual(storage.decode(JSON.stringify(asOld(state))),control)
   }
   assert.equal(w.heroes[0],h)
   assert.equal(r.beasts[0],beast)
@@ -56,7 +57,7 @@ function interrupt(w,input,guests=new Map(),failOn=1){
   const idle=new Map([...guests.keys()].map(id=>[id,{}]))
   for(let i=0;i<4;i++){
     assert.deepEqual(tick(w,{},idle),old.tick(control,{},idle))
-    assert.deepEqual(w,control)
+    assert.deepEqual(asOld(w),control)
   }
   return expected
 }
@@ -93,7 +94,7 @@ test('B.1 two shots resolve in live order when the first pushes a target into th
 })
 test('B.1 a guest failure after a host kill retries both turns and clocks exactly once',()=>{
   const w=setup('burst')
-  assert.ok(old.switchHero(w,{name:'Mira',race:1,affinity:1},'auto'))
+  assert.ok(switchHero(w,{name:'Mira',race:1,affinity:1},'auto'))
   const lead=player(w),guest=w.heroes[0],home=region(w)
   Object.assign(lead,{x:7,y:10})
   Object.assign(home.beasts[0],{x:8,y:10,hp:1})
@@ -121,7 +122,7 @@ test('B.1 a missing reaction read after the push check also discards the draft',
 })
 test('B.1 a throwing provider can fail repeatedly without touching row data or the live world',()=>{
   const w=setup('wave'),r=region(w),rows=r.terrain
-  const control=storage.decode(JSON.stringify(w)),missing=new Error('offline page')
+  const control=storage.decode(JSON.stringify(asOld(w))),missing=new Error('offline page')
   Object.defineProperty(r,'terrain',{configurable:true,get(){assert.fail('bypassed reader')}})
   let offline=true
   r[reader]=(x,y)=>{
@@ -137,7 +138,7 @@ test('B.1 a throwing provider can fail repeatedly without touching row data or t
   assert.deepEqual(tick(w,{slot:0}),old.tick(control,{slot:0}))
   delete r[reader]
   Object.defineProperty(r,'terrain',{value:rows,writable:true})
-  assert.deepEqual(w,control)
+  assert.deepEqual(asOld(w),control)
 })
 test('B.1 interrupt every read of a combined cast, burst and shot for all base elements',()=>{
   let checked=0
@@ -147,14 +148,14 @@ test('B.1 interrupt every read of a combined cast, burst and shot for all base e
     Object.assign(r.beasts[1],{x:30,y:24,hp:1,spawn:0})
     Object.assign(r.beasts[0],{hp:46,source:1,burned:r.clock+20})
     const raw=JSON.stringify(base),input={slot:0,burst:true,attack:true}
-    const control=storage.decode(raw),expected=old.tick(control,input)
+    const control=storage.decode(JSON.stringify(asOld(JSON.parse(raw)))),expected=old.tick(control,input)
     // Discover the normal read count with the actual provider. Interrupt one
     // call per trial, including repeated reads of the same cell after a hit.
     const sample=decode(raw),area=region(sample)
     let total=0
     area[reader]=(x,y)=>{total++;return area.terrain[y][x]}
     assert.deepEqual(tick(sample,input),expected)
-    assert.equal(JSON.stringify(sample),JSON.stringify(control))
+    assert.equal(JSON.stringify(asOld(sample)),JSON.stringify(control))
     assert.ok(total>0)
     for(let stop=1;stop<=total;stop++){
       const trial=decode(raw),grid=region(trial)
@@ -164,8 +165,8 @@ test('B.1 interrupt every read of a combined cast, burst and shot for all base e
       assert.equal(JSON.stringify(trial),raw)
       assert.deepEqual(decode(JSON.stringify(trial)),base)
       assert.deepEqual(tick(trial,input),expected)
-      assert.equal(JSON.stringify(trial),JSON.stringify(control))
-      assert.deepEqual(storage.decode(JSON.stringify(trial)),control)
+      assert.equal(JSON.stringify(asOld(trial)),JSON.stringify(control))
+      assert.deepEqual(storage.decode(JSON.stringify(asOld(trial))),control)
       checked++
     }
   }

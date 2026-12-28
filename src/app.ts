@@ -1,5 +1,6 @@
 import { banner, diplomacy, story, totals } from './chronicle.ts'
 import { dayAt, legitimacy, nextContest } from './civ.ts'
+import { quote } from './reinforcement.ts'
 import { hotkey, skillTree } from './skillview.ts'
 import moonrise from '../content/packs/moonrise.json' with { type: 'json' }
 import { factionsIn, elementsIn, affinityOf, creature } from './extensions.ts'
@@ -15,7 +16,7 @@ import { stagePack, load, save, decode, originals, upgrading, SAVE_LIMIT } from 
 import { logo, icon, champion, vista } from './art.ts'
 import { camera, pick } from './camera.ts'
 import type { Frame } from './camera.ts'
-import { background, paint, paintArena } from './world.ts'
+import { background, paint, paintArena, visibleBlade, toggleSteel } from './world.ts'
 import type { Visual } from './world.ts'
 
 /* #standard
@@ -271,6 +272,7 @@ function clearInput(){
   session?.input({})
   held.clear();next={};route=undefined;prey=undefined;goal=undefined;lag=0
 }
+let transferred=false
 function persist(){
   if(session||!world||!screenTitle.hidden)return
 /* #standard
@@ -278,7 +280,7 @@ function persist(){
 #classic */
   try{
     save(localStorage,world,pending)
-    if(pending){copies=originals(localStorage);pending=undefined}
+    if(pending){copies=originals(localStorage);pending=undefined;transferred=true}
     el('saved').textContent='Saved locally';el('saved').style.color=''
   }catch{
     if(pending){try{copies=originals(localStorage)}catch{}}
@@ -315,6 +317,10 @@ function start(w:World,terrain=background(w,ascii)){
 #classic */
   notify(w.tick===0?'Hunt monsters to reach level 3 and claim a crown.':'Playing as '+h.name,3200)
 // #end
+/* #standard
+  transferred=book.upgraded
+#end */
+  if(transferred){notify('Your previous forge upgrades are now Reinforcement. Your strength and supplies are unchanged.',7400);transferred=false}
   map.focus({preventScroll:true})
 }
 function change(id:string,text:string){
@@ -524,19 +530,32 @@ function civilizations(w:World){
         (sites.map(r=>html(spec(r).name)).join(', ')||'Landless')+' '+html(diplomacy(w,i))+'</small></article>'
     }).join('')
 }
+function workshop(w:World,h:Hero){
+  const {rank:r,cost,reason}=quote(w,h),n=r+1,name=html(h.name)
+  const title='Strengthen to '+n+'/3'
+  const note=reason==='duel'?'Workshop unavailable during a duel.':reason==='camp'?'Return to your home camp.':
+    reason==='ore'?'Need '+(cost-h.ore)+' more ore.':reason?'Workshop unavailable.':''
+  const next=r<3
+  return '<h3>Camp workshop</h3><b>Reinforcement · '+r+'/3</b>'+
+    '<p>Field bonus +'+r*2+(next?' → +'+n*2:'')+' · Arena bonus +'+r+(next?' → +'+n:'')+
+    '<br>Permanent for '+name+'. Changing appearance keeps this strength.</p>'+
+    (next?'<p>Spend '+cost+' ore'+(h.ore>=cost?' · '+h.ore+' → '+(h.ore-cost)+' remaining':'')+
+      (note?'<br>'+note:'')+'</p><button class="primary" data-act="do-forge:'+r+'" aria-label="'+name+' · '+title+' for '+cost+' ore"'+
+      (note?' disabled':'')+'>'+title+'</button> '+btn('close','Cancel','link'):'<p>Fully reinforced</p>')+
+    '<p>'+btn('steel',visibleBlade()?'Hide blade':'Show blade','link')+' · Appearance only</p>'
+}
 function journal(){
   const w=world!,h=player(w),r=region(w),shop=atCamp(r,h)
   const place=h.contract&&spec(w.regions.find(a=>a.id===h.contract!.place)!).name
   const offer=(id:string,name:string,cost:string,ok:boolean)=>'<div class="row"><div>'+name+'<small>'+cost+'</small></div><button data-act="do-'+id+'"'+(ok?'':' disabled')+'>'+id[0].toUpperCase()+id.slice(1)+'</button></div>'
   dialog('Field journal','<p>'+h.gold+' gold · '+h.ore+' ore · '+h.potions+' tonics · '+h.renown+' renown</p>'+
-    civilizations(w)+
+
     offer('drink','Healing tonic · H','Restore 60 HP',h.potions>0&&h.hp<maxHP(h))+
     '<h3>Hunting board</h3>'+(h.contract?'<p>'+html(place!)+' · '+h.contract.progress+' of 3 creatures defeated</p>'+btn('do-abandon','Abandon hunt','link'):
       '<p>Defeat 3 creatures in '+html(spec(r).name)+' for 12 gold and 1 renown.</p>'+btn('do-contract','Accept hunt'))+
-    '<h3>Camp workshop</h3><p>'+(shop?'Every second kill yields ore.':'Return to your camp to trade and forge.')+'</p>'+
-    offer('forge','Weapon · '+h.reinforcement+'/3','3 ore · +2 damage',shop&&h.ore>=3&&h.reinforcement<3)+
+    workshop(w,h)+'<p>Every second kill yields ore.</p>'+
     offer('sell','Sell one ore','Receive 4 gold',shop&&h.ore>0)+offer('buy','Healing tonic','6 gold · carry up to 5',shop&&h.gold>=6&&h.potions<5)+
-    '<h3>Memories</h3>'+(h.memories.map(m=>'<p>'+html(m)+'</p>').join('')||'<p>Complete a hunt, travel or win a crown to record a memory.</p>'))
+    civilizations(w)+'<h3>Memories</h3>'+(h.memories.map(m=>'<p>'+html(m)+'</p>').join('')||'<p>Complete a hunt, travel or win a crown to record a memory.</p>'))
 }
 function politics(w:World,h:Hero){
   const r=region(w),groups=factionsIn(w)
@@ -549,7 +568,7 @@ function skills(browse=false){
   const scroll=modal.querySelector<HTMLElement>('.canopy')?.scrollTop??0
   const h=owner()!,name=factions[h.race].discipline,e=affinityOf(world!,h)
   dialog(name,'<div class="points">'+html(h.name)+' · Level '+h.level+' · <strong>'+h.points+' free points</strong></div>'+
-    skillTree(world!,h,selectedSkill)+
+    '<p>Reinforcement · '+h.reinforcement+'/3</p>'+skillTree(world!,h,selectedSkill)+
     (world!.addons.length&&!session?btn('kit','Change element, technique or faction','primary'):'')+
     '<h3>Training · 1 point each</h3>'+
     ['power','guard'].map((k,i)=>'<div class="row"><div><b>'+(i?(h.race?'Iron hide':'Fortitude'):(h.race?'Fangs':'Precision'))+' · '+(i?h.guard:h.power)+'</b><small>'+(i?'+20 maximum HP':'+3 attack damage · max 4')+'</small></div>'+
@@ -618,7 +637,7 @@ function packSummary(p:Addon){
 }
 function legacy(){
   const w=world!,h=player(w)
-  const list=w.heroes.map(a=>'<div class="row"><div><b>'+html(a.name)+(w.crowns.includes(a.id)?' ♛':'')+' · Lv. '+a.level+'</b><small>'+html(factionsIn(w)[a.faction].name)+' / '+html(affinityOf(w,a).name)+' · '+a.kills+' kills</small><small>'+html(spec(region(w,a)).name)+' · '+a.persona+'</small><small>Explored '+a.exploration.recent.length+'/'+w.regions.length+' regions</small><small>'+a.wins+' reigns · '+a.falls+' defeats</small>'+btn('bio-'+a.id,'View history','link')+'</div>'+
+  const list=w.heroes.map(a=>'<div class="row"><div><b>'+html(a.name)+(w.crowns.includes(a.id)?' ♛':'')+' · Lv. '+a.level+'</b><small>'+html(factionsIn(w)[a.faction].name)+' / '+html(affinityOf(w,a).name)+' · '+a.kills+' kills</small><small>'+html(spec(region(w,a)).name)+' · '+a.persona+' · Reinforcement '+a.reinforcement+'/3</small><small>Explored '+a.exploration.recent.length+'/'+w.regions.length+' regions</small><small>'+a.wins+' reigns · '+a.falls+' defeats</small>'+btn('bio-'+a.id,'View history','link')+'</div>'+
     (a===h?'You':duelFor(w,a)?'Dueling':a.owned?'<div><small>'+ (a.mode==='auto'?'Roaming':'Dormant')+'</small>'+btn('take'+a.id,'Reclaim')+'</div>':'NPC')+'</div>').join('')
   dialog('Your legacy',list+'<h3>When you switch</h3><p>Choose what happens to '+html(h.name)+'.</p><div class="pair">'+
     btn('auto','Roam freely',leave==='auto'?'selected':'')+btn('dormant','Go dormant',leave==='dormant'?'selected':'')+'</div><p>'+
@@ -739,6 +758,7 @@ function action(id:string){
   if(bookAction(id))return
 #end */
   tone()
+  if(world&&id==='steel'){toggleSteel();draw(performance.now());journal();return}
   if(world&&id.startsWith('node:')){
     selectedSkill=id.slice(5);skills(true);return
   }
@@ -762,7 +782,8 @@ function action(id:string){
     if(raw){const w=decode(raw);download(raw,'Vale-'+w.seed+'-before-upgrade-'+w.tick)}
     return
   }
-  if(world&&duelFor(world,player(world))&&['journal','skills','travel','crowns','legacy','trial','drink','zoom'].includes(id))return
+  if(id==='journal'&&world&&duelFor(world,player(world))){notify('Workshop unavailable during a duel.');return}
+  if(world&&duelFor(world,player(world))&&['skills','travel','crowns','legacy','trial','drink','zoom'].includes(id))return
   if(id.startsWith('do-')&&world){
     const cmd=id.slice(3)
     command(world,player(world),cmd);update()
@@ -847,7 +868,7 @@ function action(id:string){
 }
 document.addEventListener('click',event=>{
   const b=(event.target as Element).closest<HTMLButtonElement>('button[data-act]')
-  if(b&&!b.disabled)action(b.dataset.act!)
+  if(b&&!b.disabled&&b.isConnected!==false&&!(event.detail>1&&b.dataset.act?.startsWith('do-forge:')))action(b.dataset.act!)
 })
 modal.addEventListener('click',e=>{
   const r=modal.getBoundingClientRect()
@@ -880,6 +901,7 @@ map.addEventListener('click',e=>{
   else notify('Blocked. Use paths and bridges.',1200)
 })
 window.addEventListener('keydown',e=>{
+  if(e.repeat&&(e.key==='Enter'||e.key===' ')&&modal.open){e.preventDefault();return}
 /* #standard
   if(paused()||e.ctrlKey||e.metaKey||e.altKey)return
 #classic */
