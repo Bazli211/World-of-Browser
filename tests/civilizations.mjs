@@ -8,6 +8,8 @@ import {decode} from '../src/storage.ts'
 import baseline from '../docs/v0.5.0/civilizations.json' with {type:'json'}
 import {events,audit} from '../src/civ.ts'
 import {story} from '../src/chronicle.ts'
+import {legacy} from './forge/compare.mjs'
+let v4Size=0
 const json=JSON.stringify,bytes=x=>Buffer.byteLength(json(x))
 const rows=[],proof={},replays={},traces=[],totals={}
 let accounts=0,checks=0,peak=0,snapshot=0,added=0
@@ -77,8 +79,12 @@ function cohort(seed,two){
     if(i%300===0){
       const raw=json(w)
       assert.deepEqual(decode(raw),w);checks++
-      peak=Math.max(peak,bytes(c));snapshot=Math.max(snapshot,Buffer.byteLength(raw))
-      added=Math.max(added,bytes(w.heroes.slice(3)))
+      v4Size=Math.max(v4Size,Buffer.byteLength(raw))
+      // Preserve historical byte counters alongside actual current sizes.
+      const prior=legacy(w)
+      assert.equal(Buffer.byteLength(raw)-bytes(prior),8*w.heroes.length)
+      peak=Math.max(peak,bytes(c));snapshot=Math.max(snapshot,bytes(prior))
+      added=Math.max(added,bytes(prior.heroes.slice(3)))
     }
   }
   const counts=Object.fromEntries(events.map((k,i)=>[k,c.counts[i]]))
@@ -123,7 +129,7 @@ console.log('Ordinary contests on the original 32 worlds',before,'to',after)
 const eventTotals=Object.fromEntries(Object.keys(rows[0]).slice(1).map(k=>[k,sum(rows,k)]))
 const data={eventTotals,before,after,accounts,checks,peak,snapshot,added,proof,replays,totals,rows,chronicle:traces[0]}
 if(process.argv[2])writeFileSync(process.argv[2],json(data)+'\n')
-console.log({accounts,checks,peak,snapshot,added,replays,totals})
+console.log({accounts,checks,peak,v4Size,snapshot,added,replays,totals})
 for(const k of ['war','rise','succession','alliance','captain'])assert.ok(rows.slice(0,16).filter(r=>r[k]).length>=2,k)
 for(const k of ['defect','refuse','aid','expire','peace','capture','hold','shortage','recover','revolt','repel','concede','multi','away','returns'])assert.ok(initial.some(r=>r[k]),k)
 assert.ok(traces.length&&Object.keys(replays).length>=5)

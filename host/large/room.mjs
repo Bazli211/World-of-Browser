@@ -6,8 +6,8 @@ import {randomBytes,createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {ensure,ground} from '../../src/regions.ts'
 import {region} from '../../src/engine.ts'
-export const protocol='wob-coop-3'
-export const standardProtocol='wob-coop-5'
+export const protocol='wob-frontier-4'
+export const standardProtocol='wob-coop-6'
 const hash=createHash('sha256').update('Classic/E2:wob-generated-1:basin-2:rules-1:wire-1')
 for(const path of ['base','skills','packs/ember','packs/moonrise','packs/wayfarer'])
   hash.update(readFileSync(new URL('../../content/'+path+'.json',import.meta.url)))

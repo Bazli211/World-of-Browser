@@ -9,10 +9,11 @@ import {createWorld,install,tick,switchHero,command,player} from '../src/engine.
 import {bundled,BASE,ensure} from '../src/regions.ts'
 import {decode} from '../src/storage.ts'
 import {selectLan,allowedLanRequest} from './lan.mjs'
+import {quote} from '../src/reinforcement.ts'
 const token=()=>randomBytes(32).toString('hex')
 const protocol='wob-coop-2'
-const content=BASE+'+'+bundled.id+'@'+bundled.version
-const options=new Set(['power','guard','trial','fury','ward','contract','abandon','drink','buy','sell','forge','pact'])
+const content=BASE+'+'+bundled.id+'@'+bundled.version+'+world@4'
+const options=new Set(['power','guard','trial','fury','ward','contract','abandon','drink','buy','sell','pact'])
 const skillCommand=/^(?:cast:[0-2]|learn:wob[.]base:[a-z][a-z0-9-]{0,23}|slot:[0-3]:(?:wob[.]base:[a-z][a-z0-9-]{0,23})?)$/
 const fields=new Set(['attack','burst','dx','dy','prey','goal','travel'])
 const coordinate=n=>Number.isInteger(n)&&n>=0&&n<80
@@ -34,7 +35,7 @@ function accept(seat,msg){
   ensure(Object.keys(msg).every(k=>['protocol','content','action','command','seq'].includes(k)))
   const action=input(msg.action)
   const hasCommand=Object.hasOwn(msg,'command')
-  if(hasCommand)ensure(options.has(msg.command)||!legacy&&typeof msg.command==='string'&&(['attack','burst'].includes(msg.command)||skillCommand.test(msg.command)))
+  if(hasCommand)ensure(options.has(msg.command)||!legacy&&typeof msg.command==='string'&&(['attack','burst'].includes(msg.command)||skillCommand.test(msg.command)||/^forge:[0-2]$/.test(msg.command)))
   if(legacy){
     ensure(!Object.hasOwn(msg,'seq'))
     if(hasCommand||action.attack||action.burst){
@@ -52,7 +53,9 @@ function accept(seat,msg){
         if(pending&&pending.command!==msg.command)return 409
         if(!pending){
           if(seat.queue.length>=32)return 429
-          seat.queue.push({seq:msg.seq,command:msg.command})
+          const order={seq:msg.seq,command:msg.command}
+          if(msg.command.startsWith('forge:'))order.preview=seat.preview===msg.command
+          seat.queue.push(order)
         }
       }
     }
@@ -121,7 +124,7 @@ export function room({file,cert,key,lanTest}={}){
         if(next.attack||next.command==='attack')action.attack=true
         if(next.burst||next.command==='burst')action.burst=true
         if(next.command?.startsWith('cast:'))action.slot=Number(next.command[5])
-        else if(next.command&&!['attack','burst'].includes(next.command))command(w,w.heroes[s.id-1],next.command)
+        else if(next.preview!==false&&next.command&&!['attack','burst'].includes(next.command))command(w,w.heroes[s.id-1],next.command)
         if(next.seq)s.ack=next.seq
       }
       return action
@@ -158,6 +161,8 @@ export function room({file,cert,key,lanTest}={}){
       const code=accept(seat,msg)
       if(code!==200)return reply(code)
       res.setHeader('X-Wob-Ack',String(seat.ack))
+      const offer=quote(w,w.heroes[seat.id-1])
+      seat.preview=offer.reason?null:'forge:'+offer.rank
       const view=structuredClone(w)
       if(seat.id!==1){player(view).mode='auto';view.heroes[seat.id-1].mode='active'}
       const snapshot=JSON.stringify(view)

@@ -91,7 +91,7 @@ try{
   const seat=game.seats[1]
   async function send(action={},extra={}){
     const res=await fetch(origin+'/sync',{method:'POST',headers:{origin,authorization:'Bearer '+seat.token,'content-type':'application/json'},
-      body:JSON.stringify({protocol:'wob-coop-2',content:'wob.base@1+wob.ember@1',action,...extra})})
+      body:JSON.stringify({protocol:'wob-coop-2',content:'wob.base@1+wob.ember@1+world@4',action,...extra})})
     assert.equal(res.status,200)
     return res.json()
   }

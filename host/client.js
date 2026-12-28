@@ -14,6 +14,7 @@ window.wobSession=(()=>{
   }
   let action={},report=()=>{}
   function enqueue(type){
+    if(type.startsWith('forge:')&&queue.some(q=>q.type===type))return
     if(queue.length>=32){report('Input queue full. Try again after reconnecting.');return}
     queue.push({type});checkpoint()
   }
@@ -27,7 +28,7 @@ window.wobSession=(()=>{
         if(first&&serial!==undefined&&first.seq===undefined){
           first.seq=serial+1;checkpoint()
         }
-        const body=JSON.stringify({protocol:'wob-coop-2',content:'wob.base@1+wob.ember@1',action,
+        const body=JSON.stringify({protocol:'wob-coop-2',content:'wob.base@1+wob.ember@1+world@4',action,
           ...(first?.seq?{seq:first.seq,command:first.type}:{})})
         action={}
         try{

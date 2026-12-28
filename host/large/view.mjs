@@ -1,4 +1,5 @@
 import {region,maxHP,ready} from '../../src/engine.ts'
+import {quote} from '../../src/reinforcement.ts'
 import {gates,spec,tile,ground,open,reachable} from '../../src/regions.ts'
 import {duelFor,ring} from '../../src/arena.ts'
 import {creature} from '../../src/extensions.ts'
@@ -21,7 +22,7 @@ const point=({x,y})=>({x,y})
 export function project(room,s){
   const w=room.w,h=w.heroes[s.id-1],d=duelFor(w,h)
   const entities={},pages={},self=structuredClone({
-    id:h.id,level:h.level,xp:h.xp,kills:h.kills,points:h.points,gold:h.gold,ore:h.ore,potions:h.potions,
+    id:h.id,workshop:quote(w,h),level:h.level,xp:h.xp,kills:h.kills,points:h.points,gold:h.gold,ore:h.ore,potions:h.potions,
     mastery:h.mastery,build:h.build,burst:h.burst,cooldown:h.cooldown,guard:h.guard,power:h.power,
     known:room.standard?[]:h.notes?.known??[],contract:h.contract,trial:!d&&ready(w,h)&&w.crowns[h.faction]!==h.id&&!w.duels.some(q=>q.faction===h.faction),
     learn:d?[]:nodes(w).filter(n=>eligible(h,n)&&n.costs[h.build.ranks[n.id]??0]<=h.points).map(n=>n.id)

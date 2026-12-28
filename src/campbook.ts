@@ -62,7 +62,6 @@ export function campbook(status:(s:string)=>void){
     if(!confirm(warning+info+' — Take control? Other tabs playing this copy will lose write access.'))return
     const next=await db.takeover(id)
     ensure(next.selected,'Another tab has control.')
-    upgraded=!!next&&(upgrade||ask&&JSON.parse(raw).manifest.schemas.simulation===3)
     writer=next;failed=false
     return next.world
   }

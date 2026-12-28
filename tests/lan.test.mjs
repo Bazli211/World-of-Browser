@@ -58,7 +58,7 @@ test('a private interface serves two authenticated seats only in explicit LAN-te
   assert.match(await (await fetch(origin)).text(),/window.wobSession=/)
   const send=(seat,action={},extra={})=>fetch(origin+'/sync',{
     method:'POST',headers:{origin,authorization:'Bearer '+game.seats[seat]?.token,'content-type':'application/json',...extra},
-    body:JSON.stringify({protocol:'wob-coop-2',content:'wob.base@1+wob.ember@1',action})
+    body:JSON.stringify({protocol:'wob-coop-2',content:'wob.base@1+wob.ember@1+world@4',action})
   })
   assert.equal((await send(2)).status,401)
   assert.equal((await send(1,{}, {origin:'http://wrong.example'})).status,403)

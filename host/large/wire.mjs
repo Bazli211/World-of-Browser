@@ -60,6 +60,9 @@ function validate(v,id,t,standard){
     for(const p of v.signs)check(visible(area,h,p)&&typeof p.name==='string'&&p.name.length<=80&&
       typeof p.visited==='boolean'&&typeof p.closed==='boolean')
   }
+  const q=self.workshop
+  check(q&&keys(q).join(',')==='cost,rank,reason'&&valid(q.rank)&&q.rank<=3&&q.cost===3&&valid(self.ore))
+  check(q.reason===(area.arena?'duel':q.rank===3?'full':q.reason==='camp'?'camp':self.ore<q.cost?'ore':''))
   check(self.build.slots.length===4)
 }
 export function apply(state,m,binding){
@@ -67,7 +70,7 @@ export function apply(state,m,binding){
   if(state&&m.r<=state.rev)return state
   const id=Number(binding.split('/').at(-2))
   check(valid(m.t)&&m.t>=(state?.tick??0)&&valid(m.a)&&m.a>=(state?.ack??0)&&(m.d===null||valid(m.d)&&m.d<=m.t))
-  const standard=binding.startsWith('wob-coop-5/')
+  const standard=binding.startsWith('wob-coop-6/')
   let v=m.v
   if(m.base!==null){
     check(state&&state.binding===binding&&state.rev===m.base&&m.r===m.base+1)

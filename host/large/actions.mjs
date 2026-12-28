@@ -7,7 +7,7 @@ import {visible} from './pages.mjs'
 import {context} from './view.mjs'
 import {exact,natural,requireThat} from './schema.mjs'
 
-const cmdPattern=/^(?:guard|power|burst|trial|buy|sell|forge|drink|contract|abandon|pact|fury|ward|(?:learn:|slot:[0-3]:|cast:[0-2]:)[a-z][a-z0-9.-]*:[a-z0-9-]+)$/
+const cmdPattern=/^(?:guard|power|burst|trial|buy|sell|forge:[0-2]|drink|contract|abandon|pact|fury|ward|(?:learn:|slot:[0-3]:|cast:[0-2]:)[a-z][a-z0-9.-]*:[a-z0-9-]+)$/
 function sample(input,standard){
   const numbered=standard&&input?.a?.goal&&Object.hasOwn(input,'walk')
   if(numbered)requireThat(natural(input.walk)&&input.walk>0)
@@ -44,8 +44,9 @@ export function admit(room,s,m,now){
       requireThat(seq===s.ack+1,409,'Sequence gap')
       const match=cmd.match(/^cast:(\d):(.+)$/)
       const observed=seen&&rev===m.rev&&seen.ctx===ctx&&ctx===s.ctx&&
+        (!cmd.startsWith('forge:')||!seen.self.workshop.reason&&seen.self.workshop.rank===Number(cmd[6]))&&
         (!match||seen.self.build.slots[+match[1]]===match[2])
-      head={seq,key,cmd,anchor:observed?context(room.w,room.w.heroes[s.id-1]):null}
+      head={seq,key,cmd,gen:s.gen,anchor:observed?context(room.w,room.w.heroes[s.id-1]):null}
     }
   }
   if(input!==null){
@@ -82,6 +83,7 @@ function prepare(draft,s,a){
   const h=draft.heroes[s.id-1],order=s.head
   if(!order||order.anchor!==context(draft,h))return ()=>false
   const cmd=order.cmd
+  if(cmd.startsWith('forge:')&&s.gen!==order.gen)return ()=>false
   if(cmd==='burst'){
     const f=duelFor(draft,h)?.fighters.find(o=>o.id===h.id)
     const before=f?f.pulse:h.burst

@@ -58,7 +58,7 @@ function clearMotion(){dir=null;cancelGoal();attacking=false}
 // Keep the matching ground selection through frame assembly. No input
 // gets sent while disabled. A disconnect or a changed context cancels it.
 function resync(){
-  if(!goal?.goal||protocol!=='wob-coop-5')return disable('Synchronizing…')
+  if(!goal?.goal||protocol!=='wob-coop-6')return disable('Synchronizing…')
   dir=null;attacking=false;el('controls').disabled=true;say('Synchronizing…')
 }
 function disable(label){clearMotion();el('controls').disabled=true;say(label)}
@@ -155,7 +155,20 @@ function render(next){
   text('trail',(v.signs??[]).filter(p=>p.closed).map(p=>p.name+' closed').join(' · '))
   text('path',a.path?'Mastery · '+a.path:'')
   if(json(routes)!==lastRoutes){lastRoutes=json(routes);buttons('routes',routes,to=>select(typeof to==='string'?{travel:to}:to))}
-  const kit=['guard','power','drink','buy','sell','forge','contract'].map(x=>[x,x]).concat(a.learn.map(n=>['Learn '+n.split(':').at(-1),'learn:'+n]))
+  const {rank,cost,reason}=a.workshop,n=rank+1,button=el('forge')
+  const why={full:'Fully reinforced',ore:'Need '+(cost-a.ore)+' more ore.',camp:'Return to your home camp.',duel:'Workshop unavailable during a duel.'}
+  text('quote','Reinforcement · '+rank+'/3 · '+a.ore+' ore · Permanent for '+h.name+
+    ' · Field +'+rank*2+(n<=3?' → +'+n*2:'')+' · Arena +'+rank+(n<=3?' → +'+n:'')+
+    ' · '+(why[reason]||'Spend '+cost+' ore · '+(a.ore-cost)+' remaining'))
+  button.hidden=rank===3
+  button.disabled=!!reason||head?.cmd?.startsWith('forge:')||queue.some(c=>c.startsWith('forge:'))
+  button.textContent='Strengthen to '+n+'/3 for '+cost+' ore'
+  button.onclick=event=>{
+    if(button.disabled||event?.detail>1)return
+    button.disabled=true
+    once('forge:'+rank)
+  }
+  const kit=['guard','power','drink','buy','sell','contract'].map(x=>[x,x]).concat(a.learn.map(n=>['Learn '+n.split(':').at(-1),'learn:'+n]))
   if(!v.area.arena){
     if(!a.path&&a.level>=3&&a.mastery>=12)kit.push(['Fury path','fury'],['Ward path','ward'])
     for(const id of Object.keys(a.build.ranks)){
@@ -241,7 +254,7 @@ async function poll(){
     const a=goal||{dx:dir?.[0]||0,dy:dir?.[1]||0,attack:attacking}
     const raw=await send({binding,control:controller,rev:sync?0:state.rev,cursor:state?.cursor??0,
       part:cache.transfer?.part??'',index:cache.transfer?.items.length??0,
-      input:active()?{n:++number,ctx:state.view.ctx,a,...(a.goal&&protocol==='wob-coop-5'&&!state.view.area.arena?{walk:walkNumber}:{})}:null,order:active()?head??null:null})
+      input:active()?{n:++number,ctx:state.view.ctx,a,...(a.goal&&protocol==='wob-coop-6'&&!state.view.area.arena?{walk:walkNumber}:{})}:null,order:active()?head??null:null})
     try{
       const m=assemble(cache,raw,binding,performance.now())
       if(m){

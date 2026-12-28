@@ -11,7 +11,7 @@ import {room} from '../host/server.mjs'
 import {decode} from '../src/storage.ts'
 import {player} from '../src/engine.ts'
 import {bundled} from '../src/regions.ts'
-const packet={protocol:'wob-coop-1',content:'wob.base@1+wob.ember@1',action:{}}
+const packet={protocol:'wob-coop-1',content:'wob.base@1+wob.ember@1+world@4',action:{}}
 test('two invited clients share authoritative movement, reconnect and load separate server storage',async t=>{
   const dir=mkdtempSync(join(tmpdir(),'wob-room-')),file=join(dir,'game.wob.json')
   const game=room({file}),{server,seats,step}=game
