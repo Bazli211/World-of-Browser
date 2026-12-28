@@ -626,3 +626,25 @@ jobs:
         with:
           name: refund-report
           path: refund-report/
+
+  refund-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Reopen exact delayed credits in independent Chrome processes
+        shell: bash
+        run: |
+          node tools/standard.mjs
+          mkdir refund-report
+          node tests/refund/browser.mjs | tee refund-report/chrome.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: refund-browser
+          path: refund-report/
