@@ -2331,39 +2331,6 @@ if(b.assist!==undefined)ensure(owner(b.assist.id)&&uint(b.assist.until,r.clock+5
 ensure(Array.isArray(r.bolts)&&r.bolts.length<64&&r.bolts.every(b=>owner(b.owner)&&xy(b.origin)&&uint(b.target,r.beasts.length-1)&&Array.isArray(b.path)&&b.path.length>0&&b.path.length<=6&&b.path.every(xy)))
 ensure(Array.isArray(r.patches)&&r.patches.length<=r.width*r.height&&r.patches.every(p=>xy(p)&&uint(p.end)&&owner(p.owner)))
 }
-function readSave(raw ,packet=false){
-ensure(typeof raw==='string'&&raw.length<=(packet?6*SAVE_LIMIT+64:SAVE_LIMIT))
-const value=JSON.parse(raw)
-const newer=()=>{throw new DOMException('Newer world version. Keep the original.','NotSupportedError')}
-ensure(value&&typeof value==='object'&&!Array.isArray(value))
-if(!packet&&value.v>4)newer()
-try{if(JSON.stringify(value)===raw)return value}
-catch{throw Error('Invalid save structure')}
-const stack =[]
-let duplicate=false,world=false
-for(const [token,colon] of raw.matchAll(/"(?:[^"\\]|\\.)*"(\s*:)?|[[\]{}]/g)){
-if(world&&!colon&&token[0]==='"'){
-try{readSave(JSON.parse(token))}catch(e){if((e ).name==='NotSupportedError')throw e}
-}
-world=false
-if(token==='{'||token==='['){
-ensure(stack.length<128)
-stack.push(new Set())
-}else if(token==='}'||token===']')stack.pop()
-else if(colon){
-const names=stack.at(-1) ,name=token.slice(1,-colon.length-1)
-const key=name.includes('\\')?JSON.parse(token.slice(0,-colon.length)):name
-if(names.has(key)){
-if(!packet&&stack.length===1&&key==='v')newer()
-duplicate=true
-}
-world=packet&&stack.length===1&&key==='world'
-names.add(key)
-}
-}
-ensure(!duplicate,'Duplicate save field')
-return value
-}
 function decode(raw ) {
 const parsed=readSave(raw)
 const old=parsed.v===1||parsed.v===2
@@ -2435,6 +2402,39 @@ const skills=w.addons.flatMap(a=>a.tree?.nodes??[]).reduce((n,b)=>n+24*(b.id.len
 ensure(JSON.stringify(fixed).length+skills<=180000,'Insufficient save space for future history.')
 }
 return w
+}
+function readSave(raw ,packet=false){
+ensure(typeof raw==='string'&&raw.length<=(packet?6*SAVE_LIMIT+64:SAVE_LIMIT))
+const value=JSON.parse(raw)
+const newer=()=>{throw new DOMException('Newer world version. Keep the original.','NotSupportedError')}
+ensure(value&&typeof value==='object'&&!Array.isArray(value))
+if(!packet&&value.v>4)newer()
+try{if(JSON.stringify(value)===raw)return value}
+catch{throw Error('Invalid save structure')}
+const stack =[]
+let duplicate=false,world=false
+for(const [token,colon] of raw.matchAll(/"(?:[^"\\]|\\.)*"(\s*:)?|[[\]{}]/g)){
+if(world&&!colon&&token[0]==='"'){
+try{readSave(JSON.parse(token))}catch(e){if((e ).name==='NotSupportedError')throw e}
+}
+world=false
+if(token==='{'||token==='['){
+ensure(stack.length<128)
+stack.push(new Set())
+}else if(token==='}'||token===']')stack.pop()
+else if(colon){
+const names=stack.at(-1) ,name=token.slice(1,-colon.length-1)
+const key=name.includes('\\')?JSON.parse(token.slice(0,-colon.length)):name
+if(names.has(key)){
+if(!packet&&stack.length===1&&key==='v')newer()
+duplicate=true
+}
+world=packet&&stack.length===1&&key==='world'
+names.add(key)
+}
+}
+ensure(!duplicate,'Duplicate save field')
+return value
 }
 function latest(store ,keys ,onError=()=>{},mode ='load'){
 const values=keys.map((key,i)=>{
@@ -3318,7 +3318,7 @@ root.querySelectorAll ('canvas[data-icon]').forEach(c=>{
 if(!c.dataset.drawn){icon(c.getContext('2d') ,c.dataset.icon );c.dataset.drawn='1'}
 })
 }
-let pending ,resumeSource ,unavailable=''
+let pending ,resumeSource ,unavailable='',selection=0
 let copies =[]
 let world , cached , shifted=false,recovery=false,older=false
 let race=0,affinity=0,draft='Rowan',leave ='auto'
@@ -3455,7 +3455,7 @@ el('saved').textContent='Unsaved · Export';el('saved').style.color='#ffa686'
 }
 }
 function start(w ,terrain=background(w,ascii)){
-if(!session){cached=w;resumeSource=undefined;recovery=false;older=false}
+if(!session){selection++;cached=w;resumeSource=undefined;recovery=false;older=false}
 world=w;shifted=false
 el('legacy').hidden=!!session
 if(modal.open)modal.close()
@@ -3771,14 +3771,20 @@ picker.onchange=async()=>{
 const file=picker.files?.[0]
 if(!file)return
 picker.value=''
+const request=++selection
+imported=undefined
 try{
 if(file.size>SAVE_LIMIT)throw Error()
-const source=await file.text(),candidate=decode(source)
+const source=await file.text()
+if(request!==selection)return
+const candidate=decode(source)
 imported={world:candidate,terrain:background(candidate,ascii),source}
 dialog('Import world','<p>'+html(player(candidate).name)+' · Day '+day(candidate)+'</p><p>This replaces the current local world. Export any world you want to keep before importing.</p>'+(upgrading(source)?'<p>Keep the original file. An existing upgrade backup will stay unchanged.</p>':'')+btn('confirmImport','Use imported world','primary'),false)
 }catch(error){
+if(request!==selection)return
 imported=undefined
-const reason=error instanceof Error&&error.message==='Isolated walkable cell.'?'The map has an unreachable area. Try another export.':'The save could not be loaded or drawn.'
+const reason=error instanceof Error&&error.message==='Duplicate save field'?'This file contains a repeated save field.':
+error instanceof Error&&error.message==='Isolated walkable cell.'?'The map has an unreachable area. Try another export.':'The save could not be loaded or drawn.'
 dialog('Cannot import','<p>'+reason+' Your world is unchanged.</p>'+btn('close','Close','primary'),false)
 }
 }
@@ -3910,7 +3916,7 @@ case 'replace':dialog('New world','<p>Entering a new world will replace this loc
 case 'create':race=0;affinity=0;draft=randomName();showTitle(true);break
 case 'back':showTitle();break
 case 'import':picker.click();break
-case 'confirmImport':if(imported){
+case 'confirmImport':if(imported&&modal.open){
 pending=upgrading(imported.source)?imported.source:undefined
 start(imported.world,imported.terrain);imported=undefined
 }break

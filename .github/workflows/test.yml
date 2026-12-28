@@ -33,6 +33,8 @@ jobs:
           git diff --exit-code index.html
           node tests/integrity/matrix.mjs
           node --test tests/integrity/*.test.mjs
+      - name: Reopen real Classic slots on desktop and mobile Chrome and check downloads
+        run: node tests/integrity/browser.mjs
   reinforcement:
     runs-on: ubuntu-24.04
     timeout-minutes: 20

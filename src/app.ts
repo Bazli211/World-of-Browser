@@ -40,7 +40,7 @@ function icons(root:Element=document.body){
     if(!c.dataset.drawn){icon(c.getContext('2d')!,c.dataset.icon!);c.dataset.drawn='1'}
   })
 }
-let pending:string|undefined,resumeSource:string|undefined,unavailable=''
+let pending:string|undefined,resumeSource:string|undefined,unavailable='',selection=0
 let copies:string[]=[]
 let world:World|undefined, cached:World|undefined, shifted=false,recovery=false,older=false
 let race=0,affinity=0,draft='Rowan',leave:'auto'|'dormant'='auto'
@@ -293,7 +293,7 @@ function start(w:World,terrain=background(w,ascii)){
 /* #standard
   cached=w
 #classic */
-  if(!session){cached=w;resumeSource=undefined;recovery=false;older=false}
+  if(!session){selection++;cached=w;resumeSource=undefined;recovery=false;older=false}
 // #end
   world=w;shifted=false
   el('legacy').hidden=!!session
@@ -671,15 +671,21 @@ picker.onchange=async()=>{
     if(w)start(w)
   })
 #classic */
+  const request=++selection
+  imported=undefined
   try{
     if(file.size>SAVE_LIMIT)throw Error()
-    const source=await file.text(),candidate=decode(source)
+    const source=await file.text()
+    if(request!==selection)return
+    const candidate=decode(source)
     // Prepare the map before offering to switch. Neither preview nor rejection rotates saves.
     imported={world:candidate,terrain:background(candidate,ascii),source}
     dialog('Import world','<p>'+html(player(candidate).name)+' · Day '+day(candidate)+'</p><p>This replaces the current local world. Export any world you want to keep before importing.</p>'+(upgrading(source)?'<p>Keep the original file. An existing upgrade backup will stay unchanged.</p>':'')+btn('confirmImport','Use imported world','primary'),false)
   }catch(error){
+    if(request!==selection)return
     imported=undefined
-    const reason=error instanceof Error&&error.message==='Isolated walkable cell.'?'The map has an unreachable area. Try another export.':'The save could not be loaded or drawn.'
+    const reason=error instanceof Error&&error.message==='Duplicate save field'?'This file contains a repeated save field.':
+      error instanceof Error&&error.message==='Isolated walkable cell.'?'The map has an unreachable area. Try another export.':'The save could not be loaded or drawn.'
     dialog('Cannot import','<p>'+reason+' Your world is unchanged.</p>'+btn('close','Close','primary'),false)
   }
 // #end
@@ -827,7 +833,7 @@ function action(id:string){
     case 'create':race=0;affinity=0;draft=randomName();showTitle(true);break
     case 'back':showTitle();break
     case 'import':picker.click();break
-    case 'confirmImport':if(imported){
+    case 'confirmImport':if(imported&&modal.open){
       pending=upgrading(imported.source)?imported.source:undefined
       start(imported.world,imported.terrain);imported=undefined
     }break

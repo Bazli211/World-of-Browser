@@ -66,45 +66,6 @@ function checkRegion(w:World,r:Region,i:number){
   ensure(Array.isArray(r.bolts)&&r.bolts.length<64&&r.bolts.every(b=>owner(b.owner)&&xy(b.origin)&&uint(b.target,r.beasts.length-1)&&Array.isArray(b.path)&&b.path.length>0&&b.path.length<=6&&b.path.every(xy)))
   ensure(Array.isArray(r.patches)&&r.patches.length<=r.width*r.height&&r.patches.every(p=>xy(p)&&uint(p.end)&&owner(p.owner)))
 }
-// JSON.parse checks syntax but discards all except the last value of a repeated name.
-// Check the original tokens, starting a fresh set for each object, including array items.
-function readSave(raw:string,packet=false){
-  // One UTF-16 unit can expand to six when escaped. Allow room for rev and the wrapper.
-  ensure(typeof raw==='string'&&raw.length<=(packet?6*SAVE_LIMIT+64:SAVE_LIMIT))
-  const value=JSON.parse(raw)
-  const newer=()=>{throw new DOMException('Newer world version. Keep the original.','NotSupportedError')}
-  ensure(value&&typeof value==='object'&&!Array.isArray(value))
-  if(!packet&&value.v>4)newer()
-  // Compact saves from the writer round-trip exactly only when no field was lost.
-  // Handle a native depth failure as an invalid input, before migration touches it.
-  try{if(JSON.stringify(value)===raw)return value}
-  catch{throw Error('Invalid save structure')}
-  const stack:Set<string>[]=[]
-  let duplicate=false,world=false
-  for(const [token,colon] of raw.matchAll(/"(?:[^"\\]|\\.)*"(\s*:)?|[[\]{}]/g)){
-    if(world&&!colon&&token[0]==='"'){
-      // Even a discarded world may require a newer reader. Preserve its write fence.
-      try{readSave(JSON.parse(token))}catch(e){if((e as Error).name==='NotSupportedError')throw e}
-    }
-    world=false
-    if(token==='{'||token==='['){
-      ensure(stack.length<128)
-      stack.push(new Set())
-    }else if(token==='}'||token===']')stack.pop()
-    else if(colon){
-      const names=stack.at(-1)!,name=token.slice(1,-colon.length-1)
-      const key=name.includes('\\')?JSON.parse(token.slice(0,-colon.length)):name
-      if(names.has(key)){
-        if(!packet&&stack.length===1&&key==='v')newer()
-        duplicate=true
-      }
-      world=packet&&stack.length===1&&key==='world'
-      names.add(key)
-    }
-  }
-  ensure(!duplicate,'Duplicate save field')
-  return value
-}
 export function decode(raw:string):World{
   const parsed=readSave(raw)
   const old=parsed.v===1||parsed.v===2
@@ -179,6 +140,45 @@ export function decode(raw:string):World{
     ensure(JSON.stringify(fixed).length+skills<=180000,'Insufficient save space for future history.')
   }
   return w
+}
+// JSON.parse checks syntax but discards all except the last value of a repeated name.
+// Check the original tokens, starting a fresh set for each object, including array items.
+function readSave(raw:string,packet=false){
+  // One UTF-16 unit can expand to six when escaped. Allow room for rev and the wrapper.
+  ensure(typeof raw==='string'&&raw.length<=(packet?6*SAVE_LIMIT+64:SAVE_LIMIT))
+  const value=JSON.parse(raw)
+  const newer=()=>{throw new DOMException('Newer world version. Keep the original.','NotSupportedError')}
+  ensure(value&&typeof value==='object'&&!Array.isArray(value))
+  if(!packet&&value.v>4)newer()
+  // Compact saves from the writer round-trip exactly only when no field was lost.
+  // Handle a native depth failure as an invalid input, before migration touches it.
+  try{if(JSON.stringify(value)===raw)return value}
+  catch{throw Error('Invalid save structure')}
+  const stack:Set<string>[]=[]
+  let duplicate=false,world=false
+  for(const [token,colon] of raw.matchAll(/"(?:[^"\\]|\\.)*"(\s*:)?|[[\]{}]/g)){
+    if(world&&!colon&&token[0]==='"'){
+      // Even a discarded world may require a newer reader. Preserve its write fence.
+      try{readSave(JSON.parse(token))}catch(e){if((e as Error).name==='NotSupportedError')throw e}
+    }
+    world=false
+    if(token==='{'||token==='['){
+      ensure(stack.length<128)
+      stack.push(new Set())
+    }else if(token==='}'||token===']')stack.pop()
+    else if(colon){
+      const names=stack.at(-1)!,name=token.slice(1,-colon.length-1)
+      const key=name.includes('\\')?JSON.parse(token.slice(0,-colon.length)):name
+      if(names.has(key)){
+        if(!packet&&stack.length===1&&key==='v')newer()
+        duplicate=true
+      }
+      world=packet&&stack.length===1&&key==='world'
+      names.add(key)
+    }
+  }
+  ensure(!duplicate,'Duplicate save field')
+  return value
 }
 type Store=Pick<Storage,'getItem'|'setItem'>
 function latest(store:Store,keys:string[],onError=()=>{},mode:'load'|'write'|'previous'='load'){
