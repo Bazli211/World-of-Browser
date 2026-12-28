@@ -64,7 +64,20 @@ const snapshot=p=>p.evaluate(q(slots)+'.map(k=>localStorage.getItem(k))')
 const state=values=>load(store(new Map(slots.map((k,i)=>[k,values[i]]))))
 const values=side=>slots.map((_,i)=>packet(i===side?9:8,before))
 const setSlots=(p,arr)=>p.evaluate(q(slots)+'.forEach((key,i)=>localStorage.setItem(key,'+q(arr)+'[i]))')
-const foreground=p=>p.invoke('Page.bringToFront')
+async function foreground(p){
+  await p.invoke('Page.bringToFront')
+  for(let j=0;j<80&&await p.evaluate('document.hidden');j++)await sleep(25)
+  assert.equal(await p.evaluate('document.visibilityState'),'visible')
+}
+async function refresh(p){
+  await p.invoke('Page.addScriptToEvaluateOnNewDocument',{source:'window.freshTitle=true'})
+  await p.invoke('Page.reload')
+  for(let i=0;i<150;i++){
+    if(await p.evaluate('!!window.freshTitle&&document.readyState==="complete"&&!!document.querySelector("#panel")').catch(()=>false))return
+    await sleep(30)
+  }
+  throw Error('Tab did not reopen')
+}
 const exported=async(p,id)=>{
   await click(p,id)
   return decode(await p.evaluate('blobs.at(-1).text()'))
@@ -98,14 +111,20 @@ async function check(url,mobile,side,mode){
           d.items.add(new File([${q(replacement)}],'journey.json'));i.files=d.files;await i.onchange()})()`)
         assert.match(await a.evaluate(visible),/Use imported world/)
       }
-      // A genuine tab switch backgrounds the title before the two sessions diverge.
-      await foreground(setupTab)
+      // The engine deliberately pauses hidden pages. Run the timer in the
+      // foreground while the other page completes its real purchase in a menu.
+      await foreground(a)
       if(active){await click(a,'resume');await a.evaluate('step(3)')}
+      if(mode!=='timer'&&mode!=='blur'){
+        await foreground(setupTab)
+        await a.evaluate('drain()')
+      }
       if(mode==='empty')await setSlots(setupTab,values(side))
-      const b=await tab(url,opts)
+      const b=setupTab
+      await refresh(b)
       if(mode!=='healthy'){
         await click(b,'resume')
-        await b.evaluate('window.dispatchEvent(new KeyboardEvent("keydown",{key:"j"}));drain()')
+        await b.evaluate('document.querySelector("#journal").click();drain()')
         await click(b,'do-forge:2')
         await b.evaluate('dispatchEvent(new Event("blur"));drain()')
         await click(b,'close');await click(b,'menu');await click(b,'home')
@@ -149,7 +168,7 @@ async function check(url,mobile,side,mode){
         assert.deepEqual(durable,committed)
       }
       console.log('PAGES',q({id,...await a.evaluate('({writes,focusLog,grants})')}))
-      await a.close();await b.close()
+      await a.close()
       assert.deepEqual(await snapshot(setupTab),durable)
       // Allow a normal idle writeback interval before closing the profile.
       await sleep(5500)
@@ -181,12 +200,14 @@ async function race(url,first){
     const hold=()=>holder.evaluate(`new Promise(done=>{navigator.locks.request('wob.classic',()=>new Promise(stop=>{window.unlock=stop;done(1)}))})`)
     await hold()
     for(const [i,p] of tabs.entries()){
+      await foreground(p)
       await p.evaluate("press('resume')")
       for(let j=0;j<80&&!await p.evaluate('grants.length');j++)await sleep(20)
       assert.equal(await p.evaluate('grants[0][0]'),false)
       assert.equal(await p.evaluate('writes.length'),0)
       await p.evaluate('step('+(i+4)+')')
     }
+    await sleep(100)
     await holder.evaluate('unlock();drain()')
     const win=tabs[first],lose=tabs[1-first]
     // Submit both saves in the same turn. Browser scheduling may pick either.
@@ -196,6 +217,7 @@ async function race(url,first){
     const index=counts.indexOf(1),other=tabs[1-index]
     await other.evaluate('dispatchEvent(new Event("blur"));drain()')
     assert.equal(await other.evaluate('writes.length'),0)
+    console.log('RACE_INPUT',q(await Promise.all(tabs.map(t=>t.evaluate('({writes,grants,focusLog})')))))
     assert.equal((await exported(other,'export')).tick,5-index)
     assert.equal(state(await snapshot(holder)).w.tick,4+index)
     console.log('BARRIER',q({transport,first,index,counts}))
@@ -247,7 +269,7 @@ async function race(url,first){
 try{
   for(const url of [file,loop]){
     for(const side of [0,1])await race(url,side)
-    for(const mode of cases)for(const mobile of [true,false])for(const side of [0,1])await check(url,mobile,side,mode)
+    for(const mobile of [true,false])for(const side of [0,1])for(const mode of cases)await check(url,mobile,side,mode)
   }
 }finally{
   http.close()
