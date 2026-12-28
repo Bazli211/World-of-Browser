@@ -25,10 +25,44 @@ jobs:
           node tests/forge/control.mjs .accepted before
           node tests/forge/ledger.mjs .accepted > accepted.jsonl
           node tests/forge/baseline.mjs accepted.jsonl
+          node tests/forge/ledger.mjs . > candidate.jsonl
+          cmp accepted.jsonl candidate.jsonl
       - name: Check rank-bound quotes and purchases
         run: node --test tests/forge/*.test.mjs
       - name: Upgrade, buy, restart and roll back in offline Chrome
         run: node tests/forge/browser.mjs
+  hunting:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        panel: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 2d6e144901e71e73161ed5e4fe185406be26b0a5
+          path: .accepted
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: c6db13c0ad1b96b78ce2cff67707bb96a1cbcb1b
+          path: .rc1
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Match post-travel activity, transactions, actors, all effects and end states
+        run: bash tests/forge/economy.sh ${{ matrix.panel }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: forge-ledger-${{ matrix.panel }}
+          path: measurements/
+          if-no-files-found: error
   civilizations:
     runs-on: ubuntu-24.04
     timeout-minutes: 18

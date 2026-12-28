@@ -56,7 +56,7 @@ try{
           if(mobile)await hit(selector)
           else{
             await evaluate('document.querySelector(\'[data-act="do-forge:1"]\').focus()')
-            for(const type of ['keyDown','keyUp'])await invoke('Input.dispatchKeyEvent',{type,key:'Enter',code:'Enter',windowsVirtualKeyCode:13})
+            for(const type of ['keyDown','keyUp'])await invoke('Input.dispatchKeyEvent',{type,key:'Enter',code:'Enter',windowsVirtualKeyCode:13,text:type==='keyDown'?'\r':''})
           }
           await wait(panel+'.includes("Need 1 more ore")')
           await wait(saved)

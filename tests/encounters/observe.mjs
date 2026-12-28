@@ -9,7 +9,8 @@ const probes=[
   ['r.bolts.push({path,','globalThis.__survey(w,r,"shot",h,b);'],
   ['b.hp-=n','globalThis.__survey(w,r,"damage",h,b,Math.min(n,b.hp));'],
   ['h.mastery++','globalThis.__survey(w,r,"impact",h,b);'],
-  ['h.kills++;h.xp+=xp;reward(w,r,h)','const gold=h.gold,ore=h.ore;',';globalThis.__survey(w,r,"kill",h,b,xp,h.gold-gold,h.ore-ore)'],
+  ['sharedHunt(w,r,b,h)','const gold=h.gold,ore=h.ore;'],
+  ['h.kills++;h.xp+=xp;reward(w,r,h)','',';globalThis.__survey(w,r,"kill",h,b,xp,h.gold-gold,h.ore-ore)'],
   ['victim.hp-=n','globalThis.__survey(w,r,"wound",victim,b,n);'],
   ['b.spawn=r.clock+10;return','globalThis.__survey(w,r,"refusal",null,b);'],
   ['const victim=nearestHero(w,r,b,actors)','', ';if(victim)globalThis.__survey(w,r,"aggro",victim,b)']

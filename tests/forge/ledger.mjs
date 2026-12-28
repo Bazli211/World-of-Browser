@@ -15,9 +15,10 @@ registerHooks({load(url,context,next){
   let source=String(result.source)
   const marks=[
     ['export function command(', 'export function command(w,h,cmd,...args){\nif(!listenerActive(cmd))return dispatch(w,h,cmd,...args)\nconst before=h.ore,level=h.reinforcement??h.blade\nconst ok=dispatch(w,h,cmd,...args)\nglobalThis.__ledger(cmd,w,region(w,h),h,before,level,!!ok)\nreturn ok\n}\nfunction listenerActive(cmd){return cmd==="forge"||cmd==="sell"||cmd==="buy"}\nfunction dispatch('],
+    ['victim.hp-=n','globalThis.__ledger("wound",w,r,victim,n);victim.hp-=n'],
     ['const guardian=h.persona','globalThis.__ledger("turn",w,r,h);const guardian=h.persona'],
-    ['sharedHunt(w,r,b,h)','const startOre=h.ore,startGold=h.gold;sharedHunt(w,r,b,h)'],
-    ['h.kills++;h.xp+=xp;reward(w,r,h)','h.kills++;h.xp+=xp;reward(w,r,h);globalThis.__ledger("reward",w,r,h,startOre,startGold,xp,b)']
+    ['sharedHunt(w,r,b,h)','const startOre=h.ore,startGold=h.gold,payout=(r.controller===h.faction?3:2)+(h.contract?.place===r.id&&h.contract.progress===2?12:0);sharedHunt(w,r,b,h)'],
+    ['h.kills++;h.xp+=xp;reward(w,r,h)','h.kills++;h.xp+=xp;reward(w,r,h);globalThis.__ledger("reward",w,r,h,startOre,startGold,xp,b,payout)']
   ]
   for(const [find,insert]of marks){
     assert.equal(source.split(find).length,2,find)
@@ -32,7 +33,8 @@ export function track(e,w){
     return buyers.get(h.id)
   }
   let recent=[]
-  listen((action,state,r,h,before,prior,value,b)=>{
+  listen((action,state,r,h,before,prior,value,b,payout)=>{
+    if(action==='wound')return
     const a=get(h),camp=e.atCamp(r,h)
     if(action==='turn'){
       a.turns++
@@ -43,6 +45,7 @@ export function track(e,w){
     if(action==='reward'){
       const credit=Number(h.kills%2===0)+(b.boss?2:0)
       assert.equal(h.ore-before,credit)
+      assert.equal(h.gold-prior,payout)
       recent.push([action,h.id,b.id,value,credit,h.gold-prior])
       return
     }
