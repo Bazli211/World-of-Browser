@@ -109,3 +109,25 @@ test('Installing a pack or transferring control cannot reset an existing session
     assert.deepEqual(m,before)
   }
 })
+
+test('A queued close from a rejected file cannot cancel the next file read',async()=>{
+  const m=seed(),a=harness(m)
+  await pick(a,'{}')
+  assert.match(a.el('modal').innerHTML,/Cannot import/)
+  a.click('close')
+  let resolve
+  const wait=pick(a,{size:zero.length,text:()=>new Promise(done=>resolve=done)})
+  a.events['modal:close']()
+  resolve(zero)
+  await wait
+  assert.match(a.el('modal').innerHTML,/Use imported world/)
+  assert.equal(load(store(m)).rev,6)
+  const reading=pick(a,{size:raw.length,text:()=>new Promise(done=>resolve=done)})
+  a.el('modal').close()
+  a.events['modal:close']()
+  resolve(raw)
+  await reading
+  assert.equal(a.el('modal').open,false)
+  a.click('confirmImport')
+  assert.equal(load(store(m)).rev,6)
+})

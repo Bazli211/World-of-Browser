@@ -3917,12 +3917,12 @@ const file=picker.files?.[0]
 if(!file)return
 picker.value=''
 if(session)return
-const request=++selection
+const request=++selection,fromDialog=modal.open
 imported=destination=undefined
 try{
 if(file.size>SAVE_LIMIT)throw Error()
 const source=await file.text()
-if(request!==selection)return
+if(request!==selection||fromDialog&&!modal.open)return
 const candidate=decode(source)
 const r=destination=inspect()
 imported={world:candidate,terrain:background(candidate,ascii),source}
@@ -3931,7 +3931,7 @@ dialog('Import world','<p>File · '+describe(candidate)+'</p><p>Replaces · '+(r
 (upgrading(source)?'<p>Keep the original file.</p>':'')+
 (r.error?'<p role="alert">'+notice(r)+'</p>'+btn('fileOnly','Play without saving'):btn('confirmImport','Use imported world','primary')),false)
 }catch(error){
-if(request!==selection)return
+if(request!==selection||fromDialog&&!modal.open)return
 imported=undefined
 const reason=error instanceof Error&&error.message==='Duplicate save field'?'This file contains a repeated save field.':
 error instanceof Error&&error.message==='Isolated walkable cell.'?'The map has an unreachable area. Try another export.':'The save could not be loaded or drawn.'
@@ -4143,7 +4143,7 @@ const r=modal.getBoundingClientRect()
 if(e.target===modal&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))modal.close()
 })
 modal.addEventListener('close',()=>{
-if(!modal.open){cancelImport();staged=undefined}
+if(!modal.open){if(destination)cancelImport();staged=undefined}
 if(screenTitle.hidden)map.focus({preventScroll:true})
 })
 map.addEventListener('click',e=>{

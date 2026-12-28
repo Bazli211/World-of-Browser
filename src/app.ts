@@ -772,12 +772,12 @@ picker.onchange=async()=>{
   })
 #classic */
   if(session)return
-  const request=++selection
+  const request=++selection,fromDialog=modal.open
   imported=destination=undefined
   try{
     if(file.size>SAVE_LIMIT)throw Error()
     const source=await file.text()
-    if(request!==selection)return
+    if(request!==selection||fromDialog&&!modal.open)return
     const candidate=decode(source)
     // Prepare the map before offering to switch. Neither preview nor rejection rotates saves.
     const r=destination=inspect()
@@ -787,7 +787,7 @@ picker.onchange=async()=>{
       (upgrading(source)?'<p>Keep the original file.</p>':'')+
       (r.error?'<p role="alert">'+notice(r)+'</p>'+btn('fileOnly','Play without saving'):btn('confirmImport','Use imported world','primary')),false)
   }catch(error){
-    if(request!==selection)return
+    if(request!==selection||fromDialog&&!modal.open)return
     imported=undefined
     const reason=error instanceof Error&&error.message==='Duplicate save field'?'This file contains a repeated save field.':
       error instanceof Error&&error.message==='Isolated walkable cell.'?'The map has an unreachable area. Try another export.':'The save could not be loaded or drawn.'
@@ -1035,7 +1035,9 @@ modal.addEventListener('close',()=>{
 /* #standard
   if(!modal.open){imported=undefined;staged=undefined}
 #classic */
-  if(!modal.open){cancelImport();staged=undefined}
+  // A closed dialog queues this event. It may belong to the previous
+  // file, while the next title selection is still reading asynchronously.
+  if(!modal.open){if(destination)cancelImport();staged=undefined}
 // #end
   if(screenTitle.hidden)map.focus({preventScroll:true})
 })

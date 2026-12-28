@@ -104,7 +104,14 @@ async function check(url,mobile,side,mode){
     try{
       assert.equal(await a.evaluate('localStorage.getItem("probe")'),'shared')
       await a.evaluate('localStorage.removeItem("probe")')
-      assert.equal(await setupTab.evaluate('localStorage.getItem("probe")'),null)
+      // Separate renderers can deliver storage notifications asynchronously.
+      // Synchronize only the synthetic preflight, never an actual game write.
+      let polls=0
+      while(await setupTab.evaluate('localStorage.getItem("probe")')!==null){
+        assert(++polls<=100,'Second page did not observe probe removal')
+        await sleep(20)
+      }
+      if(polls)console.log('PROBE_SYNC',id,polls)
       assert.equal(await a.evaluate('typeof navigator.locks?.request'),'function')
       const active=['blur','timer','visibility'].includes(mode)
       if(mode==='replace'){await click(a,'replace');await click(a,'create')}
