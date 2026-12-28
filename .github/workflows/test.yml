@@ -3,6 +3,26 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
+  reinforcement:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/checkout@v4
+        with:
+          ref: 2d6e144901e71e73161ed5e4fe185406be26b0a5
+          path: .accepted
+          persist-credentials: false
+      - name: Generate genuine pre-upgrade controls and capture purchases
+        run: |
+          node tests/forge/control.mjs .accepted before
+          node tests/forge/ledger.mjs .accepted > accepted.jsonl
+          node tests/forge/baseline.mjs accepted.jsonl
   civilizations:
     runs-on: ubuntu-24.04
     timeout-minutes: 18
