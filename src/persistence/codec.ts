@@ -39,6 +39,7 @@ const encounterRules='wob.frontier:ranges-1'
 function rules(regions:Region[]){
   return regions.some(r=>Object.hasOwn(r,'ranges'))?encounterRules:'Classic'
 }
+const hasPulse=(w:World)=>w.heroes.some(h=>h.soul?.pending&&Object.hasOwn(h.soul.pending,'latePulse'))
 const schemas={simulation:4,geography:1,changes:1,politics:3,content:1}
 function describe(r:Region,p:ReturnType<typeof landscape>){
   const {id,seed,version,width,height,revision,entry,sites,habitats}=p
@@ -79,7 +80,8 @@ export async function encode(w:World):Promise<string>{
   ensure(maps.some(m=>m.kind==='generated'),'Use the Classic save path for authored worlds')
   const regions=w.regions.map(({roadblocks,...body})=>body)
   const {worldId,tick,skillVersion}=w
-  const strict=!!w.progression
+  // Freeze all discriminators with the body, before asynchronous hashing.
+  const strict=!!w.progression,paid=strict&&hasPulse(w),ruleset=rules(w.regions)
   if(strict)projection(w)
   const bodies=[JSON.stringify({...w,v:strict?5:4,regions}),JSON.stringify(maps),...pieces]
   const sizes=measure(bodies)
@@ -90,8 +92,9 @@ export async function encode(w:World):Promise<string>{
   })))
   // Cache only completed hashes. Transient crypto failures must be retryable.
   if(captured.get(w)===old)captured.set(w,hashes)
-  const manifest={format:'wob-generated-1',version:1,worldId,tick,ruleset:rules(w.regions),schemas:{...schemas,skills:skillVersion},files}
+  const manifest={format:'wob-generated-1',version:1,worldId,tick,ruleset,schemas:{...schemas,skills:skillVersion},files}
   if(strict)Object.assign(manifest,{format:'wob-generated-2',version:2,schemas:{...manifest.schemas,simulation:5},progression:policy,catalogue})
+  if(paid)Object.assign(manifest.schemas,{latePulse:1})
   const raw=JSON.stringify({manifest,checksum:await digest(JSON.stringify(manifest)),bodies})
   ensure(lengthOf(raw)<=FILE_LIMIT)
   return raw
@@ -117,8 +120,9 @@ function parse(s:string){
 export function recognize(m:any){
   if(!m||typeof m!=='object')throw Error('Missing manifest')
   if(m.format==='wob-generated-2'){
+    const schema={...schemas,simulation:5,skills:skillVersion}
     supported(m.version===2&&same(m.progression,policy)&&m.catalogue===catalogue&&
-      same(m.schemas,{...schemas,simulation:5,skills:skillVersion})&&['Classic',encounterRules].includes(m.ruleset),'Unsupported Runescript revision')
+      (same(m.schemas,schema)||same(m.schemas,{...schema,latePulse:1}))&&['Classic',encounterRules].includes(m.ruleset),'Unsupported Runescript revision')
     return false
   }
   const predecessor=m.format==='wob-generated-synthetic-0'&&m.version===0
@@ -153,7 +157,10 @@ export async function decode(raw:string,options:LoadOptions={}):Promise<World>{
   ensure(m.ruleset===rules(w.regions),'Creature ranges do not match the ruleset')
   ensure(w.v===m.schemas.simulation,'Simulation revision mismatch')
   ensure(Object.hasOwn(w,'progression')===strict,'Progression mismatch')
-  if(strict)w.v=4
+  if(strict){
+    ensure(hasPulse(w)===(m.schemas.latePulse===1),'Inconsistent delayed refund marker')
+    w.v=4
+  }
   if(predecessor)fromSynthetic(w)
   convertRanks(w)
   let total=0,done=0,cursor=2

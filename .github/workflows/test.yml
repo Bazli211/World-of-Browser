@@ -615,6 +615,8 @@ jobs:
           mkdir refund-report
           node tests/refund/history.mjs | tee refund-report/history.jsonl
           node --test tests/refund/*.test.mjs
+          node tests/refund/compat.mjs > refund-report/compat.jsonl
+          node tests/refund/interrupt.mjs > refund-report/interrupt.jsonl
           node build.mjs --check
           cmp .f06/index.html index.html
           node tools/standard.mjs

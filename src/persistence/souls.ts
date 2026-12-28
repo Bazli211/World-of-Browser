@@ -57,13 +57,26 @@ function hero(w,h){
   ensure(bounded(h.points,0,h.level-1)&&h.power+h.guard+h.points+ids.length===h.level-1)
   const c=s.pending
   if(c!==null){
-    only(c,'owner seq balance zone id origin aim cells guided accepted due base rank power path refund')
+    const paid=Object.hasOwn(c,'latePulse')
+    only(c,'owner seq balance zone id origin aim cells guided accepted due base rank power path refund'+(paid?' latePulse':''))
     const z=zone(w,h),p=z.fighters?z.fighters.find(f=>f.id===h.id):h,age=z.fighters?z.age:z.clock,n=rune(h,c.id)
     ensure(n?.kind==='active'&&trained(h,c.id)&&c.owner===h.id&&c.seq===s.seq&&c.seq>0)
     ensure(h.mode!=='dormant'&&c.zone===(z.fighters?'trial-'+z.faction:z.id))
     point(z,c.origin)
     ensure(!dist(c.origin,p)&&bounded(c.accepted,1,w.tick)&&bounded(c.due,age+1,age+2))
-    ensure(s[n.group]===c.accepted+n.cooldown&&s.shared===c.accepted+8&&bounded(c.balance,n.cost,100)&&s.channel===c.balance-n.cost&&s.regen===c.accepted+10)
+    ensure(s[n.group]===c.accepted+n.cooldown&&s.shared===c.accepted+8&&bounded(c.balance,n.cost,100)&&s.regen===c.accepted+10)
+    ensure(s.channel===c.balance-n.cost+(paid?3:0))
+    if(paid){
+      // Both ember forms pulse at local step six. Only a ground cast
+      // accepted on step five can still be winding up at settlement.
+      const previous=s.form-rune(h,'wob.runes:kindle')?.cooldown
+      ensure(!z.fighters&&n.op==='ash'&&c.due===age+1&&trained(h,'wob.runes:banked-ember'))
+      ensure(previous>0&&bounded(c.accepted-previous,8,15)&&bounded(w.tick-c.accepted,1,5))
+      const peers=z.residue.filter(m=>m.owner===h.id&&m.seq===c.seq-1)
+      const m=peers[0]
+      ensure(peers.length===1&&m.id===c.latePulse&&m.id===h.id+'.'+m.seq+'.0')
+      ensure(m.kind==='ash'&&m.end===age+36&&m.pulse===0&&!m.credit&&!m.refund)
+    }
     ensure(bounded(c.rank,0,h.reinforcement)&&bounded(c.power,0,h.power)&&(c.path===''||c.path===h.path))
     ensure(c.base===strength({power:c.power,reinforcement:c.rank,path:c.path},n,!!z.fighters))
     ensure(typeof c.refund==='boolean'&&typeof c.guided==='boolean'&&(!c.guided||n.op==='bend'))
