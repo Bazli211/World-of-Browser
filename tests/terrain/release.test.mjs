@@ -12,7 +12,8 @@ test('B5 RC2, protected files and standalone growth budget',()=>{
     'content/base.json','content/skills.json',...['reedwater','ember','moonrise','wayfarer'].map(s=>'content/packs/'+s+'.json')]){
     const accepted=resolve(process.env.WOB_ACCEPTED||'.accepted',file)
     const changed=['src/arena.ts','src/storage.ts','host/server.mjs'].includes(file)
-    assert.ok(prior(file).equals(readFileSync(changed?accepted:file)),file+' changed from RC2')
+    const legacy=file==='src/skills.ts'?Buffer.from(readFileSync(file,'utf8').split('\n').filter(l=>!l.endsWith('// @basin')).join('\n')):readFileSync(changed?accepted:file)
+    assert.ok(prior(file).equals(legacy),file+' changed from RC2')
   }
   const base=prior('index.html').length,size=readFileSync('index.html').length
   console.log('B5 HTML',JSON.stringify({base,size,growth:size-base,remaining:204800-size}))

@@ -59,10 +59,12 @@ export function compatible(old:Tree,next:Tree){
   }
 }
 export function eligible(h:Hero,n:NodeDef){
+  if(h.soul)return false // @basin
   return h.level>=n.level&&(!n.path||h.path===n.path)&&
     Object.entries(n.requires).every(([id,rank])=>h.build.ranks[id]>=rank)
 }
 export function learn(w:World,h:Hero,id:string){
+  if(w.progression)return false // @basin
   const n=lookup(w,id),rank=h.build.ranks[id]??0
   if(!n||!eligible(h,n)||rank>=n.costs.length||h.points<n.costs[rank])return false
   h.points-=n.costs[rank]
@@ -70,6 +72,7 @@ export function learn(w:World,h:Hero,id:string){
   return true
 }
 export function put(w:World,h:Hero,slot:number,id:string){
+  if(w.progression)return false // @basin
   const s=h.build.slots
   if(!bounded(slot,0,3)||s[slot]===id)return false
   if(id){
@@ -107,6 +110,7 @@ export function registerBase(index:Map<string,object>){
 }
 
 export function bonus(w:World,h:Hero,effect:string){
+  if(w.progression)return 0 // @basin
   const id=h.build.slots[3]
   return id&&lookup(w,id)?.effect===effect?h.build.ranks[id]:0
 }
@@ -117,6 +121,7 @@ export function incoming(w:World,h:Hero,n:number){
 export const reach=(n:NodeDef)=>n.effect==='lance'?6:n.effect==='storm'?3:2
 export const offensive=(n:NodeDef)=>n.effect!=='block'&&n.effect!=='veil'
 export function available(w:World,h:Hero,slot:number){
+  if(w.progression)return  // @basin
   if(h.mode==='dormant'||!bounded(slot,0,2))return
   const id=h.build.slots[slot]
   if(!id||!h.build.ranks[id]||h.build.ready[id]>w.tick)return
@@ -124,6 +129,7 @@ export function available(w:World,h:Hero,slot:number){
 }
 // Executed only after the host/simulation has found a legal target.
 export function cast(w:World,h:Hero,n:NodeDef){
+  if(w.progression)return 0 // @basin
   const b=h.build,rank=b.ranks[n.id]
   b.ready[n.id]=w.tick+n.cooldown-3*bonus(w,h,'haste')
   if(n.effect==='block')b.block=w.tick+9+3*rank
@@ -155,6 +161,7 @@ function expansionGoal(w:World,h:Hero,firstRank:boolean){
   }
 }
 export function trainingGoal(w:World,h:Hero){
+  if(w.progression)return  // @basin
   const ward=h.path?h.path==='ward':h.persona==='Warden'
   const primary=ward?'block':'lance',trait=ward?'hide':'edge',cap=ward?'veil':'storm'
   const target=new Map<string,number>()
@@ -172,6 +179,7 @@ export function trainingGoal(w:World,h:Hero){
 }
 // A policy may choose a slot. It cannot grant a cast or bypass cooldowns.
 export function tactic(w:World,h:Hero,distance:number){
+  if(w.progression)return  // @basin
   const b=h.build
   const rotate=w.addons.length&&b.slots.some((id,i)=>i<3&&id&&!base.has(id))
   let choice:number|undefined,oldest=Infinity

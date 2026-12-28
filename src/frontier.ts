@@ -1,4 +1,5 @@
 // Fresh games use the F.1 content catalogue, without the prepared duel or grants.
+import { awaken } from './runes.ts'
 import { createWorld, install, switchHero } from './engine.ts'
 import { bundled, ensure, ground, dist } from './regions.ts'
 import type { Hero, Region } from './engine.ts'
@@ -10,7 +11,8 @@ import moon from '../content/packs/moonrise.json' with { type: 'json' }
 import way from '../content/packs/wayfarer.json' with { type: 'json' }
 
 export function prepareFrontier(seed:number,size:number,name:string,race:number,affinity:number,shared=false,
-  policy:'legacy'|'encounters'='encounters'){
+  policy:'legacy'|'encounters'='encounters',runes=false,guestRace=0){
+  ensure(typeof runes==='boolean'&&(guestRace===0||guestRace===1)&&(!guestRace||runes),'Invalid era or origin')
   ensure(policy==='legacy'||policy==='encounters','Unknown creation policy')
   ensure([128,256,1000].includes(size),'Choose a supported Basin size.')
   const plan=landscape(seed,size,size),pack=structuredClone(bundled)
@@ -24,7 +26,7 @@ export function prepareFrontier(seed:number,size:number,name:string,race:number,
   install(w,bundled)
   // Classic staging is valid only before any reader has been attached.
   w=stagePack(stagePack(w,moon),way)
-  if(shared)ensure(switchHero(w,{name:'Mira',race:0,affinity:1},'auto'))
+  if(shared)ensure(switchHero(w,{name:'Mira',race:guestRace,affinity:1},'auto'))
   ensure(switchHero(w,{name:name.toLowerCase()==='arden'?'Kara':'Arden',race:0,affinity:2},'auto'))
   ensure(switchHero(w,{id:1},'auto'))
   const stage=stageRegion(w,w.regions[1],plan,true)
@@ -40,6 +42,7 @@ export function prepareFrontier(seed:number,size:number,name:string,race:number,
         Object.assign(ground(r)!,{placement:policy})
       }
     }
+    if(runes)awaken(w)
     return w
   }}
 }

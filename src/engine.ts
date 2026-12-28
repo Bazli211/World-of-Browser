@@ -1,4 +1,5 @@
 // One deterministic 100 ms tick. Positions belong to exactly one local grid.
+import {bindSoul,denyLegacy} from './runes.ts' // @basin
 import {steer} from './steering.ts' // @basin
 import {roam,returnSite} from './patrol.ts' // @basin
 import { data, BASE, VALE, spec, species, camp, gates, dist, live, occupant, quarry, reader, ground, reachable, landing, fixedLanding, inside, tile, open, clear, nextStep, neighbours, flood, validatePack, ensure } from './regions.ts'
@@ -188,6 +189,7 @@ function commission(w:World,f:number){
   for(let i=2;w.heroes.some(h=>h.name.toLowerCase()===name.toLowerCase());i++)name=root+' '+i
   const captain=hero(home,id,name,race,affinity,false)
   Object.assign(captain,{faction:f,x:tile.x,y:tile.y,persona,life:newLife(persona),nextTrip:w.tick+300})
+  if(w.progression)bindSoul(captain) // @basin
   captain.exploration.stays[0].at=w.tick
   w.heroes.push(captain);w.civ.members.push(newMember(f,w.tick))
   return id
@@ -217,6 +219,7 @@ export function switchHero(w:World,choice:{id:number}|{name:string,race:number,a
     const {name,race,affinity}=choice
     if(!validName(name)||!factions[race]||!elements[affinity]||w.heroes.filter(h=>h.owned).length>=MAX||w.heroes.some(h=>h.name.toLowerCase()===name.toLowerCase()))return false
     next=hero(w.regions[0],w.heroes.length+1,name,race,affinity)
+    if(w.progression)bindSoul(next) // @basin
     w.heroes.push(next)
     w.civ.members.push(newMember(-1,w.tick))
   }
@@ -290,6 +293,7 @@ function settle(w:World,d:Duel,id:number,humanControlled:boolean){
 }
 export function command(w:World,h:Hero,cmd:string){
   if(h.mode==='dormant'||!w.heroes.includes(h)||duelFor(w,h))return false
+  if(denyLegacy(w,h,cmd))return false // @basin
   if(cmd.startsWith('learn:'))return learn(w,h,cmd.slice(6))
   if(/^slot:[0-3]:/.test(cmd))return put(w,h,Number(cmd[5]),cmd.slice(7))
   if(cmd==='trial')return !!trial(w,h)
