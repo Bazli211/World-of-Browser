@@ -40,7 +40,7 @@ function icons(root:Element=document.body){
     if(!c.dataset.drawn){icon(c.getContext('2d')!,c.dataset.icon!);c.dataset.drawn='1'}
   })
 }
-let pending:string|undefined,resumeSource:string|undefined
+let pending:string|undefined,resumeSource:string|undefined,unavailable=''
 let copies:string[]=[]
 let world:World|undefined, cached:World|undefined, shifted=false,recovery=false,older=false
 let race=0,affinity=0,draft='Rowan',leave:'auto'|'dormant'='auto'
@@ -182,6 +182,7 @@ function showTitle(creating=false){
     panel.innerHTML=heading(shifted?'A new legacy':'Explore the Basin')+
 #classic */
     panel.innerHTML=heading(shifted?'A new legacy':'Create your hero')+
+      (!cached&&unavailable?'<p role="alert">'+unavailable+'</p>':'')+
 // #end
       '<form id="creator"><label for="heroName">Name</label><div class="input"><input id="heroName" value="'+html(draft)+'" maxlength="16" autocomplete="off" spellcheck="false" required>'+
       '<button type="button" title="Random name" aria-label="Random name" data-act="roll">'+pic('die')+'</button></div>'+
@@ -935,11 +936,13 @@ if(session){
 
 #classic */
   try{
-    const prior=load(localStorage)
+    const prior=load(localStorage,()=>{unavailable='No readable save. Import a backup or start a new world.'})
     cached=prior?.w;older=prior?.fallback??false;recovery=prior?.recovered??false
     if(prior&&upgrading(prior.source))resumeSource=prior.source
     copies=originals(localStorage)
-  }catch{ /* The export button still works without storage. */ }
+  }catch(e){
+    unavailable=(e as Error).name==='NotSupportedError'?'Newer or ambiguous save version. Keep the originals.':'Storage unavailable. Export before closing.'
+  }
 // #end
   showTitle()
 }

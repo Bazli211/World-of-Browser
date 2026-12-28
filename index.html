@@ -2443,7 +2443,7 @@ try{raw=store.getItem(key)}catch(error){
 if(mode==='write')throw error
 onError();return
 }
-if(!raw)return
+if(raw==null)return
 try{
 const {rev,world}=readSave(raw,true)
 const w=decode(world)
@@ -2454,13 +2454,14 @@ return {rev,w,i,source:world }
 })
 return values.sort((a,b)=>(b?.rev||0)-(a?.rev||0))[0]
 }
-function load(store ){
+function load(store ,unreadable=()=>{}){
 let recovered=false
 const warn=()=>{recovered=true}
 const current=latest(store,slots,warn)
 const previous=current??latest(store,paidSlots,warn)??latest(store,priorSlots,warn)
 const fallback=!current&&recovered
 const found=previous??latest(store,oldSlots,warn)??latest(store,legacySlots,warn)
+if(!found&&recovered)unreadable()
 return found&&{...found,recovered,fallback}
 }
 function upgrading(source ){
@@ -2483,15 +2484,17 @@ function save(store ,w ,source ){
 ensure(w.v===4)
 const world=JSON.stringify(w)
 decode(world)
+if(source!==undefined)decode(source)
 if(source&&upgrading(source)){
-decode(source)
 const first=store.getItem(rollbackKey)
 if(first==null)store.setItem(rollbackKey,source)
 else{decode(first);ensure(upgrading(first))}
 ensure(store.getItem(rollbackKey)===(first??source),'Backup interrupted')
 }
 const last=latest(store,slots,undefined,'write')
-const raw=JSON.stringify({rev:(last?.rev||0)+1,world})
+const rev=(last?.rev||0)+1
+ensure(uint(rev))
+const raw=JSON.stringify({rev,world})
 const slot=slots[last?.i===0?1:0]
 store.setItem(slot,raw)
 if(store.getItem(slot)!==raw)throw Error('Write interrupted')
@@ -3315,7 +3318,7 @@ root.querySelectorAll ('canvas[data-icon]').forEach(c=>{
 if(!c.dataset.drawn){icon(c.getContext('2d') ,c.dataset.icon );c.dataset.drawn='1'}
 })
 }
-let pending ,resumeSource
+let pending ,resumeSource ,unavailable=''
 let copies =[]
 let world , cached , shifted=false,recovery=false,older=false
 let race=0,affinity=0,draft='Rowan',leave ='auto'
@@ -3373,6 +3376,7 @@ btn('resume',(older?'Recover older save ':'Continue journey ')+pic('arrow'),'pri
 const choice=(items ,act ,selected )=>items.map((n,i)=>
 '<button type="button" data-act="'+act+i+'"'+pressed(i===selected)+'>'+pic(n.name)+n.name+'</button>').join('')
 panel.innerHTML=heading(shifted?'A new legacy':'Create your hero')+
+(!cached&&unavailable?'<p role="alert">'+unavailable+'</p>':'')+
 '<form id="creator"><label for="heroName">Name</label><div class="input"><input id="heroName" value="'+html(draft)+'" maxlength="16" autocomplete="off" spellcheck="false" required>'+
 '<button type="button" title="Random name" aria-label="Random name" data-act="roll">'+pic('die')+'</button></div>'+
 '<div class="label">Race</div><div class="choices" id="races">'+choice(factions,'race',race)+'</div><p id="raceInfo" class="desc"></p>'+
@@ -4001,11 +4005,13 @@ panel.textContent='Joining shared world…';resize()
 session.start(receive,status)
 }else{
 try{
-const prior=load(localStorage)
+const prior=load(localStorage,()=>{unavailable='No readable save. Import a backup or start a new world.'})
 cached=prior?.w;older=prior?.fallback??false;recovery=prior?.recovered??false
 if(prior&&upgrading(prior.source))resumeSource=prior.source
 copies=originals(localStorage)
-}catch{ /* The export button still works without storage. */ }
+}catch(e){
+unavailable=(e ).name==='NotSupportedError'?'Newer or ambiguous save version. Keep the originals.':'Storage unavailable. Export before closing.'
+}
 showTitle()
 }
 icons();requestAnimationFrame(frame)

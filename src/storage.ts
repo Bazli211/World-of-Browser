@@ -189,7 +189,7 @@ function latest(store:Store,keys:string[],onError=()=>{},mode:'load'|'write'|'pr
       if(mode==='write')throw error
       onError();return
     }
-    if(!raw)return
+    if(raw==null)return
     try{
       const {rev,world}=readSave(raw,true)
       const w=decode(world)
@@ -200,13 +200,14 @@ function latest(store:Store,keys:string[],onError=()=>{},mode:'load'|'write'|'pr
   })
   return values.sort((a,b)=>(b?.rev||0)-(a?.rev||0))[0]
 }
-export function load(store:Store){
+export function load(store:Store,unreadable=()=>{}){
   let recovered=false
   const warn=()=>{recovered=true}
   const current=latest(store,slots,warn)
   const previous=current??latest(store,paidSlots,warn)??latest(store,priorSlots,warn)
   const fallback=!current&&recovered
   const found=previous??latest(store,oldSlots,warn)??latest(store,legacySlots,warn)
+  if(!found&&recovered)unreadable()
   return found&&{...found,recovered,fallback}
 }
 // Only inspect already validated input. Keep the exact source text, never
@@ -231,15 +232,18 @@ export function save(store:Store,w:World,source?:string){
   ensure(w.v===4)
   const world=JSON.stringify(w)
   decode(world)
+  // Keep the first rollback export even when live rotation is temporarily unavailable.
+  if(source!==undefined)decode(source)
   if(source&&upgrading(source)){
-    decode(source)
     const first=store.getItem(rollbackKey)
     if(first==null)store.setItem(rollbackKey,source)
     else{decode(first);ensure(upgrading(first))}
     ensure(store.getItem(rollbackKey)===(first??source),'Backup interrupted')
   }
   const last=latest(store,slots,undefined,'write')
-  const raw=JSON.stringify({rev:(last?.rev||0)+1,world})
+  const rev=(last?.rev||0)+1
+  ensure(uint(rev))
+  const raw=JSON.stringify({rev,world})
   const slot=slots[last?.i===0?1:0]
   store.setItem(slot,raw)
   if(store.getItem(slot)!==raw)throw Error('Write interrupted')
