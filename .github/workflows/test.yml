@@ -3,6 +3,30 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
+  integrity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/checkout@v4
+        with:
+          ref: a7d73bd2a8926ef696d957489f7b64f76c5fbdcb
+          path: .f051
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 2d6e144901e71e73161ed5e4fe185406be26b0a5
+          path: .accepted
+          persist-credentials: false
+      - name: Verify original Classic selection and first-write failure
+        run: |
+          (cd .f051 && node build.mjs && node tools/standard.mjs)
+          node tests/integrity/matrix.mjs --control
   reinforcement:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
