@@ -513,3 +513,32 @@ jobs:
           node tools/standard.mjs
           node --test tests/runes/*.test.mjs
           node tests/runes/controls.mjs
+
+  fieldwork:
+    if: contains(github.event.head_commit.message, 'F06-F') || contains(github.event.head_commit.message, '[full]') || github.ref == 'refs/heads/main' || github.event_name == 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        offset: [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Observe retired adventurers and camp decisions
+        run: |
+          mkdir traces
+          WOB_STORIES=traces node tests/runes/careers.mjs $((2000+${{ matrix.offset }})) | tee traces/careers.jsonl
+        shell: bash
+      - name: Measure paired hunting, guest, idle and held controls
+        run: node tests/runes/economy.mjs $((300+${{ matrix.offset }})) | tee traces/activity.jsonl
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fieldwork-${{ matrix.offset }}
+          path: traces

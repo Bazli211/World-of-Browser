@@ -1,4 +1,5 @@
 // Crown trials play on a separate grid. A fighter's original position and health stay in the world.
+import {consider} from './runebot.ts' // @basin
 import {duelRunes,arenaOrigin,expire} from './weave.ts' // @basin
 import { affinityOf, equipped } from './extensions.ts'
 import { available, bonus, incoming, reach, cast, offensive, tactic } from './skills.ts'
@@ -83,6 +84,7 @@ export function fight(w:World,d:Duel,inputs:Map<number,Action>){
   }
   // Establish both defenses before either side deals damage.
   const actions=d.fighters.map((a,i)=>inputs.get(a.id)??bot(w,d,a,d.fighters[1-i],w.heroes[a.id-1]))
+  if(w.progression)d.fighters.forEach((p,i)=>{if(!inputs.has(p.id))actions[i]=consider(w,d,w.heroes[p.id-1],p,actions[i])}) // @basin
   if(w.progression)duelRunes(w,d,actions,incoming) // @basin
   else{ // @basin
   const strikes=actions.map((action,i)=>{

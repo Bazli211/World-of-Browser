@@ -2,6 +2,7 @@
 import {bindSoul,denyLegacy,study,replenish} from './runes.ts' // @basin
 import {forget,frost,racial as fieldOrigin} from './weave.ts' // @basin
 import {fieldStep} from './runefield.ts' // @basin
+import {practice} from './runebot.ts' // @basin
 import {steer} from './steering.ts' // @basin
 import {roam,returnSite} from './patrol.ts' // @basin
 import { data, BASE, VALE, spec, species, camp, gates, dist, live, occupant, quarry, reader, ground, reachable, landing, fixedLanding, inside, tile, open, clear, nextStep, neighbours, flood, validatePack, ensure } from './regions.ts'
@@ -382,6 +383,7 @@ function candidates(r:Region,h:Hero,radius?:number){
 // Choose one rank and pay through the same commands as a player. A failed
 // purchase reserves the points for the next level instead of spending them twice.
 function develop(w:World,h:Hero){
+  if(w.progression){const points=h.points;practice(w,h,command,remember);if(points!==h.points)return} // @basin
   const n=trainingGoal(w,h)
   if(!n){
     const guard=h.persona==='Warden'
@@ -407,6 +409,7 @@ function brain(w:World,r:Region,h:Hero):Action{
   const guardian=h.persona==='Warden'
   if(!h.path&&h.mastery>=12)command(w,h,guardian?'ward':'fury')
   if(h.points)develop(w,h)
+  if(w.progression&&!h.points&&r.clock%24===h.id)practice(w,h,command,remember) // @basin
   if(!w.progression) // @basin
   if(r.clock%24===h.id&&h.build.slots.includes('')){
     for(const id of Object.keys(h.build.ranks)){
@@ -418,7 +421,9 @@ function brain(w:World,r:Region,h:Hero):Action{
   if(!h.contract)command(w,h,'contract')
   if(h.potions&&h.hp<maxHP(h)/2)command(w,h,'drink')
   if(atCamp(r,h)){
+    const priorRank=h.reinforcement // @basin
     if(!command(w,h,'forge')&&!h.potions)command(w,h,'buy')
+    if(w.progression&&h.reinforcement>priorRank)remember(h,'Spent 3 ore at camp. Reinforcement '+h.reinforcement+'/3.') // @basin
   }
   const ruler=w.heroes[w.crowns[h.faction]-1]
   if(ready(w,h)&&r.clock%50===h.id&&(!ruler||willing(w,h,ruler)))trial(w,h)

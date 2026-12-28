@@ -145,7 +145,7 @@ function release(z,h,c,deal,fx){
 export function expire(z){
   z.residue=z.residue.filter(m=>m.end>clock(z))
 }
-export function weave(w,z,turns,deal,fx){
+export function weave(w,z,turns,deal,fx,settle?){
   const now=clock(z),due=[],busy=new Set()
   for(const m of z.residue)if(m.pulse&&m.pulse<=now)due.push(m)
   for(const [h,p,a] of turns){
@@ -171,6 +171,7 @@ export function weave(w,z,turns,deal,fx){
       c.pulse=0;c.credit=false;c.refund=false
     }else release(z,h,c,deal,fx)
   }
+  settle?.()
   for(const [h,p,a] of turns){
     if(busy.has(h)||p.hp<=0||a.guide!==undefined)continue
     if(a.slot!==undefined||a.burst)castStart(w,z,h,p,a)
@@ -190,6 +191,5 @@ export function duelRunes(w,d,actions,defense){
     const path=[]
     for(let i=1;i<=len;i++)path.push({x:Math.round(a.x+(enemy.x-a.x)*i/len),y:Math.round(a.y+(enemy.y-a.y)*i/len)})
     d.shots.push({side,path});a.cast=d.age+8
-  },[])
-  for(const [i,p] of d.fighters.entries())p.hp-=totals[i]
+  },[],()=>{for(const [i,p] of d.fighters.entries())p.hp-=totals[i]})
 }
