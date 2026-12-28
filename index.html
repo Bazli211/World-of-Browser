@@ -3748,10 +3748,13 @@ if(session){
 dialog('Shared world','<p>The world keeps running while this menu is open. The host manages saves.</p><div class="stack">'+btn('close','Return','primary')+btn('guide','Field guide')+btn('pets','Companions')+btn('view',ascii?'Use pixel art':'Use ASCII')+btn('sound',music?'Mute sounds':'Enable sounds')+'</div>')
 return
 }
+const blocked=writer?.blocked
+persist()
+if(!blocked&&writer?.blocked)return
 dialog('Paused','<p style="text-align:center">Day '+day(world )+' · World '+world .seed+'</p><div class="stack">'+
 btn('close','Resume','primary')+btn('guide','Field guide')+btn('pets','Companions')+btn('view',ascii?'Switch to pixel art':'Switch to ASCII')+
 btn('sound',music?'Mute sounds':'Enable sounds')+btn('export','Export world')+btn('import','Import world')+recoveryLink()+
-btn('home','Save and return to title')+btn('review','Review saved world')+'</div><p><span id="receipt" role="status">'+el('saved').textContent+'</span>. '+(pending?'Upgrade save incomplete. Keep the original and export this world before closing.':'Export a copy before moving the HTML file or clearing browser data.')+'</p>')
+btn('home','Save and return to title')+btn('review','Review saved world')+'</div><p><span id="receipt" role="status">'+el('saved').textContent+'</span>. '+(pending?'Upgrade save incomplete. Keep the original and export this world before closing.':'Export a copy before moving the HTML file or clearing browser data.')+'</p>',false)
 }
 function chronicle(filter=''){
 const w=world ,groups=factionsIn(w),{log,archive}=w.civ

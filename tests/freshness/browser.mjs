@@ -7,6 +7,7 @@ import {tmpdir} from 'node:os'
 import {once} from 'node:events'
 import assert from 'node:assert/strict'
 import {setTimeout as sleep} from 'node:timers/promises'
+import {room} from '../../host/server.mjs'
 import {chrome} from '../large/chrome.mjs'
 import {slots,load,decode} from '../../src/storage.ts'
 import {packet,store,paid} from '../integrity/examples.mjs'
@@ -285,8 +286,201 @@ async function race(url,first){
     await p.close();await holder.close()
   })
 }
+// Drive the actual pause controls. Inspect what the player sees before and after
+// Chrome delivers a grant, including the no-Web-Locks path on a fresh page.
+async function pause(p,button){
+  if(button){
+    const pos=await p.evaluate(`(()=>{
+      const b=document.querySelector('#menuButton')
+      b.scrollIntoView({block:'center'})
+      const r=b.getBoundingClientRect()
+      return {x:r.x+r.width/2,y:r.y+r.height/2}
+    })()`)
+    for(const type of ['mousePressed','mouseReleased'])
+      await p.invoke('Input.dispatchMouseEvent',{type,...pos,button:'left',clickCount:1})
+  }else for(const type of ['rawKeyDown','keyUp'])
+    await p.invoke('Input.dispatchKeyEvent',{type,key:'Escape',code:'Escape',windowsVirtualKeyCode:27})
+}
+async function receipt(p,id,status,conflict=false){
+  const view=await p.evaluate(`(()=>{
+    const d=document.querySelector('#modal[open]')
+    if(!d)throw Error('No visible dialog')
+    const read=el=>{
+      if(!el?.checkVisibility({visibilityProperty:true,opacityProperty:true}))throw Error('Hidden control')
+      el.scrollIntoView({block:'center'})
+      const r=el.getBoundingClientRect()
+      if(!r.width||!r.height||r.bottom<=0||r.top>=innerHeight)throw Error('Outside viewport')
+      return el.innerText
+    }
+    const label=d.querySelector('#receipt[role=status]')
+    return {hud:read(document.querySelector('#saved')),title:read(d.querySelector('h2')),
+      export:read(d.querySelector('[data-act=export]:enabled')),receipt:label&&read(label)}
+  })()`)
+  assert.equal(view.hud,status)
+  assert.equal(view.title,conflict?'Local saving stopped':'Paused')
+  assert.match(view.export,/Export/i)
+  assert.equal(view.receipt,conflict?null:status)
+  await screen(p,id)
+  return view
+}
+const wallet=w=>[w.tick,w.heroes[0].reinforcement,w.heroes[0].ore]
+async function shared(p,expected){
+  for(let i=0;i<100;i++){
+    if(q(await snapshot(p))===q(expected))return
+    await sleep(20)
+  }
+  assert.deepEqual((await snapshot(p)).map(sha),expected.map(sha))
+}
+async function menuCase(profile,mobile,side,mode){
+  const delayed=mode==='denied'||mode.startsWith('delayed')
+  const conflict=mode.endsWith('conflict'),healthy=mode.endsWith('healthy')
+  const id=['menu',mobile?390:1360,side?'button':'escape',mode].join('-')
+  const opts={selector:'#panel',mobile,offline:true,preload:
+    (delayed?'':'Object.defineProperty(navigator,"locks",{value:undefined});')+preload}
+  let durable
+  console.log('BEGIN',id)
+  await chrome(profile,async tab=>{
+    const b=await tab(file,opts)
+    await setSlots(b,values(side))
+    const a=await tab(file,opts)
+    try{
+      await foreground(a)
+      assert.equal(await a.evaluate('typeof navigator.locks?.request'),delayed?'function':'undefined')
+      await click(a,'resume')
+      await a.evaluate('step(17)')
+      assert.equal(await a.evaluate('document.querySelector("#saved").textContent'),'Saved locally')
+      await shared(b,await snapshot(a))
+      if(conflict){
+        await refresh(b)
+        await click(b,'resume')
+        await b.evaluate('document.querySelector("#journal").click();drain()')
+        await click(b,'do-forge:2')
+        for(const event of ['blur','pagehide'])await b.evaluate('dispatchEvent(new Event('+q(event)+'));drain()')
+        for(const raw of await snapshot(b))assert.deepEqual(wallet(decode(JSON.parse(raw).world)),[0,3,5])
+        await click(b,'close');await click(b,'menu');await click(b,'home')
+      }
+      const base=await snapshot(b),rev=state(base).rev,n=await a.evaluate('writes.length')
+      await shared(a,base)
+      if(mode.endsWith('quota')||mode==='read')await a.evaluate(`(()=>{
+        const proto=Storage.prototype,k=${q(mode==='read'?'getItem':'setItem')},origin=proto[k]
+        proto[k]=function(key,...args){
+          if(key===${q(slots[0])}||k==='setItem'&&key===${q(slots[1])})
+            throw new DOMException('Test interruption',k==='getItem'?'SecurityError':'QuotaExceededError')
+          return origin.call(this,key,...args)
+        }
+        window.recover=()=>{proto[k]=origin}
+      })()`)
+      if(mode==='denied')await b.evaluate(`new Promise(done=>{
+        navigator.locks.request('wob.classic',()=>new Promise(stop=>{window.unlock=stop;done(true)}))
+      })`)
+      if(delayed)await a.evaluate(`(()=>{
+        const request=navigator.locks.request
+        let start
+        window.ready=new Promise(r=>start=r)
+        const gate=new Promise(r=>window.release=r)
+        navigator.locks.request=(k,o,run)=>request(k,o,async lock=>{
+          start(!!lock);await gate;return run(lock)
+        })
+        window.unpark=()=>{navigator.locks.request=request;release()}
+      })()`)
+      await pause(a,side)
+      let pending
+      if(delayed){
+        assert.equal(await a.evaluate('ready'),mode!=='denied')
+        pending=await receipt(a,id+'-pending','Saving…')
+        assert.equal(await a.evaluate('writes.length'),n)
+        if(mode==='denied')await b.evaluate('unlock();drain()')
+        await a.evaluate('unpark();drain()')
+      }
+      const final=await receipt(a,id,healthy?'Saved locally':conflict?'Unsaved · Save changed':'Unsaved · Export',conflict)
+      await a.evaluate('window.recover?.()')
+      const after=await snapshot(a),writes=await a.evaluate('writes.length')-n
+      assert.equal(writes,Number(healthy))
+      assert.equal(state(after).rev,rev+writes)
+      if(healthy)assert.deepEqual(wallet(state(after).w),[17,2,8])
+      else assert.deepEqual(after,base)
+      const live=await exported(a,'export')
+      assert.deepEqual(wallet(live),[17,2,8])
+      if(conflict){
+        await click(a,'close')
+        await pause(a,!side)
+        await receipt(a,id+'-blocked','Unsaved · Export only')
+        assert.deepEqual(await exported(a,'export'),live)
+        await click(a,'review')
+        assert.deepEqual(await exported(a,'local'),state(base).w)
+        for(const event of ['blur','pagehide'])await a.evaluate('dispatchEvent(new Event('+q(event)+'));drain()')
+        assert.deepEqual(await snapshot(a),base)
+      }else if(healthy){
+        // Leave via review so closing the process cannot trigger another save.
+        await click(a,'review');await click(a,'discard')
+      }else await click(a,'home') // one explicit retry after lifting the failure
+      durable=await snapshot(a)
+      assert.equal(await a.evaluate('writes.length'),n+Number(!conflict))
+      assert.equal(state(durable).rev,rev+Number(!conflict))
+      assert.deepEqual(state(durable).w,conflict?state(base).w:live)
+      await shared(b,durable)
+      console.log('R1_MENU',q({id,pending,final,writes,rev,live:wallet(live),before:base.map(sha),after:after.map(sha),durable:durable.map(sha)}))
+      await a.close()
+      await sleep(5500)
+      assert.deepEqual(await snapshot(b),durable)
+      await b.close()
+    }catch(e){
+      console.error(id,await a.evaluate('({writes,grants,text:document.body.innerText.slice(-600)})').catch(()=>null))
+      await screen(a,'failure-'+id).catch(()=>{})
+      throw e
+    }
+  })
+  await chrome(profile,async tab=>{
+    const t=await tab(file,opts),fresh=await snapshot(t)
+    assert.deepEqual(fresh.map(sha),durable.map(sha))
+    assert.deepEqual(await exported(t,'copy'),state(durable).w)
+    assert.equal(await t.evaluate('writes.length'),0)
+    console.log('R1_REOPEN',q({id,hashes:fresh.map(sha),rev:state(fresh).rev,wallet:wallet(state(fresh).w)}))
+    await t.close()
+  })
+}
+async function hostedMenu(){
+  const host=room()
+  host.server.listen(0,'127.0.0.1')
+  await once(host.server,'listening')
+  const timer=setInterval(host.step,100)
+  try{
+    await chrome(join(root,'shared-menu'),async tab=>{
+      for(const mobile of [false,true]){
+        const url='http://127.0.0.1:'+host.server.address().port+'/#'+host.seats[Number(mobile)].token
+        const p=await tab(url,{mobile,selector:'#menuButton',preload})
+        await foreground(p)
+        for(let i=0;i<200&&!await p.evaluate('document.querySelector("#saved").textContent.startsWith("Hosted")');i++)await sleep(40)
+        assert.match(await p.evaluate('document.querySelector("#saved").innerText'),/^Hosted/)
+        for(const button of [false,true]){
+          await pause(p,button)
+          assert.match(await p.evaluate('document.querySelector("dialog[open]").innerText'),/The host manages saves/)
+          assert(!await p.evaluate('!!document.querySelector("#receipt,dialog [data-act=export]")'))
+          await screen(p,'menu-shared-'+Number(mobile)+'-'+Number(button))
+          await click(p,'close')
+        }
+        assert.deepEqual(await p.evaluate('[writes.length,grants.length]'),[0,0])
+        console.log('R1_HOSTED',mobile?'mobile':'desktop','Escape and button')
+        await p.close()
+      }
+    })
+  }finally{clearInterval(timer);host.server.close()}
+}
 try{
-  for(const url of [file,loop]){
+  if(process.argv.includes('--menu')){
+    await hostedMenu()
+    for(const mobile of [false,true]){
+      const profile=join(root,'receipts-'+mobile)
+      await chrome(profile,async tab=>{
+        const t=await tab(file,{selector:'#panel',offline:true})
+        assert.deepEqual(await snapshot(t),[null,null])
+        await sleep(1500)
+      })
+      for(const side of [0,1])for(const mode of ['healthy','conflict','read','quota',
+          'denied','delayed-healthy','delayed-conflict','delayed-quota'])
+        await menuCase(profile,mobile,side,mode)
+    }
+  }else for(const url of [file,loop]){
     for(const side of [0,1])await race(url,side)
     // Start with a pre-existing profile. No controls or world are written here.
     await chrome(join(root,(url===file?'file':'http')+'-shared'),async tab=>{

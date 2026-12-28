@@ -33,10 +33,12 @@ jobs:
           node tests/freshness/matrix.mjs --preview > preview.jsonl
       - name: Check active writers, interruptions, portables and replacements
         run: |
-          node --test tests/freshness/session.test.mjs
+          node --test tests/freshness/session.test.mjs tests/freshness/menu.test.mjs
           node tests/freshness/matrix.mjs > session.jsonl
       - name: Compare 40 paired Classic reads and saves against F05.1.1
         run: node --expose-gc tests/freshness/profile.mjs
+      - name: Check visible pause receipts, conflicts, exports and cold restarts in Chrome
+        run: node tests/freshness/browser.mjs --menu
       - name: Race two real tabs, then restart Chrome for every file and loopback case
         run: node tests/freshness/browser.mjs
       - uses: actions/upload-artifact@v4
@@ -318,7 +320,7 @@ jobs:
           retention-days: 14
 
   trails:
-    if: github.ref == 'refs/heads/ci/wob-f05-g21-stabilization' || github.ref == 'refs/heads/ci/wob-f05-g22-navigation' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/ci/wob-f051-soul-reinforcement' || github.ref == 'refs/heads/ci/wob-f0511-save-integrity' || github.ref == 'refs/heads/ci/wob-f0512-save-freshness' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
+    if: github.ref == 'refs/heads/ci/wob-f05-g21-stabilization' || github.ref == 'refs/heads/ci/wob-f05-g22-navigation' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/ci/wob-f051-soul-reinforcement' || github.ref == 'refs/heads/ci/wob-f0511-save-integrity' || github.ref == 'refs/heads/ci/wob-f0512-save-freshness' || github.ref == 'refs/heads/ci/wob-f0512-r1-save-confirmation' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
@@ -351,7 +353,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   navigation:
-    if: github.ref == 'refs/heads/ci/wob-f05-g22-navigation' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/ci/wob-f051-soul-reinforcement' || github.ref == 'refs/heads/ci/wob-f0511-save-integrity' || github.ref == 'refs/heads/ci/wob-f0512-save-freshness' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
+    if: github.ref == 'refs/heads/ci/wob-f05-g22-navigation' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/ci/wob-f051-soul-reinforcement' || github.ref == 'refs/heads/ci/wob-f0511-save-integrity' || github.ref == 'refs/heads/ci/wob-f0512-save-freshness' || github.ref == 'refs/heads/ci/wob-f0512-r1-save-confirmation' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -394,7 +396,7 @@ jobs:
           done
 
   boundary:
-    if: github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/ci/wob-f051-soul-reinforcement' || github.ref == 'refs/heads/ci/wob-f0511-save-integrity' || github.ref == 'refs/heads/ci/wob-f0512-save-freshness' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
+    if: github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/ci/wob-f051-soul-reinforcement' || github.ref == 'refs/heads/ci/wob-f0511-save-integrity' || github.ref == 'refs/heads/ci/wob-f0512-save-freshness' || github.ref == 'refs/heads/ci/wob-f0512-r1-save-confirmation' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

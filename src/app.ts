@@ -588,6 +588,13 @@ function menu(){
     dialog('Shared world','<p>The world keeps running while this menu is open. The host manages saves.</p><div class="stack">'+btn('close','Return','primary')+btn('guide','Field guide')+btn('pets','Companions')+btn('view',ascii?'Use pixel art':'Use ASCII')+btn('sound',music?'Mute sounds':'Enable sounds')+'</div>')
     return
   }
+/* #standard
+#classic */
+  // Synchronous storage may change the status or open a conflict dialog.
+  const blocked=writer?.blocked
+  persist()
+  if(!blocked&&writer?.blocked)return
+// #end
   dialog('Paused','<p style="text-align:center">Day '+day(world!)+' · World '+world!.seed+'</p><div class="stack">'+
     btn('close','Resume','primary')+btn('guide','Field guide')+btn('pets','Companions')+btn('view',ascii?'Switch to pixel art':'Switch to ASCII')+
 /* #standard
@@ -598,7 +605,7 @@ function menu(){
 /* #standard
     btn('home','Save and return to title')+'</div><p><span id="checkpoint" role="status">'+html(el('saved').textContent)+'</span> · Keep a file backup before moving the game. Imports open from the title screen.</p>')
 #classic */
-    btn('home','Save and return to title')+btn('review','Review saved world')+'</div><p><span id="receipt" role="status">'+el('saved').textContent+'</span>. '+(pending?'Upgrade save incomplete. Keep the original and export this world before closing.':'Export a copy before moving the HTML file or clearing browser data.')+'</p>')
+    btn('home','Save and return to title')+btn('review','Review saved world')+'</div><p><span id="receipt" role="status">'+el('saved').textContent+'</span>. '+(pending?'Upgrade save incomplete. Keep the original and export this world before closing.':'Export a copy before moving the HTML file or clearing browser data.')+'</p>',false)
 // #end
 }
 function chronicle(filter=''){
