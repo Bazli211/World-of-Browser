@@ -28,16 +28,31 @@ try{
     const newer=legacy?packet(9,old):scenarios(current).find(a=>a[0]===(mode==='inner'?'down':'wrapper escape'))[2]
     const entries=[[keys[side],good],[keys[1-side],newer]]
     const read='Object.entries(localStorage).filter(([k])=>k.startsWith("wob.world."))'
+    const options={preload:'window.requestAnimationFrame=()=>1;',selector:'#panel',mobile,offline:true}
+    // An existing checkpoint must predate the repair process. Never inject on either read.
+    await chrome(dir,async tab=>{
+      const t=await tab(url,{...options,preload:options.preload+
+        'for(const [k,v] of '+JSON.stringify(entries)+')localStorage.setItem(k,v)'})
+      assert.deepEqual(new Map(await t.evaluate(read)),new Map(entries))
+      // Give only the fixture writer an idle interval before normal browser shutdown.
+      await sleep(2000)
+    })
+    let durable
     for(const restart of [false,true])await chrome(dir,async(tab,call)=>{
-      const preload='window.requestAnimationFrame=()=>1;'+(restart?'':'for(const [k,v] of '+JSON.stringify(entries)+')localStorage.setItem(k,v)')
-      const t=await tab(url,{preload,selector:'#panel',mobile,offline:true})
+      const t=await tab(url,options)
       const {invoke,evaluate}=t
       const snapshot=async()=>new Map(await evaluate(read))
       const visible=await evaluate('document.getElementById("panel").innerText')
       assert.equal(visible.includes('Recovered a valid save'),!legacy&&!restart)
       const first=await snapshot()
+      console.log('COLD_SLOTS',JSON.stringify({mobile,mode,restart,
+        records:[...first].map(([name,raw])=>[name,raw.length,sha(raw)])}))
+      assert.ok(await evaluate('!!document.querySelector("[data-act=resume]")'),visible)
       if(!restart)assert.deepEqual(first,new Map(entries))
-      else if(legacy)assert.equal(first.get(rollbackKey),old)
+      else{
+        assert.deepEqual(first,durable)
+        if(legacy)assert.equal(first.get(rollbackKey),old)
+      }
       const click=act=>evaluate('document.querySelector(\'[data-act="'+act+'"]\').click()')
       if(!restart){
         const {root:doc}=await invoke('DOM.getDocument')
@@ -76,6 +91,16 @@ try{
         console.log('RESTORED',JSON.stringify({mobile,mode,rank:h.reinforcement,ore:h.ore,rev:record.rev,hash:sha(file)}))
       }
       await t.close()
+      if(!restart){
+        // Target.closeTarget acknowledges a request. Check the post-pagehide pair from
+        // another title tab before closing Chrome, then require those exact bytes on disk.
+        const observer=await tab(url,options)
+        durable=new Map(await observer.evaluate(read))
+        const final=load(store(durable))
+        assert(final.rev>=record.rev+31&&!final.recovered)
+        for(const key of slots)assert.deepEqual(decode(JSON.parse(durable.get(key)).world),record.w)
+        console.log('CLOSED_SLOTS',JSON.stringify({mobile,mode,rev:final.rev,rank:final.w.heroes[0].reinforcement}))
+      }
     })
   }
 }finally{await rm(root,{recursive:true,force:true})}
