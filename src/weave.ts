@@ -92,8 +92,8 @@ function castStart(w,z,h,p,a){
   if(!n)return
   const path=aimFor(z,h,p,n,a.aim)
   if(!path)return
-  const seq=debit(h,n,w.tick)
-  h.soul.pending={owner:h.id,seq,zone:context(z),id:n.id,origin:point(p),aim:path.aim,cells:path.cells,
+  const balance=h.soul.channel,seq=debit(h,n,w.tick)
+  h.soul.pending={owner:h.id,seq,balance,zone:context(z),id:n.id,origin:point(p),aim:path.aim,cells:path.cells,
     guided:false,accepted:w.tick,due:clock(z)+2,base:strength(h,n,!!z.fighters),rank:h.reinforcement,
     power:h.power,path:h.path,refund:!!h.build.slots[3]}
 }

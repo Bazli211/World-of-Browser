@@ -50,7 +50,7 @@ async function snapshot(name,w,standard=true,commands=[]){
  const draft=JSON.parse(raw)
  Object.assign(draft.manifest,{format:'wob-generated-2',version:2})
  draft.manifest.schemas.simulation=5
- await assert.rejects(e.decode(json(draft)),/Unsupported generated save version or ruleset/)
+ await assert.rejects(e.decode(json(draft)),/Unsupported (generated save version or ruleset|Runescript revision)/)
  assert.throws(()=>e.storage.decode(json(draft)))
  assert.equal(await e.encode(await e.decode(raw)),raw)
 }

@@ -267,6 +267,7 @@ export function trial(w:World,h:Hero) {
   if(rival){
     if(w.progression){forget(w,h);forget(w,rival)} // @basin
     w.duels.push(challenge(h,rival))
+    if(w.progression)w.duels.at(-1).residue=[] // @basin
     const msg=h.name+' challenges '+rival.name+' for the '+title+' title!'
     announce(w,msg)
     return msg

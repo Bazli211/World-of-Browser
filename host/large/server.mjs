@@ -70,7 +70,7 @@ export function serve(room,{lan,address='127.0.0.1',tls,html=entry(room.protocol
   return server
 }
 
-export async function main(create,folder='.wob-large',standard=false){
+export async function main(create,folder='.wob-large',standard=false,strict=false,pair){
   const args=process.argv.slice(2),env=process.env
   requireThat(!args.length||args.length===2&&args[0]==='--lan-test'&&!!args[1],400,'Use --lan-test <private IPv4>')
   const lan=args.length?selectLan(args[1]):null
@@ -89,8 +89,9 @@ export async function main(create,folder='.wob-large',standard=false){
       })
     }finally{cli.close()}
   }
-  const vault=await openVault(env.WOB_ROOM||folder,{create,restore:env.WOB_RESTORE,standard,approve})
+  const vault=await openVault(env.WOB_ROOM||folder,{create,restore:env.WOB_RESTORE,standard,approve,strict,pair})
   const {room}=vault
+  if(strict)console.log('Runescript · Host / Guest',room.seats.map(s=>room.w.heroes[s.id-1].soul.id).join(' / '))
   const server=serve(room,{address,tls,lan})
   server.listen(port,address,()=>{
     if(lan)console.warn('Plain HTTP exposes play and invitations. Authorized, trusted private test network only.')

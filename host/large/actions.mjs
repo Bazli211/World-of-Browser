@@ -8,6 +8,16 @@ import {context} from './view.mjs'
 import {exact,natural,requireThat} from './schema.mjs'
 
 const cmdPattern=/^(?:guard|power|burst|trial|buy|sell|forge:[0-2]|drink|contract|abandon|pact|fury|ward|(?:learn:|slot:[0-3]:|cast:[0-2]:)[a-z][a-z0-9.-]*:[a-z0-9-]+)$/
+// A held movement sample never implies consent to pay for a technique.
+function spell(cmd){
+  const guide=/^guide:([1-9]\d{0,14}):([123])$/.exec(cmd)
+  if(guide)return {guide:+guide[1],pivot:+guide[2]}
+  const cast=/^(burst|cast:([0-2]):(wob\.runes:[a-z-]+))(?:@([0-3])(?:,([1-3]),(-?1)|,([1-9]\d?\.[1-9]\d{0,14}\.[0-2]))?)?$/.exec(cmd)
+  if(!cast)return
+  const action=cast[1]==='burst'?{burst:true}:{slot:+cast[2],expected:cast[3]}
+  if(cast[4]!==undefined)action.aim={dir:+cast[4],...(cast[5]?{pivot:+cast[5],turn:+cast[6]}:cast[7]?{mark:cast[7]}:{})}
+  return action
+}
 function sample(input,standard){
   const numbered=standard&&input?.a?.goal&&Object.hasOwn(input,'walk')
   if(numbered)requireThat(natural(input.walk)&&input.walk>0)
@@ -32,7 +42,7 @@ export function admit(room,s,m,now){
   let head,result=null
   if(order!==null){
     requireThat(exact(order,'seq ctx rev cmd')&&natural(order.rev)&&order.rev>0&&natural(order.ctx)&&
-      natural(order.seq)&&order.seq>0&&typeof order.cmd==='string'&&order.cmd.length<100&&cmdPattern.test(order.cmd))
+      natural(order.seq)&&order.seq>0&&typeof order.cmd==='string'&&order.cmd.length<100&&(cmdPattern.test(order.cmd)||room.w.progression&&spell(order.cmd)))
     const {seq,cmd,rev,ctx}=order
     const key=JSON.stringify([seq,cmd,rev,ctx])
     const old=s.history.find(o=>o.seq===seq)??(s.head?.seq===seq?s.head:null)
@@ -42,7 +52,7 @@ export function admit(room,s,m,now){
     }else if(seq<=s.ack)result={seq,status:'resync'}
     else{
       requireThat(seq===s.ack+1,409,'Sequence gap')
-      const match=cmd.match(/^cast:(\d):(.+)$/)
+      const match=cmd.split('@')[0].match(/^cast:(\d):(.+)$/)
       const observed=seen&&rev===m.rev&&seen.ctx===ctx&&ctx===s.ctx&&
         (!cmd.startsWith('forge:')||!seen.self.workshop.reason&&seen.self.workshop.rank===Number(cmd[6]))&&
         (!match||seen.self.build.slots[+match[1]]===match[2])
@@ -81,7 +91,25 @@ function held(room,s,now){
 }
 function prepare(draft,s,a){
   const h=draft.heroes[s.id-1],order=s.head
-  if(!order||order.anchor!==context(draft,h))return ()=>false
+  if(!order)return ()=>false
+  if(draft.progression){
+    const action=spell(order.cmd)
+    if(action||order.cmd.startsWith('cast:')){delete a.attack;delete a.prey}
+    if(s.gen!==order.gen||order.anchor!==context(draft,h))return ()=>false
+    if(action){
+      const st=h.soul,seq=st.seq,c=st.pending
+      if(action.guide){
+        if(c?.seq!==action.guide||c.aim.pivot!==action.pivot||c.guided)return ()=>false
+        a.guide=action.guide
+        return ()=>c.guided
+      }
+      if(action.slot!==undefined&&h.build.slots[action.slot]!==action.expected)return ()=>false
+      Object.assign(a,action)
+      return ()=>st.seq===seq+1
+    }
+    if(order.cmd.startsWith('cast:'))return ()=>false
+  }
+  if(order.anchor!==context(draft,h))return ()=>false
   const cmd=order.cmd
   if(cmd.startsWith('forge:')&&s.gen!==order.gen)return ()=>false
   if(cmd==='burst'){

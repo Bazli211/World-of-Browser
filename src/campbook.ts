@@ -9,10 +9,11 @@ import type { World } from './engine.ts'
 
 type Store=Awaited<ReturnType<typeof openVault>>
 type Writer=Awaited<ReturnType<Store['takeover']>>
-export function campbook(status:(s:string)=>void){
+export function campbook(status:(s:string)=>void,strict=false){
   let db:Store|undefined,writer:Writer|undefined,task:Promise<boolean>|undefined
   let busy=false,failed=false,upgraded=false
-  const ready=openVault('wob-standard-v1').then(v=>db=v,()=>undefined)
+  const ready=openVault(strict?'wob-runes-v1':'wob-standard-v1').then(v=>db=v,()=>undefined)
+  const compatible=w=>ensure(!!w.progression===strict,'Choose '+(strict?'ordinary Standard':'Runescript')+' on the title screen to open this file.')
   // Decode at most four worlds at a time, sequentially. A broken copy must
   // not hide healthy ones. A fresh read still precedes any writer takeover.
   async function list(offset=0){
@@ -33,6 +34,7 @@ export function campbook(status:(s:string)=>void){
     const draft=db?.writable?await db.preview(raw,{signal}):undefined
     const world=draft?.world??await decode(raw,{signal})
     signal?.throwIfAborted()
+    compatible(world)
     if(ask&&!confirm('Open a separate copy of '+player(world).name+' at tick '+world.tick+'? Your existing worlds are kept. Other roaming heroes, including a former guest, act autonomously.'))return
     let next:Writer|undefined
     if(draft){
@@ -50,6 +52,7 @@ export function campbook(status:(s:string)=>void){
     await ready
     ensure(db,'Storage unavailable. Use a portable file.')
     const view=await db.read(id)
+    compatible(view.world)
     const h=player(view.world)
     const info=h.name+' · Lv. '+h.level+' · Seed '+view.world.seed+' · Tick '+view.tick
     const warning=view.source==='fallback'?'Recovered an older checkpoint. Export a backup. ':''
@@ -68,7 +71,7 @@ export function campbook(status:(s:string)=>void){
   async function create(seed:number,size:number,name:string,race:number,element:number,progress:(s:string)=>void,signal?:AbortSignal){
     progress("Drawing Basin…")
     if(signal?.aborted)return
-    const {stage,finish}=prepareFrontier(seed,size,name,race,element)
+    const {stage,finish}=prepareFrontier(seed,size,name,race,element,false,'encounters',strict)
     let last=performance.now()
     while(!stage.slice()){
       if(signal?.aborted)return

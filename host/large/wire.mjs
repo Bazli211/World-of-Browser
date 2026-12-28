@@ -70,7 +70,7 @@ export function apply(state,m,binding){
   if(state&&m.r<=state.rev)return state
   const id=Number(binding.split('/').at(-2))
   check(valid(m.t)&&m.t>=(state?.tick??0)&&valid(m.a)&&m.a>=(state?.ack??0)&&(m.d===null||valid(m.d)&&m.d<=m.t))
-  const standard=binding.startsWith('wob-coop-6/')
+  const strict=binding.startsWith('wob-coop-7/'),standard=strict||binding.startsWith('wob-coop-6/')
   let v=m.v
   if(m.base!==null){
     check(state&&state.binding===binding&&state.rev===m.base&&m.r===m.base+1)
@@ -90,6 +90,12 @@ export function apply(state,m,binding){
         else v[k][key]=value
       }
     }
+  }
+  check(strict===!!v.magic&&strict===!!v.self.soul)
+  if(strict){
+    const {marks,tells,clock}=v.magic
+    check(valid(clock)&&marks.length<=32&&tells.length<=60&&valid(v.self.soul.channel)&&v.self.soul.channel<=100)
+    for(const q of [...marks,...tells])check(visible(v.area,v.entities['h'+id],q)&&valid(q.owner))
   }
   validate(v,id,m.t,standard)
   check(summary(v)===m.h&&(!state||v.ctx>state.view.ctx||v.ctx===state.view.ctx&&json(v.area)===json(state.view.area)))

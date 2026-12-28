@@ -19,6 +19,7 @@ export function terrain(r,p){
   return Object.freeze({v:stamp(cells),cells})
 }
 const point=({x,y})=>({x,y})
+import {options,canStudy} from '../../src/runes.ts'
 export function project(room,s){
   const w=room.w,h=w.heroes[s.id-1],d=duelFor(w,h)
   const entities={},pages={},self=structuredClone({
@@ -29,6 +30,19 @@ export function project(room,s){
   })
   if(room.standard)self.path=h.path||''
   const view={ctx:s.ctx,entities,pages,self,crowns:[...w.crowns]}
+  if(w.progression){
+    const z=d??region(w,h),near=q=>!!d||visible(z,h,q)
+    self.soul=structuredClone(h.soul)
+    self.race=h.race
+    self.learn=d?[]:options(h).filter(n=>canStudy(h,n)).map(n=>n.id)
+    view.magic={clock:d?d.age:z.clock,
+      marks:z.residue.filter(near).map(m=>({...point(m),owner:m.owner,id:m.id,kind:m.kind,end:m.end,pulse:m.pulse})),
+      tells:w.heroes.flatMap(a=>{
+        const p=a.soul.pending
+        if(!p||(duelFor(w,a)??region(w,a))!==z)return []
+        return p.cells.filter(near).map(q=>({...point(q),owner:a.id,due:p.due}))
+      })}
+  }
   if(room.standard)view.nav=s.nav??null
   if(d){
     view.area={id:'arena/'+d.faction,name:'Crown trial',width:ring.width,height:ring.height,arena:true}

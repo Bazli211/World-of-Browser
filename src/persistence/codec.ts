@@ -12,6 +12,8 @@ import { validateGenerated } from './validate.ts'
 import { validateIntent } from './intent.ts'
 import { validateSimulation } from './simulation.ts'
 
+import {policy} from '../runes.ts'
+import {catalogue,projection} from './souls.ts'
 export const FILE_LIMIT=9000000
 const utf8=new TextEncoder()
 export const lengthOf=(s:string)=>utf8.encode(s).byteLength
@@ -77,7 +79,9 @@ export async function encode(w:World):Promise<string>{
   ensure(maps.some(m=>m.kind==='generated'),'Use the Classic save path for authored worlds')
   const regions=w.regions.map(({roadblocks,...body})=>body)
   const {worldId,tick,skillVersion}=w
-  const bodies=[JSON.stringify({...w,regions}),JSON.stringify(maps),...pieces]
+  const strict=!!w.progression
+  if(strict)projection(w)
+  const bodies=[JSON.stringify({...w,v:strict?5:4,regions}),JSON.stringify(maps),...pieces]
   const sizes=measure(bodies)
   const old=captured.get(w)
   const hashes=bodies.map((body,i)=>old?.[i]?.body===body?old[i]:{body,hash:digest(body)})
@@ -87,6 +91,7 @@ export async function encode(w:World):Promise<string>{
   // Cache only completed hashes. Transient crypto failures must be retryable.
   if(captured.get(w)===old)captured.set(w,hashes)
   const manifest={format:'wob-generated-1',version:1,worldId,tick,ruleset:rules(w.regions),schemas:{...schemas,skills:skillVersion},files}
+  if(strict)Object.assign(manifest,{format:'wob-generated-2',version:2,schemas:{...manifest.schemas,simulation:5},progression:policy,catalogue})
   const raw=JSON.stringify({manifest,checksum:await digest(JSON.stringify(manifest)),bodies})
   ensure(lengthOf(raw)<=FILE_LIMIT)
   return raw
@@ -111,6 +116,11 @@ function parse(s:string){
 // must never misclassify a future, extended inventory as a damaged v1 slot.
 export function recognize(m:any){
   if(!m||typeof m!=='object')throw Error('Missing manifest')
+  if(m.format==='wob-generated-2'){
+    supported(m.version===2&&same(m.progression,policy)&&m.catalogue===catalogue&&
+      same(m.schemas,{...schemas,simulation:5,skills:skillVersion})&&['Classic',encounterRules].includes(m.ruleset),'Unsupported Runescript revision')
+    return false
+  }
   const predecessor=m.format==='wob-generated-synthetic-0'&&m.version===0
   supported((predecessor||m.format==='wob-generated-1'&&m.version===1)&&(m.ruleset==='Classic'||!predecessor&&m.ruleset===encounterRules),'Unsupported generated save version or ruleset')
   supported([3,4].includes(m.schemas?.simulation)&&same(m.schemas,{...schemas,simulation:m.schemas.simulation,skills:skillVersion}),'Unsupported generated save schemas')
@@ -126,7 +136,8 @@ export async function decode(raw:string,options:LoadOptions={}):Promise<World>{
   const predecessor=recognize(record?.manifest)
   only(record,'manifest checksum bodies')
   const {manifest:m,checksum,bodies}=record
-  only(m,'format version worldId tick ruleset schemas files')
+  const strict=m.version===2
+  only(m,'format version worldId tick ruleset schemas files'+(strict?' progression catalogue':''))
   const sizes=measure(bodies)
   ensure(Array.isArray(m.files)&&m.files.length===bodies.length&&sizes.length>=2,'Incomplete checkpoint')
   ensure(checksum===await digest(JSON.stringify(m)),'Damaged manifest')
@@ -141,6 +152,8 @@ export async function decode(raw:string,options:LoadOptions={}):Promise<World>{
   ensure(Array.isArray(w.heroes)&&bounded(w.heroes.length,1,12)&&Array.isArray(w.addons)&&w.addons.length<=6&&w.addons.every(a=>Array.isArray(a.bosses)&&a.bosses.length<=4))
   ensure(m.ruleset===rules(w.regions),'Creature ranges do not match the ruleset')
   ensure(w.v===m.schemas.simulation,'Simulation revision mismatch')
+  ensure(Object.hasOwn(w,'progression')===strict,'Progression mismatch')
+  if(strict)w.v=4
   if(predecessor)fromSynthetic(w)
   convertRanks(w)
   let total=0,done=0,cursor=2
@@ -183,8 +196,9 @@ export async function decode(raw:string,options:LoadOptions={}):Promise<World>{
     }
     stage.commit()
   }
-  validateGenerated(w)
-  validateSimulation(w)
+  const common=strict?projection(w):w
+  validateGenerated(common)
+  validateSimulation(common)
   for(const [i,plan] of plans.entries())if(plan?.parts.length){
     const r=w.regions[i]
     const closed=restoreChanges(w,r,plan.terrain,plan.parts)
