@@ -1,5 +1,7 @@
 // One deterministic 100 ms tick. Positions belong to exactly one local grid.
 import {bindSoul,denyLegacy,study,replenish} from './runes.ts' // @basin
+import {forget,frost,racial as fieldOrigin} from './weave.ts' // @basin
+import {fieldStep} from './runefield.ts' // @basin
 import {steer} from './steering.ts' // @basin
 import {roam,returnSite} from './patrol.ts' // @basin
 import { data, BASE, VALE, spec, species, camp, gates, dist, live, occupant, quarry, reader, ground, reachable, landing, fixedLanding, inside, tile, open, clear, nextStep, neighbours, flood, validatePack, ensure } from './regions.ts'
@@ -227,6 +229,7 @@ export function switchHero(w:World,choice:{id:number}|{name:string,race:number,a
   if(old.trip)ground(region(w,old))?.cancelTrip?.(w,old,leave)
   old.mode=leave
   if(leave==='dormant'){
+    if(w.progression)forget(w,old) // @basin
     restPolitics(w,old.id)
     for(const r of w.regions){
       r.bolts=r.bolts.filter(b=>b.owner!==old.id)
@@ -262,6 +265,7 @@ export function trial(w:World,h:Hero) {
   const rival=w.heroes.find(a=>a.id===w.crowns[h.faction])
   const title=factionsIn(w)[h.faction].title
   if(rival){
+    if(w.progression){forget(w,h);forget(w,rival)} // @basin
     w.duels.push(challenge(h,rival))
     const msg=h.name+' challenges '+rival.name+' for the '+title+' title!'
     announce(w,msg)
@@ -498,6 +502,7 @@ function execute(w:World,r:Region,h:Hero,a:Action,fx:Effect[]){
       h.move=w.tick+2
     }
   }
+  if(w.progression)return // @basin
   if(a.slot!==undefined)technique(w,r,h,a,fx)
   if(a.burst&&h.burst<=w.tick){
     const hits=candidates(r,h,3).filter(b=>line(r,h,b).length)
@@ -543,6 +548,7 @@ function damage(w:World,r:Region,b:Beast,h:Hero,n:number,fx:Effect[]){
   }
 }
 function impact(w:World,r:Region,b:Beast,h:Hero,fx:Effect[],burst=false,origin:XY=h,extra=0){
+  if(w.progression){h.mastery++;damage(w,r,b,h,12+Math.min(12,h.power*3)+h.reinforcement*2+(h.path==='fury'?5:0)+fieldOrigin(h,dist(origin,b),false),fx);return} // @basin
   h.mastery++
   const effect=affinityOf(w,h).reaction
   const technique=equipped(w,h)
@@ -623,6 +629,7 @@ function monster(w:World,r:Region,b:Beast,fx:Effect[],actors:Hero[]) {
     b.strike=r.clock+11
     fx.push({x:victim.x,y:victim.y,label:'−'+n,kind:'wound',tint:'#ff8372'})
     if(victim.hp<=0) {
+      if(w.progression)forget(w,victim) // @basin
       victim.falls++;victim.hp=maxHP(victim)
       const home=camp(r,victim.homeCamp)
       if(ground(r))ensure(fixedLanding(r,home))
@@ -700,6 +707,7 @@ function advance(w:World,input:Action,guests:Map<number,Action>):Effect[]{
     r.clock++
     if(r.fields.length)r.fields=r.fields.filter(f=>f.end>r.clock)
     if(r.patches.length)r.patches=r.patches.filter(p=>p.end>r.clock)
+    if(w.progression&&r.residue.length)r.residue=r.residue.filter(m=>m.end>r.clock) // @basin
     if(!actors.length&&!r.bolts.length&&!r.patches.length&&!r.fields.length){
       for(const b of r.beasts){
         if(b.spawn&&b.spawn<=r.clock)spawn(w,r,b)
@@ -707,6 +715,8 @@ function advance(w:World,input:Action,guests:Map<number,Action>):Effect[]{
       }
       continue
     }
+    if(w.progression)fieldStep(w,r,actors,lead,guests,input,fx,duelFor,brain,steer,execute,damage,line) // @basin
+    else // @basin
     for(const h of actors){
       if(duelFor(w,h))continue
       const action=guests.get(h.id)??(h.mode==='auto'?brain(w,r,h):input)
@@ -726,6 +736,7 @@ function advance(w:World,input:Action,guests:Map<number,Action>):Effect[]{
       bolt.path.shift()
       return !b&&bolt.path.length>0
     })
+    if(w.progression&&r.residue.length)for(const b of r.beasts)if(!b.spawn)frost(r,b) // @basin
     for(const b of r.beasts)monster(w,r,b,fx,actors)
   }
   if(w.duels.length){
@@ -736,6 +747,7 @@ function advance(w:World,input:Action,guests:Map<number,Action>):Effect[]{
       const id=fight(w,d,controls)
       ;(guests as HostedInputs).arena?.(d) // @host
       // The host stores its guest as auto. The input map identifies both seats, even when idle.
+      if(id&&w.progression)for(const f of d.fighters)forget(w,w.heroes[f.id-1]) // @basin
       if(id)settle(w,d,id,controls.has(id))
       return !id
     })

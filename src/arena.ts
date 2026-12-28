@@ -1,4 +1,5 @@
 // Crown trials play on a separate grid. A fighter's original position and health stay in the world.
+import {duelRunes,arenaOrigin,expire} from './weave.ts' // @basin
 import { affinityOf, equipped } from './extensions.ts'
 import { available, bonus, incoming, reach, cast, offensive, tactic } from './skills.ts'
 import { dist, ensure } from './regions.ts'
@@ -43,6 +44,7 @@ function bot(w:World,d:Duel,a:Fighter,b:Fighter,h:Hero):Action{
 }
 function hit(w:World,d:Duel,side:number,pulse=false,extra=0){
   const a=d.fighters[side],b=d.fighters[1-side],h=w.heroes[a.id-1]
+  if(w.progression){h.mastery++;b.hp-=incoming(w,w.heroes[b.id-1],10+Math.min(4,h.power)*2+h.reinforcement+(h.path==='fury'?4:0)+arenaOrigin(h,dist(a,b)));return} // @basin
   const racial=h.race?dist(a,b)<=2:dist(a,b)>=3
   let amount=extra+bonus(w,h,'edge')*2+(pulse?16:10)+Math.min(4,h.power)*2+h.reinforcement+(racial?(h.race?2:7):0)+(h.path==='fury'?4:0)
   const element=affinityOf(w,h).reaction,technique=equipped(w,h)
@@ -64,9 +66,11 @@ function hit(w:World,d:Duel,side:number,pulse=false,extra=0){
 // Resolve both inputs before checking the result, including simultaneous hits.
 export function fight(w:World,d:Duel,inputs:Map<number,Action>){
   d.age++
+  if(w.progression){d.residue??=[];expire(d)} // @basin
   for(const [i,a] of d.fighters.entries()){
     const h=w.heroes[a.id-1],b=d.fighters[1-i]
     const cmd=inputs.get(a.id)??bot(w,d,a,b,h)
+    if(w.progression&&h.soul.pending&&(!inputs.has(a.id)||!cmd.dx&&!cmd.dy))continue // @basin
     let {dx=0,dy=0}=cmd
     if(!dx&&!dy&&cmd.goal){
       dx=Math.sign(cmd.goal.x-a.x)
@@ -79,6 +83,8 @@ export function fight(w:World,d:Duel,inputs:Map<number,Action>){
   }
   // Establish both defenses before either side deals damage.
   const actions=d.fighters.map((a,i)=>inputs.get(a.id)??bot(w,d,a,d.fighters[1-i],w.heroes[a.id-1]))
+  if(w.progression)duelRunes(w,d,actions,incoming) // @basin
+  else{ // @basin
   const strikes=actions.map((action,i)=>{
     const a=d.fighters[i],h=w.heroes[a.id-1],n=available(w,h,action.slot!)
     if(!n||offensive(n)&&dist(a,d.fighters[1-i])>reach(n))return 0
@@ -97,6 +103,7 @@ export function fight(w:World,d:Duel,inputs:Map<number,Action>){
     }
     if(cmd.burst&&a.pulse<=d.age&&n<=3){a.pulse=d.age+35;hit(w,d,side,true)}
   }
+  } // @basin
   d.shots=d.shots.filter(s=>{
     const p=s.path.shift()!
     if(dist(p,d.fighters[1-s.side])===0){hit(w,d,s.side);return false}
