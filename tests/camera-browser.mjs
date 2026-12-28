@@ -223,7 +223,11 @@ try{
   }
   const click=id=>js(`document.querySelector('[data-act="${id}"]').click()`)
   await click('resume')
+  // Keep both real rotations distinct even when the browser grants Web Locks asynchronously.
+  const settled=()=>js('navigator.locks?.request("wob.classic",()=>{})')
+  await settled()
   await js("dispatchEvent(new Event('blur'))")
+  await settled()
   await click('menu')
   await js(`document.querySelector('dialog [data-act="previous"]').click()`)
   assert.equal(await js("document.querySelector('dialog').innerText.includes('0.5.1')"),true)

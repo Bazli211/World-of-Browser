@@ -35,7 +35,7 @@ try{
         'for(const [k,v] of '+JSON.stringify(entries)+')localStorage.setItem(k,v)'})
       assert.deepEqual(new Map(await t.evaluate(read)),new Map(entries))
       // Give only the fixture writer an idle interval before normal browser shutdown.
-      await sleep(2000)
+      await sleep(5500)
     })
     let durable
     for(const restart of [false,true])await chrome(dir,async(tab,call)=>{
@@ -43,8 +43,9 @@ try{
       const {invoke,evaluate}=t
       const snapshot=async()=>new Map(await evaluate(read))
       const visible=await evaluate('document.getElementById("panel").innerText')
-      assert.equal(visible.includes('Recovered a valid save'),!legacy&&!restart)
       const first=await snapshot()
+      console.log('DISK_READ',JSON.stringify({mode,mobile,restart,keys:[...first.keys()],hashes:[...first.values()].map(sha)}))
+      assert.equal(visible.includes('Recovered a valid save'),!legacy&&!restart,visible)
       console.log('COLD_SLOTS',JSON.stringify({mobile,mode,restart,
         records:[...first].map(([name,raw])=>[name,raw.length,sha(raw)])}))
       assert.ok(await evaluate('!!document.querySelector("[data-act=resume]")'),visible)
@@ -100,6 +101,7 @@ try{
         const final=load(store(durable))
         assert(final.rev>=record.rev+31&&!final.recovered)
         for(const key of slots)assert.deepEqual(decode(JSON.parse(durable.get(key)).world),record.w)
+        await sleep(5500)
         console.log('CLOSED_SLOTS',JSON.stringify({mobile,mode,rev:final.rev,rank:final.w.heroes[0].reinforcement}))
       }
     })

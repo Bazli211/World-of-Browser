@@ -151,7 +151,8 @@ async function check(url,mobile,side,mode){
       console.log('PAGES',q({id,...await a.evaluate('({writes,focusLog,grants})')}))
       await a.close();await b.close()
       assert.deepEqual(await snapshot(setupTab),durable)
-      await sleep(650)
+      // Allow a normal idle writeback interval before closing the profile.
+      await sleep(5500)
       await setupTab.close()
     }catch(e){
       console.error(id,await a.evaluate('({writes,focusLog,grants,text:document.body.innerText.slice(-600)})'))
