@@ -20,6 +20,7 @@ import type {Notes} from './discovery.ts'
 import type {Trip} from './expeditions.ts'
 import type { XY, RegionMap, Pack } from './regions.ts'
 
+import {homeWorkshop,reinforce} from './reinforcement.ts'
 export const HZ=10
 export const MAX=8
 const {factions,elements}=data
@@ -29,7 +30,7 @@ export type Hero=XY & {
   level:number, xp:number, kills:number, points:number, power:number, guard:number, hp:number,
   move:number, cooldown:number, burst:number, trial:number, wins:number, falls:number, face:number,
   notes?:Notes,trip?:Trip,build:Build,homeCamp:number,skill:string,life:Life,regionId:string, exploration:Exploration, persona:string, journey:string, nextTrip:number, visits:number,
-  mastery:number, path:string, ore:number, gold:number, potions:number, blade:number, renown:number,
+  mastery:number, path:string, ore:number, gold:number, potions:number, reinforcement:number, renown:number,
   contract:null|{place:string,progress:number}, memories:string[]
 }
 export type Beast=XY & {boss?:string,assist?:{id:number,until:number},id:number,kind:number,hp:number,move:number,strike:number,spawn:number,rooted:number,chilled:number,burned:number,source:number}
@@ -41,7 +42,7 @@ export type Region=RegionMap & {
   influence:number[],controller:number
 }
 export type World={
-  v:3,civ:Civ,skillVersion:number,worldId:string,pack:string,seed:number,tick:number,regions:Region[],heroes:Hero[],
+  v:4,civ:Civ,skillVersion:number,worldId:string,pack:string,seed:number,tick:number,regions:Region[],heroes:Hero[],
   addons:Addon[],content:string[],duels:Duel[],crowns:number[],news:{time:number,msg:string}[],pactUntil:number
 }
 export type Action={slot?:number,dx?:number,dy?:number,attack?:boolean,burst?:boolean,goal?:XY,prey?:number,travel?:string}
@@ -52,7 +53,7 @@ export const maxHP=(h:Hero)=>90+10*h.level+h.guard*20+(h.path==='ward'?35:0)
 export const needed=(h:Hero)=>32+12*h.level
 export const day=(w:World)=>dayAt(w.tick)
 export const ready=(w:World,h:Hero)=>h.mode!=='dormant'&&h.level>=3&&h.trial<=w.tick
-export const atCamp=(r:Region,h:Hero)=>dist(h,camp(r,h.homeCamp))<=1
+export const atCamp=homeWorkshop
 export const validName=(s:string)=>typeof s==='string'&&/^[\p{L}\p{N}][\p{L}\p{N} '\-]{0,15}$/u.test(s)&&s===s.trim()
 export const announce=(w:World,msg:string)=>{
   w.news.unshift({time:w.tick,msg})
@@ -94,7 +95,7 @@ function makeVale(r:Region){
 }
 export function legacyFields(id:number){
   return {skill:'',regionId:VALE,exploration:{recent:[VALE],target:'',stays:[{id:VALE,at:0}]},persona:id===2?'Warden':id===3?'Hunter':'Explorer',journey:'',nextTrip:150+id*30,visits:0,
-    mastery:0,path:'',ore:0,gold:0,potions:0,blade:0,renown:0,contract:null,memories:[] as string[]}
+    mastery:0,path:'',ore:0,gold:0,potions:0,reinforcement:0,renown:0,contract:null,memories:[] as string[]}
 }
 function hero(home:Region,id:number,name:string,race:number,affinity:number,owned=true):Hero {
   if(ground(home))ensure(landing(home,camp(home,race)))
@@ -148,7 +149,7 @@ export function createWorld(seed:number,name:string,race:number,affinity:number,
   ensure(validName(name)&&factions[race]&&elements[affinity],'Check the character details.')
   const home=initRegion(seed>>>0,null)
   makeVale(home)
-  const w:World={v:3,civ:null as unknown as Civ,skillVersion,worldId,pack:BASE,seed:seed>>>0,tick:0,regions:[home],addons:[],content:[BASE],pactUntil:0,duels:[],
+  const w:World={v:4,civ:null as unknown as Civ,skillVersion,worldId,pack:BASE,seed:seed>>>0,tick:0,regions:[home],addons:[],content:[BASE],pactUntil:0,duels:[],
     heroes:[hero(home,1,name,race,affinity),hero(home,2,name.toLowerCase()==='liora'?'Aster':'Liora',0,1,false),hero(home,3,name.toLowerCase()==='vex'?'Nox':'Vex',1,2,false)],
     crowns:factions.map(()=>0),news:[]}
   Object.assign(w.heroes[1],{x:11,y:5})
@@ -325,8 +326,9 @@ export function command(w:World,h:Hero,cmd:string){
     for(const p of w.civ.pairs)if(p.war)p.end+=600
     record(w,'pact',h.faction,'protection',h.id)
     announce(w,h.name+' secured a day of peace. Territory is protected.')
-  }else if(!atCamp(r,h))return false
-  else if(cmd==='forge'&&h.ore>=3&&h.blade<3){h.ore-=3;h.blade++}
+  }else if(cmd==='forge')return reinforce(w,h,h.reinforcement)
+  else if(/^forge:[0-2]$/.test(cmd))return reinforce(w,h,Number(cmd[6]))
+  else if(!atCamp(r,h))return false
   else if(cmd==='sell'&&h.ore){h.ore--;h.gold+=4}
   else if(cmd==='buy'&&h.gold>=6&&h.potions<5){h.gold-=6;h.potions++}
   else return false
@@ -574,7 +576,7 @@ function impact(w:World,r:Region,b:Beast,h:Hero,fx:Effect[],burst=false,origin:X
     }
   }
   const racial=h.race===0 && dist(origin,b)>=4 || h.race===1 && dist(origin,b)<=2
-  damage(w,r,b,h,(burst?20:12)+Math.min(12,h.power*3)+combo+(racial?3:0)+h.blade*2+(h.path==='fury'?5:0),fx)
+  damage(w,r,b,h,(burst?20:12)+Math.min(12,h.power*3)+combo+(racial?3:0)+h.reinforcement*2+(h.path==='fury'?5:0),fx)
   if(rebound&&!b.spawn)move(b,rebound)
 }
 // Freeze membership at tick start, but check live region and combat status.

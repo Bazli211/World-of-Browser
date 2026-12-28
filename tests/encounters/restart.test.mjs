@@ -1,3 +1,4 @@
+import {legacy as asOld,historical} from '../forge/compare.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {modules} from './stops.mjs'
@@ -9,7 +10,7 @@ const e=await modules()
 for(const source of ['east-11','paused-65']){
   test('Resume the original '+source+' snapshot on both halves of a mixed walk',async()=>{
     const raw=sample(source),a=await e.decode(raw),h=e.player(a),r=a.regions[1],gate=a.regions[0].id
-    assert.equal(await e.encode(a),raw)
+    assert.equal(historical(await e.encode(a)),raw)
     const goal=e.ground(r).sites.find(p=>p.name==='Sun Spire')
     const watch=e.trailWatch()
     let b,arrival=0,reloads=0

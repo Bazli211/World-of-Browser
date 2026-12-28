@@ -1,3 +1,4 @@
+import {legacy as asOld,historical} from '../forge/compare.mjs'
 // Linux / Node 24. Run from G.1 source, with WOB_G0 pointing to a separate dcab72c source.
 import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
@@ -31,7 +32,7 @@ try{
   for(const at of [282,1509]){
     while(w.tick<at)tick(w)
     const phase=w.heroes[3].trip.phase
-    const original=await encode(w)
+    const original=historical(await encode(w))
     if(at===282)assert.equal(sha(original),'87281b6d7e85355e4fe040babd45a866145d060b8a751b0ae2e6925088e58148')
     const restore=join(root,at+'.solo')
     await writeFile(restore,original)

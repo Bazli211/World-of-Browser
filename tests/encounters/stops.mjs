@@ -1,3 +1,4 @@
+import {legacy as asOld,historical} from '../forge/compare.mjs'
 // Run with the pinned G.2 source for the negative controls. Other tests
 // import the same input traces and exercise the current engine directly.
 import assert from 'node:assert/strict'
@@ -73,7 +74,7 @@ if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.u
     console.log('G21_STOP',seed,size,site,report)
     // Transfer the exact stopped state, including the live pursuit.
     const raw=await e.encode(w),copy=await now.decode(raw)
-    assert.equal(await now.encode(copy),raw)
+    assert.equal(historical(await now.encode(copy)),raw)
     const result=follow(now,copy,site,seed!==17)
     console.log('G21_RESCUE',seed,site,size,result)
     assert(result.home&&!result.falls&&!result.warning)

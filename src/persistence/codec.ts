@@ -3,6 +3,7 @@
 import { bounded, ensure, ground, inside, MAX_REGIONS, only, spec } from '../regions.ts'
 import type { Region, World } from '../engine.ts'
 import { landscape } from '../landscape.ts'
+import { convertRanks } from '../reinforcement.ts'
 import { fromSynthetic } from './migrate.ts'
 import { skillVersion } from '../skills.ts'
 import { surfaceBodies, restoreChanges } from './surface.ts'
@@ -36,7 +37,7 @@ const encounterRules='wob.frontier:ranges-1'
 function rules(regions:Region[]){
   return regions.some(r=>Object.hasOwn(r,'ranges'))?encounterRules:'Classic'
 }
-const schemas={simulation:3,geography:1,changes:1,politics:3,content:1}
+const schemas={simulation:4,geography:1,changes:1,politics:3,content:1}
 function describe(r:Region,p:ReturnType<typeof landscape>){
   const {id,seed,version,width,height,revision,entry,sites,habitats}=p
   ensure(r.pack&&r.id===id&&r.seed===seed&&r.width===width&&r.height===height&&r.terrain.length===0,'Map identity changed')
@@ -63,6 +64,8 @@ type FileMeta={id:string,kind:string,revision:number,bytes:number,hash:string}
 // call has its own captured packet and cannot replace an earlier manifest.
 const captured=new WeakMap<World,{body:string,hash:Promise<string>}[]>()
 export async function encode(w:World):Promise<string>{
+  ensure(w.v===4,'Expected world version 4')
+  convertRanks(w)
   const pieces:string[]=[]
   const maps=w.regions.map(r=>{
     const d=descriptor(r),parts=surfaceBodies(r)
@@ -110,7 +113,7 @@ export function recognize(m:any){
   if(!m||typeof m!=='object')throw Error('Missing manifest')
   const predecessor=m.format==='wob-generated-synthetic-0'&&m.version===0
   supported((predecessor||m.format==='wob-generated-1'&&m.version===1)&&(m.ruleset==='Classic'||!predecessor&&m.ruleset===encounterRules),'Unsupported generated save version or ruleset')
-  supported(same(m.schemas,{...schemas,skills:skillVersion}),'Unsupported generated save schemas')
+  supported([3,4].includes(m.schemas?.simulation)&&same(m.schemas,{...schemas,simulation:m.schemas.simulation,skills:skillVersion}),'Unsupported generated save schemas')
   if(Array.isArray(m.files))for(const f of m.files)
     if(f?.revision!==undefined)supported(f.revision===1,'Unsupported body revision '+f.revision)
   return predecessor
@@ -137,7 +140,9 @@ export async function decode(raw:string,options:LoadOptions={}):Promise<World>{
   ensure(Array.isArray(w.regions)&&bounded(w.regions.length,2,MAX_REGIONS)&&Array.isArray(maps)&&maps.length===w.regions.length)
   ensure(Array.isArray(w.heroes)&&bounded(w.heroes.length,1,12)&&Array.isArray(w.addons)&&w.addons.length<=6&&w.addons.every(a=>Array.isArray(a.bosses)&&a.bosses.length<=4))
   ensure(m.ruleset===rules(w.regions),'Creature ranges do not match the ruleset')
+  ensure(w.v===m.schemas.simulation,'Simulation revision mismatch')
   if(predecessor)fromSynthetic(w)
+  convertRanks(w)
   let total=0,done=0,cursor=2
   const plans=w.regions.map((r,i)=>{
     const d=maps[i]

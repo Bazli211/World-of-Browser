@@ -13,6 +13,7 @@ import { validateDuels } from '../arena.ts'
 import type { World, Region } from '../engine.ts'
 import type { XY } from '../regions.ts'
 
+import {convertRanks} from '../reinforcement.ts'
 const uint=(n:number,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=0&&n<=max
 function checkRegion(w:World,r:Region,i:number){
   const d=spec(r)
@@ -63,7 +64,7 @@ export function validateWorld(w:World,geography:(r:Region,i:number)=>void){
     ensure(Array.isArray(stays)&&stays.length<=recent.length&&new Set(stays.map(s=>s.id)).size===stays.length)
     ensure(stays.every(s=>recent.includes(s.id)&&uint(s.at,w.tick)))
     ensure([h.points,h.power,h.guard,h.level,h.hp,h.kills,h.falls,h.trial,h.xp,h.move,h.cooldown,h.burst,h.wins,h.visits,h.nextTrip,h.ore,h.gold,h.potions,h.renown,h.mastery].every(n=>uint(n)))
-    ensure(h.hp>0&&h.hp<=maxHP(h)&&h.level>=1&&h.level<=1e7&&h.xp<needed(h)&&[1,-1].includes(h.face)&&h.power<=4&&uint(h.blade,3)&&uint(h.potions,5))
+    ensure(h.hp>0&&h.hp<=maxHP(h)&&h.level>=1&&h.level<=1e7&&h.xp<needed(h)&&[1,-1].includes(h.face)&&h.power<=4&&uint(h.reinforcement,3)&&uint(h.potions,5))
     validateBuild(w,h)
     ensure(Array.isArray(h.memories)&&h.memories.length<=6&&h.memories.every(s=>typeof s==='string'&&s.length<=200))
     ensure(h.contract===null||w.regions.some(a=>a.id===h.contract!.place)&&uint(h.contract.progress,2))

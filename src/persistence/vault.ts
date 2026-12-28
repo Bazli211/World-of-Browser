@@ -10,7 +10,7 @@ type Options=Parameters<typeof decode>[1]
 type Hook=(phase:string,id:string)=>void|Promise<void>
 type Receipt={tick:number,serial:number,writes:number,cleanupPending:boolean,source:string}
 type RecordFile={hash:string}
-type Packet={manifest:{worldId:string,tick:number,files:RecordFile[]},checksum:string,bodies:string[]}
+type Packet={manifest:{schemas:{simulation:number},version:number,worldId:string,tick:number,files:RecordFile[]},checksum:string,bodies:string[]}
 type Root=Omit<Packet,'bodies'>&{schema:number,id:string,serial:number,slot:number,refs:string[],hash:string}
 type Fence={head:string|undefined,high:number,root?:Root,raw?:string,staging?:string}
 const json=JSON.stringify
@@ -177,7 +177,8 @@ export class Vault {
       try{
         const world=await decode(raw,{...options,progress:observe})
         const source=root===state.root?state.source:'fallback'
-        const view={id,world,raw,tick:world.tick,serial:root.serial,source}
+        const upgrade=root.manifest.schemas.simulation===3||root.manifest.version===0
+        const view={id,world,raw:upgrade?await encode(world):raw,tick:world.tick,serial:root.serial,source,upgrade}
         return {view,state:{...state,root,raw},rows}
       }catch(error){
         // A semantically invalid, correctly checksummed candidate can still
@@ -219,6 +220,7 @@ export class Vault {
     check(this.writable,'Storage read only')
     const token=uuid(),prior=await this.db.run('@',false,m=>m.get('@intent'))
     const {state,rows,view}=await this.load(id,options)
+    check(!view.upgrade,'Upgrade into a new copy')
     const epoch=uuid(),head=json({id,epoch,serial:state.high,hash:state.root.hash})
     const selected=await this.select(id,token,m=>{
       options?.signal?.throwIfAborted()
@@ -232,7 +234,8 @@ export class Vault {
 
   async preview(raw:string,options?:Options){
     const world=await decode(raw,options)
-    const canonical=JSON.parse(raw).manifest?.version===0?await encode(world):raw
+    const m=JSON.parse(raw).manifest
+    const canonical=m.version===0||m.schemas.simulation===3?await encode(world):raw
     let used=false
     return {world,worldId:world.worldId,tick:world.tick,confirm:async()=>{
       check(this.writable,'Storage read only')

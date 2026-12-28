@@ -1,3 +1,4 @@
+import {legacy as asOld,historical} from '../forge/compare.mjs'
 // Run only against the frozen pre-repair engine. The live candidate must
 // pass separate positive tests, even if the old failure is reproducible.
 import test from 'node:test'
@@ -8,7 +9,7 @@ import {arden,fixture,cross,prior} from './handoff.mjs'
 const {openVault}=await prior()
 
 test('G.1-A dcab72c lost the guest crossing at its first scheduled save',async t=>{
-  const raw=await arden(),{dir,options,root}=await fixture(t,raw)
+  const raw=historical(await arden()),{dir,options,root}=await fixture(t,raw)
   let v=await openVault(dir,options)
   try{
     const {w}=v.room

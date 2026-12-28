@@ -20,6 +20,8 @@ jobs:
           persist-credentials: false
       - name: Generate genuine pre-upgrade controls and capture purchases
         run: |
+          (cd .accepted && node build.mjs && node tools/standard.mjs)
+          node build.mjs && node tools/standard.mjs
           node tests/forge/control.mjs .accepted before
           node tests/forge/ledger.mjs .accepted > accepted.jsonl
           node tests/forge/baseline.mjs accepted.jsonl

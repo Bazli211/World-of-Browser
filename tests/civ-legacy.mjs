@@ -1,3 +1,4 @@
+import {legacy as asOld,historical} from './forge/compare.mjs'
 import {reference as old,oldStorage} from './civ-reference.mjs'
 import {decode,stagePack} from '../src/storage.ts'
 import {tick,createWorld,switchHero,install,command} from '../src/engine.ts'
@@ -17,7 +18,7 @@ for(let seed=1;seed<=16;seed++){
     old.tick(prior)
     if(seed%3===0&&i>=1600)for(const h of prior.heroes.slice(0,3))if(old.command(prior,h,'pact'))break
   }
-  const saved=oldStorage.decode(json(prior)),w=decode(json(saved)),{v,civ,...continuity}=w
+  const saved=oldStorage.decode(json(prior)),w=decode(json(saved)),{v,civ,...continuity}=asOld(w)
   assert.deepEqual({...continuity,v:2},saved)
   assert.ok(v===3&&civ.log.length===0&&civ.day===Math.floor(prior.tick/600))
   assert.throws(()=>oldStorage.decode(json(w)))
@@ -52,7 +53,7 @@ for(let seed=1;seed<=16;seed++){
     if(j%3000===0)world=decode(json(world))
   }
   for(const key of seen)metrics[key]++
-  assert.deepEqual(world.heroes[3],prior.heroes[3]);metrics.dormant++
+  assert.deepEqual(asOld(world).heroes[3],prior.heroes[3]);metrics.dormant++
   for(let i=0;i<241&&!switchHero(world,{id:1},'auto');i++)tick(world)
   assert.equal(world.heroes[0].mode,'active')
   assert.deepEqual(decode(json(world)),world)

@@ -68,7 +68,7 @@ test('real regional kills drive hunting, trade, forge, mastery, control and truc
   for(let i=0;i<3;i++)slay()
   assert.equal(h.ore,3)
   assert.equal(h.renown,2);assert.equal(r.controller,0)
-  assert.ok(command(w,h,'forge'));assert.equal(h.blade,1)
+  assert.ok(command(w,h,'forge'));assert.equal(h.reinforcement,1)
   assert.ok(command(w,h,'buy'))
   assert.equal(command(w,h,'drink'),false)
   h.hp-=30

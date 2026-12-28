@@ -12,8 +12,10 @@ import { validateDuels } from './arena.ts'
 import type { World, Region } from './engine.ts'
 import type { XY } from './regions.ts'
 
+import {convertRanks} from './reinforcement.ts'
 // RC1 shared the old pair with 0.5.1. Leave it read-only, including mixed pairs.
-export const slots=['wob.world.v3.civ3.a','wob.world.v3.civ3.b']
+export const slots=['wob.world.v4.a','wob.world.v4.b']
+export const paidSlots=['wob.world.v3.civ3.a','wob.world.v3.civ3.b']
 export const priorSlots=['wob.world.v3.a','wob.world.v3.b']
 export const rollbackKey='wob.world.before-civ3'
 export const oldSlots=['wob.world.v2.a','wob.world.v2.b']
@@ -67,9 +69,13 @@ function checkRegion(w:World,r:Region,i:number){
 export function decode(raw:string):World{
   ensure(typeof raw==='string'&&raw.length<=SAVE_LIMIT)
   const parsed=JSON.parse(raw)
+  if(parsed.v>4)throw new DOMException('Newer world version. Keep the original.','NotSupportedError')
   const old=parsed.v===1||parsed.v===2
-  ensure(old?!Object.hasOwn(parsed,'civ'):parsed.v===3&&parsed.civ&&parsed.skillVersion===skillVersion)
-  const w:World=parsed.v===1?{...migrate(parsed),v:3,civ:undefined as any}:parsed
+  ensure(old?!Object.hasOwn(parsed,'civ'):(parsed.v===3||parsed.v===4)&&parsed.civ&&parsed.skillVersion===skillVersion)
+  if(parsed.v===1)ensure(parsed.heroes.every((h:any)=>!Object.hasOwn(h,'blade')&&!Object.hasOwn(h,'reinforcement')))
+  if(parsed.v===2)parsed.v=3
+  const w:World=parsed.v===1?{...migrate(parsed),v:4}:parsed
+  convertRanks(w)
   ensure(w.pack===BASE&&uint(w.tick,1e12)&&uint(w.seed,4294967295)&&uint(w.pactUntil,w.tick+600))
   ensure(typeof w.worldId==='string'&&/^[a-zA-Z0-9-]{1,64}$/.test(w.worldId))
   ensure(Array.isArray(w.regions)&&w.regions.length>=1&&w.regions.length<=MAX_REGIONS)
@@ -109,7 +115,7 @@ export function decode(raw:string):World{
     ensure(stays.every(s=>recent.includes(s.id)&&uint(s.at,w.tick)))
     ensure(target===''?h.journey==='':target!==h.regionId&&routes(w,h.regionId).get(target)?.first===h.journey)
     ensure([h.points,h.power,h.guard,h.level,h.hp,h.kills,h.falls,h.trial,h.xp,h.move,h.cooldown,h.burst,h.wins,h.visits,h.nextTrip,h.ore,h.gold,h.potions,h.renown,h.mastery].every(n=>uint(n)))
-    ensure(h.hp>0&&h.hp<=maxHP(h)&&h.level>=1&&h.level<=1e7&&h.xp<needed(h)&&[1,-1].includes(h.face)&&h.power<=4&&uint(h.blade,3)&&uint(h.potions,5))
+    ensure(h.hp>0&&h.hp<=maxHP(h)&&h.level>=1&&h.level<=1e7&&h.xp<needed(h)&&[1,-1].includes(h.face)&&h.power<=4&&uint(h.reinforcement,3)&&uint(h.potions,5))
     validateBuild(w,h)
     ensure(Array.isArray(h.memories)&&h.memories.length<=6&&h.memories.every(s=>typeof s==='string'&&s.length<=200))
     ensure(h.contract===null||w.regions.some(a=>a.id===h.contract!.place)&&uint(h.contract.progress,2))
@@ -122,7 +128,7 @@ export function decode(raw:string):World{
   if(!Object.hasOwn(w,'duels'))w.duels=[] // initial F01 worlds
   validateDuels(w)
   ensure(Array.isArray(w.news)&&w.news.length<=80&&w.news.every(n=>uint(n.time,w.tick)&&typeof n.msg==='string'&&n.msg.length<=200))
-  if(old){w.v=3;initialize(w)}
+  if(old)initialize(w)
   validateCiv(w)
   // Old v3 saves can contain expired contributions from a dormant hero.
   for(const h of w.heroes)if(h.mode==='dormant')restPolitics(w,h.id)
@@ -153,7 +159,7 @@ function latest(store:Store,keys:string[],onError=()=>{},mode:'load'|'write'|'pr
       const w=decode(world)
       if(mode==='previous'&&!upgrading(world))return
       return {rev,w,i,source:world as string}
-    }catch{onError()}
+    }catch(e){if((e as Error).name==='NotSupportedError')throw e;onError()}
   })
   return values.sort((a,b)=>(b?.rev||0)-(a?.rev||0))[0]
 }
@@ -161,7 +167,7 @@ export function load(store:Store){
   let recovered=false
   const warn=()=>{recovered=true}
   const current=latest(store,slots,warn)
-  const previous=current??latest(store,priorSlots,warn)
+  const previous=current??latest(store,paidSlots,warn)??latest(store,priorSlots,warn)
   const fallback=!current&&recovered
   const found=previous??latest(store,oldSlots,warn)??latest(store,legacySlots,warn)
   return found&&{...found,recovered,fallback}
@@ -170,7 +176,7 @@ export function load(store:Store){
 // a serialization of the migrated object. No recovery writes during preview.
 export function upgrading(source:string){
   const data=JSON.parse(source)
-  return data.v!==3||data.civ.v!==3
+  return data.v!==4
 }
 export function originals(store:Store){
   const result:string[]=[]
@@ -178,11 +184,14 @@ export function originals(store:Store){
     const first=store.getItem(rollbackKey)
     if(first){decode(first);if(upgrading(first))result.push(first)}
   }catch{}
-  const prior=latest(store,priorSlots,undefined,'previous')?.source
-  if(prior&&!result.includes(prior))result.push(prior)
+  for(const keys of [paidSlots,priorSlots,oldSlots,legacySlots]){
+    const prior=latest(store,keys,undefined,'previous')?.source
+    if(prior&&!result.includes(prior))result.push(prior)
+  }
   return result
 }
 export function save(store:Store,w:World,source?:string){
+  ensure(w.v===4)
   const world=JSON.stringify(w)
   decode(world)
   if(source&&upgrading(source)){

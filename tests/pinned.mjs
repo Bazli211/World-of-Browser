@@ -1,3 +1,4 @@
+import {legacy as asOld,historical} from './forge/compare.mjs'
 // Generate saves with the pinned writers, without borrowing any candidate data.
 import {release as old,releaseStorage, pin} from './civ-reference.mjs'
 import {pathToFileURL} from 'node:url'
@@ -18,7 +19,7 @@ function migrate(w){
   assert.deepEqual(decode(json(n)),n)
   for(const m of copy.civ.members){delete m.since;delete m.bid;delete m.bout}
   copy.civ.v=2
-  assert.deepEqual(copy,w)
+  assert.deepEqual(asOld(copy),w)
   assert.throws(()=>releaseStorage.decode(json(n)))
   return n
 }
@@ -56,13 +57,13 @@ for(let rank=0;rank<=3;rank++){
   const n=migrate(w)
   for(const input of [{attack:true},{burst:true},{slot:0},...Array(8).fill({})]){
     old.tick(w,input);tick(n,input)
-    assert.deepEqual(n.heroes,w.heroes);assert.deepEqual(n.regions,w.regions)
+    assert.deepEqual(asOld(n).heroes,w.heroes);assert.deepEqual(n.regions,w.regions)
   }
   assert.ok(old.switchHero(w,{name:'Mira',race:1,affinity:1},'dormant'))
   const restored=migrate(w)
   assert.ok(switchHero(restored,{id:1},'auto'));assert.ok(old.switchHero(w,{id:1},'auto'))
-  assert.equal(player(restored).blade,rank)
-  assert.deepEqual(restored.heroes,w.heroes)
+  assert.equal(player(restored).reinforcement,rank)
+  assert.deepEqual(asOld(restored).heroes,w.heroes)
   Object.assign(h,bundled.link.exit,{move:0})
   old.tick(w,{travel:bundled.region.id})
   assert.equal(h.regionId,bundled.region.id)

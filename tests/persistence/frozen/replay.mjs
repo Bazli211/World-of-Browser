@@ -1,3 +1,4 @@
+import {legacy as asOld,historical} from '../../forge/compare.mjs'
 import assert from 'node:assert/strict'
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
@@ -62,7 +63,7 @@ for(const ref of expected){
     assert.deepEqual(other,fx,'effect mismatch seed '+seed+' tick '+w.tick)
     const state=canonical(w)
     assert.ok(canonical(loaded)===state,'state mismatch seed '+seed+' tick '+w.tick)
-    digest.update(canonical(fx)+'\n'+state+'\n')
+    digest.update(canonical(fx)+'\n'+canonical(asOld(w))+'\n')
     if(w.heroes[0].regionId===p.id)entry??=w.tick
   }
   assert.equal(entry,ref.normalEntry)

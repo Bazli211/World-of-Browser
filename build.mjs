@@ -1,7 +1,7 @@
 // Bundle the closed set of local modules as a single, offline document.
 import { writeFileSync } from 'node:fs'
 import { bundle,read } from './tools/bundle.mjs'
-const names = ['regions','skills','fields','civ','extensions','history','arena','exploration','engine','storage','art','pets','camera','world','skillview','chronicle','app']
+const names = ['regions','skills','fields','civ','extensions','history','arena','exploration','reinforcement','engine','storage','art','pets','camera','world','skillview','chronicle','app']
 const js = bundle(names)
 const html = '<!-- Built with node build.mjs. Edit src/ and content/. -->\n' +
   read('src/shell.html').replace('/*STYLE*/', () => read('src/game.css'))

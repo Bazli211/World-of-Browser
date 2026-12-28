@@ -1,3 +1,4 @@
+import {legacy as asOld,historical} from '../forge/compare.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -10,7 +11,7 @@ import {decode as classic} from '../../src/storage.ts'
 
 test('E1 frozen v1 fixture and independently reconstructed mixed regions',async()=>{
   const frozen=readFileSync('tests/persistence/frozen/basin-v1.json','utf8')
-  assert.equal(await encode(await decode(frozen)),frozen)
+  assert.equal(historical(await encode(await decode(frozen))),frozen)
   assert.throws(()=>classic(frozen))
   for(const [seed,width,height] of [[0,128,128],[4294967295,173,193],[21,1000,1000]]){
     const {w,p,r}=basin(seed,width,height)

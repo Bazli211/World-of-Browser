@@ -52,6 +52,7 @@ export function campbook(status:(s:string)=>void){
     const h=player(view.world)
     const info=h.name+' · Lv. '+h.level+' · Seed '+view.world.seed+' · Tick '+view.tick
     const warning=view.source==='fallback'?'Recovered an older checkpoint. Export a backup. ':''
+    if(view.upgrade)return activate(view.raw,true)
     if(!db.writable){
       if(!confirm(warning+info+' — Storage full. Open in memory and export changes?'))return
       writer=undefined;failed=false

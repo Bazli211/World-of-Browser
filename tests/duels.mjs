@@ -11,7 +11,7 @@ const builds=[
 ]
 function train(w,h,i){
   const {path,active,trait}=builds[i],run=c=>assert.ok(command(w,h,c),c)
-  Object.assign(h,{level:24,points:23,blade:3,mastery:80})
+  Object.assign(h,{level:24,points:23,reinforcement:3,mastery:80})
   run(path)
   for(const key of ['wave',active.includes('lance')?'lance':'block',trait,...active]){
     const id='wob.base:'+key

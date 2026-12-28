@@ -1,3 +1,4 @@
+import {legacy as asOld,historical} from '../forge/compare.mjs'
 // A second check in addition to tests/reach/replay.mjs. Here the first
 // branch is generated Basin, both seats receive explicit inputs, and every
 // reload rebuilds a detached generated world from the portable file.
@@ -69,7 +70,7 @@ test('E6 both seats and all ordered effects agree for 19,200 generated steps and
         assert.notEqual(restored.regions[1][reader],source)
         assert.equal(JSON.stringify(restored)===raw,true,'reload at seed '+seed+' step '+t)
         reloads++
-        hash.update(raw)
+        hash.update(JSON.stringify(asOld(control)))
       }
     }
     assert.equal(entered.size,2)

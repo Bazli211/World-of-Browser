@@ -1,3 +1,4 @@
+import {legacy as asOld,historical} from '../forge/compare.mjs'
 // Recreate the reviewed portable save using only normal solo ticks.
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
@@ -21,7 +22,7 @@ export async function arden(){
   while(w.tick<282)tick(w)
   assert.equal(w.heroes[3].trip.phase,'out')
   const raw=await encode(w)
-  assert.equal(createHash('sha256').update(raw).digest('hex'),'87281b6d7e85355e4fe040babd45a866145d060b8a751b0ae2e6925088e58148')
+  assert.equal(createHash('sha256').update(historical(raw)).digest('hex'),'87281b6d7e85355e4fe040babd45a866145d060b8a751b0ae2e6925088e58148')
   return raw
 }
 export async function fixture(t,raw){

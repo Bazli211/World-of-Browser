@@ -1,3 +1,4 @@
+import {legacy as asOld,historical} from '../forge/compare.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {modules,fresh,follow} from './stops.mjs'
@@ -10,7 +11,7 @@ const e=await modules()
 for(const c of cases)test('Uninterrupted small return, including a cold start before the old warning '+c.seed,async()=>{
   const w=fresh(e,c.seed,128)
   const {before,result}=await walk(e,w,true,c.tick-36)
-  assert.equal(digest(before),c.before)
+  assert.equal(digest(historical(before)),c.before)
   assert.equal(result.arrival,345)
   assert(result.home&&!result.falls&&!result.warning)
   const cold=await walk(e,await e.decode(before))

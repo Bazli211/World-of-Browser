@@ -1,3 +1,4 @@
+import {legacy as asOld,historical} from '../forge/compare.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
@@ -9,7 +10,7 @@ import {switchHero,tick} from '../../src/engine.ts'
 import {client} from '../large/client.mjs'
 
 const old=await prior()
-const raw=await arden()
+const raw=historical(await arden())
 const slot=(dir,n)=>readFile(join(dir,'generation-'+n+'.json'),'utf8')
 const cancellations=w=>w.news.filter(e=>e.msg.includes('Arden abandoned the expedition (reclaimed)')).length
 

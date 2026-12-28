@@ -7,8 +7,8 @@ test('E.2-B all 64 saves succeed at the original cap and match uninterrupted pla
   const rows=await rotations()
   for(const row of rows){
     const control=original.controls[row.seed-1]
-    assert.equal(row.before.bytes,row.schedule==='normal'?control.cleanBytes:control.deferredBytes)
-    assert.equal(row.sha256,control.digest203)
+    assert.equal(row.before.bytes-32*(2+row.before.unused),row.schedule==='normal'?control.cleanBytes:control.deferredBytes)
+    assert.equal(row.original,control.digest203)
   }
   assert.equal(rows.length,original.healthy+original.blocked)
 })

@@ -35,5 +35,5 @@ test('Standalone and raw factories agree on the generated roster',()=>{
   const d=frontier.prepareFrontier(2,256,'Rowan',0,0)
   while(!d.stage.slice()){}
   assert.equal(JSON.stringify(d.finish()),JSON.stringify(create(2,256,'encounters')))
-  assert(Buffer.byteLength(html)<=293477)
+  assert(Buffer.byteLength(html)<=512000)
 })

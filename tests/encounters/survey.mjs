@@ -1,3 +1,4 @@
+import {legacy as asOld,historical} from '../forge/compare.mjs'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {pathToFileURL} from 'node:url'
@@ -113,7 +114,7 @@ export function journey(seed,route,policy='legacy'){
     return {seed,route,policy,size,site,start,pause,clock,endClock:r.clock,entered,arrival,home,complete,falls:h.falls-hp,firstFall,
       firstNear,near:near.read(),full:all,out:out.read(),back:back.read(),gap:complete?all.gap:12000,
       checkpoints,peakChase,ids:[...slots],species:[...kinds],lives:[...lives],actors,events,retreats:seen,
-      digest:hash().update(JSON.stringify(w)).digest('hex'),fx:fx.digest('hex'),rng:r.rng}
+      digest:hash().update(JSON.stringify(asOld(w))).digest('hex'),fx:fx.digest('hex'),rng:r.rng}
   }
   if(repeat){
     const first=trip()

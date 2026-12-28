@@ -44,7 +44,7 @@ function bot(w:World,d:Duel,a:Fighter,b:Fighter,h:Hero):Action{
 function hit(w:World,d:Duel,side:number,pulse=false,extra=0){
   const a=d.fighters[side],b=d.fighters[1-side],h=w.heroes[a.id-1]
   const racial=h.race?dist(a,b)<=2:dist(a,b)>=3
-  let amount=extra+bonus(w,h,'edge')*2+(pulse?16:10)+Math.min(4,h.power)*2+h.blade+(racial?(h.race?2:7):0)+(h.path==='fury'?4:0)
+  let amount=extra+bonus(w,h,'edge')*2+(pulse?16:10)+Math.min(4,h.power)*2+h.reinforcement+(racial?(h.race?2:7):0)+(h.path==='fury'?4:0)
   const element=affinityOf(w,h).reaction,technique=equipped(w,h)
   if(technique?.kind===(pulse?'burst':'strike'))amount+=technique.power
   const heal=(element==='drain'?3:0)+(technique?.kind==='mend'&&pulse?technique.power:0)

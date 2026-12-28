@@ -36,7 +36,7 @@ async function inspect(path,slot){
     /^[A-Za-z0-9_-]{24}$/.test(meta.room)&&sum===await digest(JSON.stringify(meta)+body),'Invalid room generation')
   const w=await decode(body)
   ensure(meta.world===w.worldId&&meta.tick===w.tick&&same(meta.seats,compatible(w)),'Room binding mismatch')
-  return {meta,w,slot}
+  return {meta,w,slot,legacy:JSON.parse(body).manifest.schemas.simulation===3}
 }
 async function flush(path,text,hook){
   const file=await open(path,'wx',0o600)
@@ -62,7 +62,7 @@ export async function openVault(path,{create=frontier,restore,hook=()=>{},standa
       try{valid.push(await inspect(file,i))}
       catch(e){
         if(e.code==='ENOENT')continue
-        if(e.code)throw e
+        if(e.code||e.name==='NotSupportedError')throw e
         damaged=true
       }
     }
@@ -82,6 +82,27 @@ export async function openVault(path,{create=frontier,restore,hook=()=>{},standa
     }
     // Older hosts reserved a traveller without ending the trip. Only repair
     // the verified winner, and publish at its original tick before serving.
+    if(latest?.legacy){
+      // Hold the room lock. A crash during the copy can leave only a disposable
+      // temporary file. Never replace a conflicting, already published backup.
+      const archive=join(dir,'before-v4')
+      await mkdir(archive,{recursive:true,mode:0o700})
+      for(const [i,file] of files.entries()){
+        const raw=await read(file,2*FILE_LIMIT+4096).catch(e=>{if(e.code!=='ENOENT')throw e})
+        if(!raw)continue
+        const copy=join(archive,'generation-'+i+'.json'),tmp=copy+'.tmp'
+        const prior=await readFile(copy,'utf8').catch(e=>{if(e.code!=='ENOENT')throw e})
+        if(prior===undefined){
+          await unlink(tmp).catch(e=>{if(e.code!=='ENOENT')throw e})
+          await flush(tmp,raw)
+          hook('archived')
+          await rename(tmp,copy)
+        }
+        ensure(await readFile(copy,'utf8')===raw,'Conflicting pre-upgrade room backup')
+      }
+      await directorySync(archive)
+      await directorySync(dir)
+    }
     const repair=latest&&!!w.heroes[ids[1]-1].trip
     const room=new Room(w,latest?.meta.room,standard)
     let generation=latest?.meta.generation??0,busy=null,queued=false,closed=false
@@ -122,7 +143,7 @@ export async function openVault(path,{create=frontier,restore,hook=()=>{},standa
       })()
       return busy
     }
-    if(!latest||repair)ensure(await save(),repair?'Guest expedition repair failed. Preserve this directory.':'Initial save failed. Preserve this directory.')
+    if(!latest||repair||latest.legacy)ensure(await save(),repair?'Guest expedition repair failed. Preserve this directory.':'Initial save failed. Preserve this directory.')
     return {room,save,
       step(now){
         const committed=room.step(now)

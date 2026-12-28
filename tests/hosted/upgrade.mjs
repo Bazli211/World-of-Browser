@@ -1,3 +1,4 @@
+import {legacy as asOld,historical} from '../forge/compare.mjs'
 // Open actual G.2.4 disk records, then restart while approaching or stopped.
 import {readFile,mkdtemp,rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
@@ -22,7 +23,7 @@ for(const end of [448,449]){
     const current=await openVault(dir,{standard:true})
     const {room}=current,[s]=room.seats
     assert.equal(room.id,previous.room.id)
-    assert.equal(await encode(room.w),raw)
+    assert.equal(historical(await encode(room.w)),raw)
     const a=client(room,0),b=client(room,1)
     a.poll(0);b.poll(0)
     for(let n=1;room.w.tick<end;n++){

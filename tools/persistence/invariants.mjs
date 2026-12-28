@@ -24,7 +24,7 @@ ${identity}  ensure(w.skillVersion===skillVersion)
   definitions(w)
   w.regions.forEach((r,i)=>{geography(r,i);checkRegion(w,r,i)})
   const content=pinned(w),factions=factionsIn(w),elements=elementsIn(w)
-${actors}${block('  validateDuels(w)','  if(old){w.v=3')}  validateCiv(w)
+${actors}${block('  validateDuels(w)','  if(old)initialize')}  validateCiv(w)
 }
 `
 }

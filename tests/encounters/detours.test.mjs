@@ -1,3 +1,4 @@
+import {legacy as asOld,historical} from '../forge/compare.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {modules,cases,follow,fresh,saved} from './stops.mjs'
@@ -14,7 +15,7 @@ for(const [seed,size,site] of cases.slice(0,4)){
 }
 test('Import the blocked return and resume a second time during its detour',async()=>{
   const raw=saved('return-803'),a=await e.decode(raw)
-  assert.equal(await e.encode(a),raw)
+  assert.equal(historical(await e.encode(a)),raw)
   const r=a.regions[1],gate=a.regions[0].id,h=e.player(a)
   assert.deepEqual([a.tick,h.x,h.y],[803,116,8])
   for(let i=0;i<60;i++)e.tick(a,{travel:gate,attack:true})

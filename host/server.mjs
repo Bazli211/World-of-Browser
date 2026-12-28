@@ -85,8 +85,8 @@ export function room({file,cert,key,lanTest}={}){
   const prior=file&&existsSync(file)?readFileSync(file,'utf8'):undefined
   const w=prior===undefined?initial():decode(prior)
   const original=prior===undefined?null:JSON.parse(prior)
-  let backup=original&&file&&(original.v!==w.v?file+'.pre-v'+w.v:
-    original.civ.v!==w.civ.v?file+'.pre-civ'+w.civ.v:null)
+  let backup=original&&file&&(original.v<3?file+'.pre-v3':
+    original.civ.v!==w.civ.v?file+'.pre-civ'+w.civ.v:original.v!==w.v?file+'.pre-v4':null)
   ensure(w.heroes.length>=4&&w.heroes.length<=6&&w.heroes[3].owned&&w.heroes.slice(4).every(h=>!h.owned)&&
     !w.civ.crises.some(q=>q.id===4)&&player(w).id===1&&w.heroes[3].mode==='auto'&&w.regions.length===2&&w.addons.length===0&&
     JSON.stringify(w.regions[1].pack)===JSON.stringify(bundled),'Incompatible hosted world')

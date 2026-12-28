@@ -534,7 +534,7 @@ function journal(){
     '<h3>Hunting board</h3>'+(h.contract?'<p>'+html(place!)+' · '+h.contract.progress+' of 3 creatures defeated</p>'+btn('do-abandon','Abandon hunt','link'):
       '<p>Defeat 3 creatures in '+html(spec(r).name)+' for 12 gold and 1 renown.</p>'+btn('do-contract','Accept hunt'))+
     '<h3>Camp workshop</h3><p>'+(shop?'Every second kill yields ore.':'Return to your camp to trade and forge.')+'</p>'+
-    offer('forge','Weapon · '+h.blade+'/3','3 ore · +2 damage',shop&&h.ore>=3&&h.blade<3)+
+    offer('forge','Weapon · '+h.reinforcement+'/3','3 ore · +2 damage',shop&&h.ore>=3&&h.reinforcement<3)+
     offer('sell','Sell one ore','Receive 4 gold',shop&&h.ore>0)+offer('buy','Healing tonic','6 gold · carry up to 5',shop&&h.gold>=6&&h.potions<5)+
     '<h3>Memories</h3>'+(h.memories.map(m=>'<p>'+html(m)+'</p>').join('')||'<p>Complete a hunt, travel or win a crown to record a memory.</p>'))
 }
@@ -629,7 +629,7 @@ function previous(){
   dialog('Previous version saves','<p>Download the original, then use Import save in the older game. Your current world stays here. Progress after the upgrade is separate.</p>'+
     copies.map((raw,i)=>{
       const w=decode(raw),v=JSON.parse(raw)
-      const version=v.v===3?(v.civ.v===2?'0.5.1':'0.5.0'):'legacy v'+v.v
+      const version=v.v===3?(v.civ.v===3?'0.6.0 RC1':v.civ.v===2?'0.5.1':'0.5.0'):'legacy v'+v.v
       return '<p>'+html(player(w).name)+' · World '+w.seed+' · Tick '+w.tick+'</p>'+btn('original-'+i,'Download for '+version)
     }).join(''),false)
 }

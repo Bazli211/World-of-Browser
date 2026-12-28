@@ -17,7 +17,7 @@ test('one political close per completed day, including saves on either side',()=
   run(w,599);assert.equal(w.civ.day,0);replay(w)
   tick(w);assert.equal(w.civ.day,1);replay(w)
   const {civ,v,...world}=reload(old)
-  assert.equal(v,3);assert.deepEqual(civ.log,[]);assert.equal(civ.day,Math.floor(old.tick/600))
+  assert.equal(v,4);assert.deepEqual(civ.log,[]);assert.equal(civ.day,Math.floor(old.tick/600))
   assert.deepEqual(world.crowns,old.crowns)
 })
 test('legacy recovery is explicit, bad versions and oversized migration leave all slots untouched',()=>{

@@ -77,7 +77,7 @@ export async function rotations(reference=false){
     }
     results.push({alias:'world-'+results.length,seed,schedule,before,quota:db.quota,receipt,
       result:result??'QuotaExceededError',source:view.source,tick:view.tick,serial:view.serial,
-      slot:result?0:1,sha256:await digest(view.raw),after:inventory(db,id)})
+      slot:result?0:1,sha256:await digest(view.raw),original:reference?null:await digest((await import('../forge/compare.mjs')).historical(view.raw)),after:inventory(db,id)})
   }
   assert.equal(results.filter(r=>r.tick===203).length,reference?16:64)
   return results

@@ -1443,7 +1443,7 @@ return {goal,attack:true,slot:tactic(w,h,dist(a,b)),burst:dist(a,b)<=3}
 function hit(w ,d ,side ,pulse=false,extra=0){
 const a=d.fighters[side],b=d.fighters[1-side],h=w.heroes[a.id-1]
 const racial=h.race?dist(a,b)<=2:dist(a,b)>=3
-let amount=extra+bonus(w,h,'edge')*2+(pulse?16:10)+Math.min(4,h.power)*2+h.blade+(racial?(h.race?2:7):0)+(h.path==='fury'?4:0)
+let amount=extra+bonus(w,h,'edge')*2+(pulse?16:10)+Math.min(4,h.power)*2+h.reinforcement+(racial?(h.race?2:7):0)+(h.path==='fury'?4:0)
 const element=affinityOf(w,h).reaction,technique=equipped(w,h)
 if(technique?.kind===(pulse?'burst':'strike'))amount+=technique.power
 const heal=(element==='drain'?3:0)+(technique?.kind==='mend'&&pulse?technique.power:0)
@@ -1563,6 +1563,40 @@ h.journey=memory.target?routes(w,h.regionId,h).get(memory.target)?.first??'':''
 
 return {routes,plan,arrive}
 })();
+modules.reinforcement = (() => {
+
+const {camp,dist} = modules.regions
+const {duelFor} = modules.arena
+const oreCost=3
+const rankCap=3
+const homeWorkshop=(r ,h )=>dist(h,camp(r,h.homeCamp))<=1
+function quote(w ,h ,expected=h.reinforcement){
+const rank=h.reinforcement,r=w.regions.find(a=>a.id===h.regionId)
+const reason=w.heroes[h.id-1]!==h||!r||h.mode==='dormant'?'inactive':
+!Number.isInteger(rank)||rank<0||rank>rankCap||rank!==expected?'stale':
+duelFor(w,h)?'duel':rank===rankCap?'full':!homeWorkshop(r,h)?'camp':
+!Number.isSafeInteger(h.ore)||h.ore<oreCost?'ore':''
+return {rank,cost:oreCost,reason}
+}
+function reinforce(w ,h ,expected ){
+if(expected===undefined||quote(w,h,expected).reason)return false
+h.ore-=oreCost
+h.reinforcement++
+return true
+}
+function convertRanks(w ){
+const old=w.v===3,key=old?'blade':'reinforcement'
+if(!(old||w.v===4)||!Array.isArray(w.heroes)||!w.heroes.every((h )=>
+h&&Object.hasOwn(h,key)&&!Object.hasOwn(h,old?'reinforcement':'blade')&&
+Number.isInteger(h[key])&&h[key]>=0&&h[key]<=rankCap))throw Error('Invalid reinforcement record')
+if(old){
+w.heroes=w.heroes.map((h )=>Object.fromEntries(Object.entries(h).map(([k,v])=>[k==='blade'?'reinforcement':k,v])))
+w.v=4
+}
+}
+
+return {oreCost,rankCap,homeWorkshop,quote,reinforce,convertRanks}
+})();
 modules.engine = (() => {
 
 const { data, BASE, VALE, spec, species, camp, gates, dist, live, occupant, quarry, reader, ground, reachable, landing, fixedLanding, inside, tile, open, clear, nextStep, neighbours, flood, validatePack, ensure } = modules.regions
@@ -1573,6 +1607,7 @@ const { inscribe } = modules.fields
 const { newLife, aim, sharedHunt, beginReign, endReign, battle } = modules.history
 const { plan, arrive } = modules.exploration
 const { challenge, fight, duelFor } = modules.arena
+const {homeWorkshop,reinforce} = modules.reinforcement
 const HZ=10
 const MAX=8
 const {factions,elements}=data
@@ -1582,7 +1617,7 @@ const maxHP=(h )=>90+10*h.level+h.guard*20+(h.path==='ward'?35:0)
 const needed=(h )=>32+12*h.level
 const day=(w )=>dayAt(w.tick)
 const ready=(w ,h )=>h.mode!=='dormant'&&h.level>=3&&h.trial<=w.tick
-const atCamp=(r ,h )=>dist(h,camp(r,h.homeCamp))<=1
+const atCamp=homeWorkshop
 const validName=(s )=>typeof s==='string'&&/^[\p{L}\p{N}][\p{L}\p{N} '\-]{0,15}$/u.test(s)&&s===s.trim()
 const announce=(w ,msg )=>{
 w.news.unshift({time:w.tick,msg})
@@ -1623,7 +1658,7 @@ r.terrain=r.terrain.map((row,y)=>[...row].map((v,x)=>open(r,{x,y})&&!seen[y*widt
 }
 function legacyFields(id ){
 return {skill:'',regionId:VALE,exploration:{recent:[VALE],target:'',stays:[{id:VALE,at:0}]},persona:id===2?'Warden':id===3?'Hunter':'Explorer',journey:'',nextTrip:150+id*30,visits:0,
-mastery:0,path:'',ore:0,gold:0,potions:0,blade:0,renown:0,contract:null,memories:[] }
+mastery:0,path:'',ore:0,gold:0,potions:0,reinforcement:0,renown:0,contract:null,memories:[] }
 }
 function hero(home ,id ,name ,race ,affinity ,owned=true) {
 if(ground(home))ensure(landing(home,camp(home,race)))
@@ -1675,7 +1710,7 @@ function createWorld(seed ,name ,race ,affinity ,worldId='world-'+(seed>>>0)) {
 ensure(validName(name)&&factions[race]&&elements[affinity],'Check the character details.')
 const home=initRegion(seed>>>0,null)
 makeVale(home)
-const w ={v:3,civ:null ,skillVersion,worldId,pack:BASE,seed:seed>>>0,tick:0,regions:[home],addons:[],content:[BASE],pactUntil:0,duels:[],
+const w ={v:4,civ:null ,skillVersion,worldId,pack:BASE,seed:seed>>>0,tick:0,regions:[home],addons:[],content:[BASE],pactUntil:0,duels:[],
 heroes:[hero(home,1,name,race,affinity),hero(home,2,name.toLowerCase()==='liora'?'Aster':'Liora',0,1,false),hero(home,3,name.toLowerCase()==='vex'?'Nox':'Vex',1,2,false)],
 crowns:factions.map(()=>0),news:[]}
 Object.assign(w.heroes[1],{x:11,y:5})
@@ -1852,8 +1887,9 @@ h.renown-=2;w.pactUntil=w.tick+600
 for(const p of w.civ.pairs)if(p.war)p.end+=600
 record(w,'pact',h.faction,'protection',h.id)
 announce(w,h.name+' secured a day of peace. Territory is protected.')
-}else if(!atCamp(r,h))return false
-else if(cmd==='forge'&&h.ore>=3&&h.blade<3){h.ore-=3;h.blade++}
+}else if(cmd==='forge')return reinforce(w,h,h.reinforcement)
+else if(/^forge:[0-2]$/.test(cmd))return reinforce(w,h,Number(cmd[6]))
+else if(!atCamp(r,h))return false
 else if(cmd==='sell'&&h.ore){h.ore--;h.gold+=4}
 else if(cmd==='buy'&&h.gold>=6&&h.potions<5){h.gold-=6;h.potions++}
 else return false
@@ -2092,7 +2128,7 @@ r.patches.push({x:b.x,y:b.y,end:r.clock+35,owner:b.source})
 }
 }
 const racial=h.race===0 && dist(origin,b)>=4 || h.race===1 && dist(origin,b)<=2
-damage(w,r,b,h,(burst?20:12)+Math.min(12,h.power*3)+combo+(racial?3:0)+h.blade*2+(h.path==='fury'?5:0),fx)
+damage(w,r,b,h,(burst?20:12)+Math.min(12,h.power*3)+combo+(racial?3:0)+h.reinforcement*2+(h.path==='fury'?5:0),fx)
 if(rebound&&!b.spawn)move(b,rebound)
 }
 function nearestHero(w ,r ,b ,actors ){
@@ -2243,7 +2279,9 @@ const { routes } = modules.exploration
 const { connected, data, BASE, VALE, MAX_REGIONS, open, spec, camp, species, gates, validatePack, validateTerrain, ensure } = modules.regions
 const { install, announce, MAX, maxHP, needed, validName, initRegion, legacyFields } = modules.engine
 const { validateDuels } = modules.arena
-const slots=['wob.world.v3.civ3.a','wob.world.v3.civ3.b']
+const {convertRanks} = modules.reinforcement
+const slots=['wob.world.v4.a','wob.world.v4.b']
+const paidSlots=['wob.world.v3.civ3.a','wob.world.v3.civ3.b']
 const priorSlots=['wob.world.v3.a','wob.world.v3.b']
 const rollbackKey='wob.world.before-civ3'
 const oldSlots=['wob.world.v2.a','wob.world.v2.b']
@@ -2296,9 +2334,13 @@ ensure(Array.isArray(r.patches)&&r.patches.length<=r.width*r.height&&r.patches.e
 function decode(raw ) {
 ensure(typeof raw==='string'&&raw.length<=SAVE_LIMIT)
 const parsed=JSON.parse(raw)
+if(parsed.v>4)throw new DOMException('Newer world version. Keep the original.','NotSupportedError')
 const old=parsed.v===1||parsed.v===2
-ensure(old?!Object.hasOwn(parsed,'civ'):parsed.v===3&&parsed.civ&&parsed.skillVersion===skillVersion)
-const w =parsed.v===1?{...migrate(parsed),v:3,civ:undefined }:parsed
+ensure(old?!Object.hasOwn(parsed,'civ'):(parsed.v===3||parsed.v===4)&&parsed.civ&&parsed.skillVersion===skillVersion)
+if(parsed.v===1)ensure(parsed.heroes.every((h )=>!Object.hasOwn(h,'blade')&&!Object.hasOwn(h,'reinforcement')))
+if(parsed.v===2)parsed.v=3
+const w =parsed.v===1?{...migrate(parsed),v:4}:parsed
+convertRanks(w)
 ensure(w.pack===BASE&&uint(w.tick,1e12)&&uint(w.seed,4294967295)&&uint(w.pactUntil,w.tick+600))
 ensure(typeof w.worldId==='string'&&/^[a-zA-Z0-9-]{1,64}$/.test(w.worldId))
 ensure(Array.isArray(w.regions)&&w.regions.length>=1&&w.regions.length<=MAX_REGIONS)
@@ -2337,7 +2379,7 @@ ensure(Array.isArray(stays)&&stays.length<=recent.length&&new Set(stays.map(s=>s
 ensure(stays.every(s=>recent.includes(s.id)&&uint(s.at,w.tick)))
 ensure(target===''?h.journey==='':target!==h.regionId&&routes(w,h.regionId).get(target)?.first===h.journey)
 ensure([h.points,h.power,h.guard,h.level,h.hp,h.kills,h.falls,h.trial,h.xp,h.move,h.cooldown,h.burst,h.wins,h.visits,h.nextTrip,h.ore,h.gold,h.potions,h.renown,h.mastery].every(n=>uint(n)))
-ensure(h.hp>0&&h.hp<=maxHP(h)&&h.level>=1&&h.level<=1e7&&h.xp<needed(h)&&[1,-1].includes(h.face)&&h.power<=4&&uint(h.blade,3)&&uint(h.potions,5))
+ensure(h.hp>0&&h.hp<=maxHP(h)&&h.level>=1&&h.level<=1e7&&h.xp<needed(h)&&[1,-1].includes(h.face)&&h.power<=4&&uint(h.reinforcement,3)&&uint(h.potions,5))
 validateBuild(w,h)
 ensure(Array.isArray(h.memories)&&h.memories.length<=6&&h.memories.every(s=>typeof s==='string'&&s.length<=200))
 ensure(h.contract===null||w.regions.some(a=>a.id===h.contract .place)&&uint(h.contract.progress,2))
@@ -2350,7 +2392,7 @@ ensure(!w.crowns.includes(h.id)||h.life.titles[0]?.end===null)
 if(!Object.hasOwn(w,'duels'))w.duels=[] // initial F01 worlds
 validateDuels(w)
 ensure(Array.isArray(w.news)&&w.news.length<=80&&w.news.every(n=>uint(n.time,w.tick)&&typeof n.msg==='string'&&n.msg.length<=200))
-if(old){w.v=3;initialize(w)}
+if(old)initialize(w)
 validateCiv(w)
 for(const h of w.heroes)if(h.mode==='dormant')restPolitics(w,h.id)
 const size=JSON.stringify(w).length
@@ -2377,7 +2419,7 @@ ensure(uint(rev))
 const w=decode(world)
 if(mode==='previous'&&!upgrading(world))return
 return {rev,w,i,source:world }
-}catch{onError()}
+}catch(e){if((e ).name==='NotSupportedError')throw e;onError()}
 })
 return values.sort((a,b)=>(b?.rev||0)-(a?.rev||0))[0]
 }
@@ -2385,14 +2427,14 @@ function load(store ){
 let recovered=false
 const warn=()=>{recovered=true}
 const current=latest(store,slots,warn)
-const previous=current??latest(store,priorSlots,warn)
+const previous=current??latest(store,paidSlots,warn)??latest(store,priorSlots,warn)
 const fallback=!current&&recovered
 const found=previous??latest(store,oldSlots,warn)??latest(store,legacySlots,warn)
 return found&&{...found,recovered,fallback}
 }
 function upgrading(source ){
 const data=JSON.parse(source)
-return data.v!==3||data.civ.v!==3
+return data.v!==4
 }
 function originals(store ){
 const result =[]
@@ -2400,11 +2442,14 @@ try{
 const first=store.getItem(rollbackKey)
 if(first){decode(first);if(upgrading(first))result.push(first)}
 }catch{}
-const prior=latest(store,priorSlots,undefined,'previous')?.source
+for(const keys of [paidSlots,priorSlots,oldSlots,legacySlots]){
+const prior=latest(store,keys,undefined,'previous')?.source
 if(prior&&!result.includes(prior))result.push(prior)
+}
 return result
 }
 function save(store ,w ,source ){
+ensure(w.v===4)
 const world=JSON.stringify(w)
 decode(world)
 if(source&&upgrading(source)){
@@ -2443,7 +2488,7 @@ announce(w,spec(area).name+' updated to version '+p.version+'.')
 return decode(JSON.stringify(w))
 }
 
-return {slots,priorSlots,rollbackKey,oldSlots,legacySlots,SAVE_LIMIT,decode,load,upgrading,originals,save,stagePack}
+return {slots,paidSlots,priorSlots,rollbackKey,oldSlots,legacySlots,SAVE_LIMIT,decode,load,upgrading,originals,save,stagePack}
 })();
 modules.art = (() => {
 
@@ -3560,7 +3605,7 @@ offer('drink','Healing tonic · H','Restore 60 HP',h.potions>0&&h.hp<maxHP(h))+
 '<h3>Hunting board</h3>'+(h.contract?'<p>'+html(place )+' · '+h.contract.progress+' of 3 creatures defeated</p>'+btn('do-abandon','Abandon hunt','link'):
 '<p>Defeat 3 creatures in '+html(spec(r).name)+' for 12 gold and 1 renown.</p>'+btn('do-contract','Accept hunt'))+
 '<h3>Camp workshop</h3><p>'+(shop?'Every second kill yields ore.':'Return to your camp to trade and forge.')+'</p>'+
-offer('forge','Weapon · '+h.blade+'/3','3 ore · +2 damage',shop&&h.ore>=3&&h.blade<3)+
+offer('forge','Weapon · '+h.reinforcement+'/3','3 ore · +2 damage',shop&&h.ore>=3&&h.reinforcement<3)+
 offer('sell','Sell one ore','Receive 4 gold',shop&&h.ore>0)+offer('buy','Healing tonic','6 gold · carry up to 5',shop&&h.gold>=6&&h.potions<5)+
 '<h3>Memories</h3>'+(h.memories.map(m=>'<p>'+html(m)+'</p>').join('')||'<p>Complete a hunt, travel or win a crown to record a memory.</p>'))
 }
@@ -3655,7 +3700,7 @@ function previous(){
 dialog('Previous version saves','<p>Download the original, then use Import save in the older game. Your current world stays here. Progress after the upgrade is separate.</p>'+
 copies.map((raw,i)=>{
 const w=decode(raw),v=JSON.parse(raw)
-const version=v.v===3?(v.civ.v===2?'0.5.1':'0.5.0'):'legacy v'+v.v
+const version=v.v===3?(v.civ.v===3?'0.6.0 RC1':v.civ.v===2?'0.5.1':'0.5.0'):'legacy v'+v.v
 return '<p>'+html(player(w).name)+' · World '+w.seed+' · Tick '+w.tick+'</p>'+btn('original-'+i,'Download for '+version)
 }).join(''),false)
 }

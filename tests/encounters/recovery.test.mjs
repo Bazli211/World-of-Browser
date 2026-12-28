@@ -1,3 +1,4 @@
+import {legacy as asOld,historical} from '../forge/compare.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
@@ -84,7 +85,7 @@ test('Real RC1 reader accepts old copies and refuses new default rules before pl
   const d=prepareFrontier(1,256,'Rowan',0,0)
   while(!d.stage.slice()){}
   const prior=await old.encode(d.finish()),fresh=await encode(create(1,256,'encounters'))
-  assert.equal(await encode(await decode(prior)),prior)
+  assert.equal(historical(await encode(await decode(prior))),prior)
   assert.equal(await old.encode(await old.decode(prior)),prior)
   await assert.rejects(old.decode(fresh),{name:'NotSupportedError'})
   if(process.env.G2_EXPORTS){

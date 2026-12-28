@@ -1,3 +1,4 @@
+import {legacy as asOld,historical} from './forge/compare.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createWorld,player,command,trial} from '../src/engine.ts'
@@ -13,7 +14,7 @@ const build=()=>{
 }
 test('F02 save acquires only empty skill state, no refunds or duplicate points across loads',()=>{
   const w=restore(legacy)
-  assert.deepEqual(w,{...legacy,v:3,civ:w.civ,skillVersion:1,regions:legacy.regions.map(r=>({...r,fields:[]})),heroes:legacy.heroes.map(h=>({...h,build:freshBuild()}))})
+  assert.deepEqual(asOld(w),{...legacy,v:3,civ:w.civ,skillVersion:1,regions:legacy.regions.map(r=>({...r,fields:[]})),heroes:legacy.heroes.map(h=>({...h,build:freshBuild()}))})
   assert.equal(w.crowns[0],1)
   assert.equal(w.heroes[0].skill,'wob.moonrise:tidal-bloom')
   assert.ok(command(w,w.heroes[0],'learn:wob.base:wave'))

@@ -21,3 +21,16 @@ export function reinforce(w:World,h:Hero,expected:number){
   h.reinforcement++
   return true
 }
+
+// The caller owns a detached draft. Validate every source rank first.
+// Replacing keys in order also preserves the order of all unrelated fields.
+export function convertRanks(w:any){
+  const old=w.v===3,key=old?'blade':'reinforcement'
+  if(!(old||w.v===4)||!Array.isArray(w.heroes)||!w.heroes.every((h:any)=>
+    h&&Object.hasOwn(h,key)&&!Object.hasOwn(h,old?'reinforcement':'blade')&&
+    Number.isInteger(h[key])&&h[key]>=0&&h[key]<=rankCap))throw Error('Invalid reinforcement record')
+  if(old){
+    w.heroes=w.heroes.map((h:any)=>Object.fromEntries(Object.entries(h).map(([k,v])=>[k==='blade'?'reinforcement':k,v])))
+    w.v=4
+  }
+}

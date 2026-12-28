@@ -1,3 +1,4 @@
+import {legacy as asOld,historical} from './forge/compare.mjs'
 import {test} from 'node:test'
 import {runInNewContext} from 'node:vm'
 import {createWorld,install,switchHero,trial,tick} from '../src/engine.ts'
@@ -218,7 +219,7 @@ test('idle guest is never an NPC and the hosted room admits two permanent captai
   install(w,bundled)
   switchHero(w,{name:'Mira',race:1,affinity:1},'auto')
   switchHero(w,{id:1},'auto')
-  const {civ,...old}=w
+  const {civ,...old}=asOld(w)
   const raw=JSON.stringify({...old,v:2})
   writeFileSync(file,raw)
   const g=room({file})

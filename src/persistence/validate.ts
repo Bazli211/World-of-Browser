@@ -7,12 +7,12 @@ import { validateWorld } from './invariants.ts'
 
 export function validateGenerated(w:World):void{
   only(w,'v civ skillVersion worldId pack seed tick regions addons content pactUntil duels heroes crowns news')
-  ensure(w.v===3&&w.civ.v===3&&Array.isArray(w.duels)&&Array.isArray(w.addons))
+  ensure(w.v===4&&w.civ.v===3&&Array.isArray(w.duels)&&Array.isArray(w.addons))
   ensure(Array.isArray(w.regions)&&bounded(w.regions.length,2,MAX_REGIONS)&&w.regions.some(r=>ground(r)))
   ensure(Array.isArray(w.heroes)&&w.heroes.length<=12)
   for(const h of w.heroes){
     const optional=(Object.hasOwn(h,'notes')?' notes':'')+(Object.hasOwn(h,'trip')?' trip':'')
-    only(h,'id name race homeCamp faction affinity owned mode x y level xp kills points power guard hp move cooldown burst trial wins falls face skill regionId exploration persona journey nextTrip visits mastery path ore gold potions blade renown contract memories build life'+optional)
+    only(h,'id name race homeCamp faction affinity owned mode x y level xp kills points power guard hp move cooldown burst trial wins falls face skill regionId exploration persona journey nextTrip visits mastery path ore gold potions reinforcement renown contract memories build life'+optional)
     ensure(h.life&&h.exploration&&h.build)
   }
   // Validate the authored pack chain against its small embedded layouts.

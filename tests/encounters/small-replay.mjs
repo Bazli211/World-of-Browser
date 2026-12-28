@@ -1,3 +1,4 @@
+import {legacy as asOld,historical} from '../forge/compare.mjs'
 // Run after building Standard and generating the four controls with small.mjs.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -19,7 +20,7 @@ async function resume(raw,attack){
   const w=await e.decode(raw),h=e.player(w),r=w.regions[1],travel=w.regions[0].id
   let copy=await b.decode(raw),checks=0,loads=0
   const watch=e.trailWatch(),positions=[]
-  assert.equal(await e.encode(w),raw)
+  assert.equal(historical(await e.encode(w)),raw)
   const start=w.tick
   while(h.regionId===r.id&&w.tick<1200){
     const dt=w.tick-start

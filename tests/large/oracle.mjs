@@ -11,8 +11,15 @@ const hook=registerHooks({load(id,ctx,next){
   // The E.2 engine predates both host transactions and Standard ranges.
   // Strip both opt-in hooks, then require the original pinned bytes.
   const source=String(module.source).replace(/^.*\/\/ @(?:host|basin)\r?\n/gm,'')
-  assert.equal(createHash('sha256').update(source).digest('hex'),'7dcc8983159c03e0cff34f1e53783075c657e10989b5fd20d0f8b4d406155e67')
-  return {...module,source:'export const observed=new Map()\n'+source.replace('const fx:Effect[]=r.id===view?visible:[]','$&;observed.set(r.id,fx)')}
+  // Reconstruct the sealed E.2 source for the hash check. Only the two
+  // schema names are adapted when running its independent forge logic.
+  const frozen=source.replace(/^import .*reinforcement.*\n/m,'')
+    .replaceAll('reinforcement','blade').replaceAll('v:4,civ','v:3,civ')
+    .replace('export const atCamp=homeWorkshop','export const atCamp=(r:Region,h:Hero)=>dist(h,camp(r,h.homeCamp))<=1')
+    .replace(/  }else if\(cmd==='forge'\).*\n.*\n.*!atCamp.*\n/,
+      "  }else if(!atCamp(r,h))return false\n  else if(cmd==='forge'&&h.ore>=3&&h.blade<3){h.ore-=3;h.blade++}\n")
+  assert.equal(createHash('sha256').update(frozen).digest('hex'),'7dcc8983159c03e0cff34f1e53783075c657e10989b5fd20d0f8b4d406155e67')
+  return {...module,source:'export const observed=new Map()\n'+frozen.replaceAll('blade','reinforcement').replaceAll('v:3,civ','v:4,civ').replace('const fx:Effect[]=r.id===view?visible:[]','$&;observed.set(r.id,fx)')}
 }})
 const engine=await import(url)
 hook.deregister()

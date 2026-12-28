@@ -1,3 +1,4 @@
+import {legacy as asOld,historical} from './forge/compare.mjs'
 // Exercise actual previous writers, including v0.5.0's stale daily flags and the
 // seed-10 civil arena already in progress at tick 16,200. No rewriting old history.
 import assert from 'node:assert/strict'
@@ -18,7 +19,7 @@ while(a.tick<60000&&a.heroes[0].faction===1)prior.tick(a,{})
 assert.equal(a.tick,25800)
 assert.ok(a.civ.log.some(e=>e[1]==='defect'&&e[5]===1))
 const b=convert(a),hero=structuredClone(a.heroes[0])
-assert.ok(switchHero(b,{id:1},'auto'));assert.deepEqual(b.heroes[0],{...hero,mode:'active'})
+assert.ok(switchHero(b,{id:1},'auto'));assert.deepEqual(asOld(b).heroes[0],{...hero,mode:'active'})
 
 const sleepy=prior.createWorld(2,'Rowan',0,0)
 prior.switchHero(sleepy,{name:'Mira',race:1,affinity:1},'auto')
@@ -28,7 +29,7 @@ prior.switchHero(sleepy,{id:4},'dormant')
 run(prior,sleepy,4199)
 assert.equal(sleepy.civ.members[0].beaten,1)
 const fixed=convert(sleepy)
-assert.deepEqual(fixed.heroes,sleepy.heroes)
+assert.deepEqual(asOld(fixed).heroes,sleepy.heroes)
 assert.deepEqual(fixed.civ.members[0],{...sleepy.civ.members[0],days:0,work:0,shared:0,beaten:0,since:595,bout:595,bid:true})
 assert.deepEqual(decode(json(fixed)),fixed)
 
@@ -57,7 +58,7 @@ for(const two of [false,true])for(let seed=17;seed<=24;seed++){
   const next=convert(w),copy=decode(json(next))
   const pre=structuredClone(next)
   for(const m of pre.civ.members){delete m.since;delete m.bout;delete m.bid}
-  assert.deepEqual(pre,{...w,civ:{...w.civ,v:3,archive:[]}})
+  assert.deepEqual(asOld(pre),{...w,civ:{...w.civ,v:3,archive:[]}})
   for(let i=0;i<1200;i++){tick(next,{});tick(copy,{})}
   assert.deepEqual(next,copy)
   restored++
