@@ -1,0 +1,254 @@
+// Exercise the committed standalone page in disposable, shared Chrome profiles.
+import {createServer} from 'node:http'
+import {mkdtemp,rm,readFile,writeFile,mkdir} from 'node:fs/promises'
+import {join,resolve} from 'node:path'
+import {pathToFileURL} from 'node:url'
+import {tmpdir} from 'node:os'
+import {once} from 'node:events'
+import assert from 'node:assert/strict'
+import {setTimeout as sleep} from 'node:timers/promises'
+import {chrome} from '../large/chrome.mjs'
+import {slots,load,decode} from '../../src/storage.ts'
+import {packet,store,paid} from '../integrity/examples.mjs'
+import {sha} from '../forge/control.mjs'
+
+const root=await mkdtemp(join(tmpdir(),'wob-pages-')),html=await readFile('index.html')
+const file=pathToFileURL(resolve('index.html')).href
+const http=createServer((req,res)=>{res.setHeader('Content-Type','text/html');res.end(html)})
+http.listen(0,'127.0.0.1');await once(http,'listening')
+const loop='http://127.0.0.1:'+http.address().port+'/'
+const example=JSON.parse(await paid('.',2))
+example.heroes[0].ore=8
+const before=JSON.stringify(example),replacement=await paid('.',0)
+const q=JSON.stringify
+// Controlled animation clock, observable real localStorage calls and native lock grants.
+// Downloads are captured at the Blob boundary. integrity/browser also checks files on disk.
+function setup(){
+  let t=0
+  Object.defineProperty(performance,'now',{value:()=>t})
+  window.requestAnimationFrame=f=>{window.nextFrame=f;return 1}
+  window.step=n=>{while(n--)nextFrame(t+=100)}
+  window.blobs=[]
+  const url=URL.createObjectURL.bind(URL)
+  URL.createObjectURL=b=>{blobs.push(b);return url(b)}
+  HTMLAnchorElement.prototype.click=function(){}
+  window.writes=[];window.grants=[];window.focusLog=[]
+  for(const event of ['visibilitychange','blur','pageshow','pagehide'])addEventListener(event,e=>focusLog.push([event,document.visibilityState,e.persisted]),true)
+  const set=Storage.prototype.setItem
+  Storage.prototype.setItem=function(k,v){
+    const value=set.call(this,k,v)
+    if(k.startsWith('wob.world.v4'))writes.push([k,JSON.parse(v).rev])
+    return value
+  }
+  const request=navigator.locks?.request.bind(navigator.locks)
+  const now=Performance.prototype.now.bind(performance)
+  window.drain=()=>request?.('wob.classic',()=>{})
+  if(request)navigator.locks.request=(k,o,run)=>{
+    if(k!=='wob.classic'||!run)return request(k,o)
+    const start=now()
+    return request(k,o,lock=>{
+      const begin=now()
+      try{return run(lock)}finally{grants.push([!!lock,begin-start,now()-begin,now()-start])}
+    })
+  }
+  window.press=id=>{
+    const node=[...document.querySelectorAll('[data-act="'+id+'"]')].find(x=>x.getClientRects().length&&!x.disabled)
+    if(!node)throw Error('Unavailable '+id+' · '+document.body.innerText.slice(-500))
+    node.click()
+  }
+}
+const preload='('+setup.toString()+')()'
+const visible='document.querySelector("dialog[open]")?.innerText||document.body.innerText'
+const click=(p,id)=>p.evaluate('press('+q(id)+');drain()')
+const snapshot=p=>p.evaluate(q(slots)+'.map(k=>localStorage.getItem(k))')
+const state=values=>load(store(new Map(slots.map((k,i)=>[k,values[i]]))))
+const values=side=>slots.map((_,i)=>packet(i===side?9:8,before))
+const setSlots=(p,arr)=>p.evaluate(q(slots)+'.forEach((key,i)=>localStorage.setItem(key,'+q(arr)+'[i]))')
+const foreground=p=>p.invoke('Page.bringToFront')
+const exported=async(p,id)=>{
+  await click(p,id)
+  return decode(await p.evaluate('blobs.at(-1).text()'))
+}
+async function screen(p,name){
+  const data=(await p.invoke('Page.captureScreenshot',{format:'png'})).data
+  await mkdir('freshness-proof',{recursive:true})
+  await writeFile('freshness-proof/'+name+'.png',Buffer.from(data,'base64'))
+}
+const cases=['continue','blur','visibility','timer','import','empty','replace','healthy']
+async function check(url,mobile,side,mode){
+  const transport=url===file?'file':'http'
+  const id=[transport,mobile?390:1360,side,mode].join('-')
+  const profile=join(root,id),opts={selector:'#panel',preload,mobile,offline:url===file}
+  let durable
+  console.log('BEGIN',id)
+  await chrome(profile,async tab=>{
+    const setupTab=await tab(url,opts)
+    if(mode!=='empty')await setSlots(setupTab,values(side))
+    await setupTab.evaluate('localStorage.setItem("probe","shared")')
+    const a=await tab(url,opts)
+    try{
+      assert.equal(await a.evaluate('localStorage.getItem("probe")'),'shared')
+      await a.evaluate('localStorage.removeItem("probe")')
+      assert.equal(await setupTab.evaluate('localStorage.getItem("probe")'),null)
+      assert.equal(await a.evaluate('typeof navigator.locks?.request'),'function')
+      const active=['blur','timer','visibility'].includes(mode)
+      if(mode==='replace'){await click(a,'replace');await click(a,'create')}
+      if(mode==='import'){
+        await a.evaluate(`(async()=>{const d=new DataTransfer(),i=document.querySelector('#import')
+          d.items.add(new File([${q(replacement)}],'journey.json'));i.files=d.files;await i.onchange()})()`)
+        assert.match(await a.evaluate(visible),/Use imported world/)
+      }
+      // A genuine tab switch backgrounds the title before the two sessions diverge.
+      await foreground(setupTab)
+      if(active){await click(a,'resume');await a.evaluate('step(3)')}
+      if(mode==='empty')await setSlots(setupTab,values(side))
+      const b=await tab(url,opts)
+      if(mode!=='healthy'){
+        await click(b,'resume')
+        await b.evaluate('window.dispatchEvent(new KeyboardEvent("keydown",{key:"j"}));drain()')
+        await click(b,'do-forge:2')
+        await b.evaluate('dispatchEvent(new Event("blur"));drain()')
+        await click(b,'close');await click(b,'menu');await click(b,'home')
+      }
+      const committed=await snapshot(b)
+      if(mode!=='healthy')for(const raw of committed){
+        const h=decode(JSON.parse(raw).world).heroes[0]
+        assert.deepEqual([h.reinforcement,h.ore],[3,5])
+      }
+      const n=await a.evaluate('writes.length')
+      if(mode==='timer')await a.evaluate('step(48);drain()')
+      if(mode==='blur')await a.evaluate('dispatchEvent(new Event("blur"));drain()')
+      await foreground(a)
+      await a.evaluate('drain()')
+      if(mode==='visibility')assert(await a.evaluate('focusLog.some(e=>e[0]==="visibilitychange"&&e[1]==="visible")'))
+      if(mode==='continue'||mode==='healthy')await click(a,'resume')
+      if(mode==='import')await click(a,'confirmImport')
+      if(mode==='empty'||mode==='replace')await a.evaluate('document.querySelector("#creator").requestSubmit();drain()')
+      if(mode==='healthy'){
+        await a.evaluate('step(52);drain()')
+        await click(a,'menu');await click(a,'home')
+        assert.equal(state(await snapshot(a)).w.tick,52)
+      }else if(active){
+        assert.match(await a.evaluate(visible),/Export this journey/)
+        if(side===0&&mode==='visibility')await screen(a,id)
+        const lost=await exported(a,'export')
+        assert.equal(lost.heroes[0].reinforcement,2)
+        assert.equal(lost.tick,mode==='timer'?51:3)
+        await click(a,'review')
+        assert.deepEqual(await exported(a,'local'),state(committed).w)
+      }else{
+        const title=await a.evaluate(visible)
+        assert.match(title,/changed/i)
+        assert.match(title,/Reinforcement 3\/3/)
+        assert.deepEqual(await exported(a,'copy'),state(committed).w)
+      }
+      await a.evaluate('dispatchEvent(new Event("blur"));drain()')
+      durable=await snapshot(a)
+      if(mode!=='healthy'){
+        assert.equal(await a.evaluate('writes.length'),n)
+        assert.deepEqual(durable,committed)
+      }
+      console.log('PAGES',q({id,...await a.evaluate('({writes,focusLog,grants})')}))
+      await a.close();await b.close()
+      assert.deepEqual(await snapshot(setupTab),durable)
+      await sleep(650)
+      await setupTab.close()
+    }catch(e){
+      console.error(id,await a.evaluate('({writes,focusLog,grants,text:document.body.innerText.slice(-600)})'))
+      await screen(a,'failure-'+id)
+      throw e
+    }
+  })
+  await chrome(profile,async tab=>{
+    const t=await tab(url,opts)
+    const fresh=await snapshot(t)
+    assert.deepEqual(fresh.map(sha),durable.map(sha))
+    assert.deepEqual(await exported(t,'copy'),state(durable).w)
+    assert.equal(await t.evaluate('writes.length'),0)
+    console.log('RESTART',q({id,hashes:fresh.map(sha),rev:state(fresh).rev,world:sha(q(state(fresh).w))}))
+    await t.close()
+  })
+  await rm(profile,{recursive:true,force:true,maxRetries:4})
+}
+async function race(url,first){
+  const transport=url===file?'file':'http'
+  await chrome(join(root,transport+first),async tab=>{
+    const opts={selector:'#panel',preload,offline:url===file}
+    const holder=await tab(url,opts)
+    await setSlots(holder,values(first))
+    const tabs=[await tab(url,opts),await tab(url,opts)]
+    const hold=()=>holder.evaluate(`new Promise(done=>{navigator.locks.request('wob.classic',()=>new Promise(stop=>{window.unlock=stop;done(1)}))})`)
+    await hold()
+    for(const [i,p] of tabs.entries()){
+      await p.evaluate("press('resume')")
+      for(let j=0;j<80&&!await p.evaluate('grants.length');j++)await sleep(20)
+      assert.equal(await p.evaluate('grants[0][0]'),false)
+      assert.equal(await p.evaluate('writes.length'),0)
+      await p.evaluate('step('+(i+4)+')')
+    }
+    await holder.evaluate('unlock();drain()')
+    const win=tabs[first],lose=tabs[1-first]
+    // Submit both saves in the same turn. Browser scheduling may pick either.
+    await Promise.all([win,lose].map(p=>p.evaluate('dispatchEvent(new Event("blur"));drain()')))
+    const counts=await Promise.all(tabs.map(p=>p.evaluate('writes.length')))
+    assert.equal(counts[0]+counts[1],1)
+    const index=counts.indexOf(1),other=tabs[1-index]
+    await other.evaluate('dispatchEvent(new Event("blur"));drain()')
+    assert.equal(await other.evaluate('writes.length'),0)
+    assert.equal((await exported(other,'export')).tick,5-index)
+    assert.equal(state(await snapshot(holder)).w.tick,4+index)
+    console.log('BARRIER',q({transport,first,index,counts}))
+    await tabs[index].close()
+    await sleep(150)
+    await other.close()
+    // A completed write with a failed acknowledgment cannot beat a later commit.
+    const page=await tab(url,opts)
+    await page.evaluate(`(()=>{
+      const set=Storage.prototype.setItem
+      Storage.prototype.setItem=function(k,v){
+        set.call(this,k,v);Storage.prototype.setItem=set;throw Error("simulated acknowledgment loss")
+      }
+      press('resume');return drain()
+    })()`)
+    assert.match(await page.evaluate('document.querySelector("#saved").textContent'),/Unsaved/)
+    await setSlots(holder,[packet(40,replacement),packet(41,replacement)])
+    await page.evaluate('dispatchEvent(new Event("blur"));drain()')
+    assert.equal(await page.evaluate('writes.length'),1)
+    assert.equal((await exported(page,'export')).heroes[0].reinforcement,2)
+    assert.equal(state(await snapshot(holder)).rev,41)
+    await page.close()
+    // A new journey supersedes a queued operation within the same task.
+    const p=await tab(url,opts)
+    await p.evaluate(`(async()=>{
+      press('resume')
+      const picker=document.querySelector('#import')
+      Object.defineProperty(picker,'files',{value:[{size:1,text:async()=>${q(before)}}]})
+      await picker.onchange();press('confirmImport');await drain()
+    })()`)
+    assert.equal(await p.evaluate('writes.length'),1)
+    assert.equal(state(await snapshot(p)).w.heroes[0].reinforcement,2)
+    const nav=await p.invoke('Page.getNavigationHistory')
+    await p.invoke('Page.navigate',{url:'about:blank'})
+    await sleep(350)
+    await setSlots(holder,[packet(43,replacement),packet(44,replacement)])
+    await p.invoke('Page.navigateToHistoryEntry',{entryId:nav.entries[nav.currentIndex].id})
+    for(let i=0;i<100;i++){
+      if(await p.evaluate('!!document.querySelector("#saved")').catch(()=>false))break
+      await sleep(25)
+    }
+    assert(await p.evaluate('!!document.querySelector("#saved")'))
+    await p.evaluate('dispatchEvent(new Event("blur"));drain()')
+    assert.equal(state(await snapshot(holder)).rev,44)
+    console.log('HISTORY',transport,first,await p.evaluate('focusLog.filter(e=>e[0]==="pageshow")'))
+    await p.close();await holder.close()
+  })
+}
+try{
+  for(const url of [file,loop]){
+    for(const side of [0,1])await race(url,side)
+    for(const mode of cases)for(const mobile of [true,false])for(const side of [0,1])await check(url,mobile,side,mode)
+  }
+}finally{
+  http.close()
+  await rm(root,{recursive:true,force:true,maxRetries:4})
+}

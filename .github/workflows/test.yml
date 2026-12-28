@@ -35,6 +35,17 @@ jobs:
         run: |
           node --test tests/freshness/session.test.mjs
           node tests/freshness/matrix.mjs > session.jsonl
+      - name: Race two real tabs, then restart Chrome for every file and loopback case
+        run: node tests/freshness/browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Classic-freshness
+          path: |
+            freshness-proof
+            control.jsonl
+            preview.jsonl
+            session.jsonl
   integrity:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
