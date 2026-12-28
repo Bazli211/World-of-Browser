@@ -1,5 +1,9 @@
 # Candidate milestones
 
+## F05.1.1 · Save integrity review
+
+[Classic recovery](save-integrity.md) protects both checkpoint layers and the only good copy during rotation. F05.1 and this repair remain gated together.
+
 ## F05.1 · Candidate for independent review
 
 [Reinforcement and forge migration](reinforcement.md) moves the existing investment to the hero. G.2 through G.2.5.1 are integrated at `2d6e144`. A genuinely occupied destination can stop peaceful travel. Keep the encounter density observation and hunting review separate from migration. F06 will address Rune identity.

@@ -13,6 +13,8 @@ The hero keeps each rank through retirement, dormancy, changes of allegiance and
 
 ## Save transfer and rollback
 
+For unreadable slots, duplicate fields or interrupted recovery, follow the [Classic recovery guide](save-integrity.md).
+
 1. Stop all writers. Keep the old game, a portable export, and a separate copy of any room file or directory. Use the same edition. Keep your backup outside browser storage.
 2. Open the old world with the new edition. World schema 4 carries the previous paid rank on each hero. For example, a rank-one blade with five ore becomes reinforcement 1/3 with five ore. Buying the second rank leaves two ore. No purchase runs during conversion. Nothing assigns a Soul Rune.
 3. Classic writes new slots. Standard opens a new world copy on upgrade. The original remains in Saved worlds, marked **Pre-upgrade original** by the new build. Track the short copy ID shown there, since names and ticks can match. Save and reopen the new copy before continuing. Export again if browser space runs low.
