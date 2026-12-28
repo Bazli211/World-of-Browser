@@ -23,6 +23,8 @@ jobs:
           node tests/forge/control.mjs .accepted before
           node tests/forge/ledger.mjs .accepted > accepted.jsonl
           node tests/forge/baseline.mjs accepted.jsonl
+      - name: Check rank-bound quotes and purchases
+        run: node --test tests/forge/*.test.mjs
   civilizations:
     runs-on: ubuntu-24.04
     timeout-minutes: 18
