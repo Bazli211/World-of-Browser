@@ -29,6 +29,12 @@ jobs:
           cmp accepted.jsonl candidate.jsonl
       - name: Check rank-bound quotes and purchases
         run: node --test tests/forge/*.test.mjs
+      - name: Matched simulation, migration and paired host profiles
+        run: |
+          node tests/forge/performance.mjs
+          (cd .accepted && node tests/hosted/cost.mjs && node tests/large/profile.mjs --standard)
+          node tests/hosted/cost.mjs
+          node tests/large/profile.mjs --standard
       - name: Upgrade, buy, restart and roll back in offline Chrome
         run: node tests/forge/browser.mjs
   hunting:
@@ -233,7 +239,7 @@ jobs:
           retention-days: 14
 
   trails:
-    if: github.ref == 'refs/heads/ci/wob-f05-g21-stabilization' || github.ref == 'refs/heads/ci/wob-f05-g22-navigation' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
+    if: github.ref == 'refs/heads/ci/wob-f05-g21-stabilization' || github.ref == 'refs/heads/ci/wob-f05-g22-navigation' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/ci/wob-f051-soul-reinforcement' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
@@ -266,7 +272,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   navigation:
-    if: github.ref == 'refs/heads/ci/wob-f05-g22-navigation' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
+    if: github.ref == 'refs/heads/ci/wob-f05-g22-navigation' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/ci/wob-f051-soul-reinforcement' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -309,7 +315,7 @@ jobs:
           done
 
   boundary:
-    if: github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
+    if: github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/ci/wob-f051-soul-reinforcement' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

@@ -290,12 +290,17 @@ async function replay({openVault,digest,tick,check},id,ref){
   const v=await openVault(),start=performance.now(),loaded=await v.read(id),w=loaded.world
   const restoreMs=performance.now()-start
   check(loaded.serial===2&&loaded.source==='latest'&&w.tick===ref.at,'Unexpected restart')
-  let trace=canon(w)+'\n',entry,firstMs
+  // The frozen digest predates the one-to-one rank and schema migration.
+  function reference(){
+    check(w.v===4&&w.heroes.every(h=>[0,1,2,3].includes(h.reinforcement)&&!('blade' in h)),'Invalid rank')
+    return canon({...w,v:3,heroes:w.heroes.map(({reinforcement,...h})=>({...h,blade:reinforcement}))})
+  }
+  let trace=reference()+'\n',entry,firstMs
   for(let i=0;i<ref.steps;i++){
     const stamp=performance.now(),fx=tick(w)
     firstMs??=performance.now()-stamp
     if(w.heroes[0].regionId==='wob.frontier:basin')entry??=w.tick
-    trace+=canon(fx)+'\n'+canon(w)+'\n'
+    trace+=canon(fx)+'\n'+reference()+'\n'
   }
   const sha256=await digest(trace)
   check(entry===ref.entry&&sha256===ref.sha256,'Unexpected replay seed '+ref.seed+' entry '+entry+' digest '+sha256)

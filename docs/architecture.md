@@ -1,5 +1,7 @@
 # World of Browser · Engine and roadmap
 
+See [F05.1 migration and rollback](reinforcement.md) for world schema 4, the shared camp rule and current host compatibility. Earlier formats below describe their respective milestones.
+
 [Candidate decisions, migration and rollback](roadmap.md)
 
 The world is one persistent history with one active local hero. A new hero can meet an earlier one as a roaming rival or a reigning boss. The offline page runs without network requests and includes its default maps, art, sound and rules.

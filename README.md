@@ -2,7 +2,9 @@
 
 [Release notes and save compatibility](RELEASE-NOTES.md) · [Standard guide](docs/standard.md) · [Private hosting](docs/hosting.md)
 
-This is a release candidate. For a ready-to-play copy, download **World-of-Browser-Offline** from the successful [Game tests run](https://github.com/Bazli211/World-of-Browser/actions/workflows/test.yml?query=branch%3Aci%2Fwob-v0.6.0-rc.1) for this candidate. Unzip it first. Open **index.html** for Classic or **Standard.html** for a generated world. Both run offline.
+**F05.1 development build.** Read the [workshop and save transfer guide](docs/reinforcement.md) before opening a previous save.
+
+The earlier RC1 remains available. For a ready-to-play copy, download **World-of-Browser-Offline** from the successful [Game tests run](https://github.com/Bazli211/World-of-Browser/actions/workflows/test.yml?query=branch%3Aci%2Fwob-v0.6.0-rc.1) for this candidate. Unzip it first. Open **index.html** for Classic or **Standard.html** for a generated world. Both run offline.
 
 ![A fire knight at sunset above the Vale](docs/vale.png)
 
@@ -56,7 +58,7 @@ For an optional expansion, press **M → Add Moonrise**, then **K → Change ele
 1. Download [index.html](index.html) and open the saved file in a modern browser. All code, artwork and sounds are included. If GitHub shows the source, select **Download raw file**.
 2. Pick a name, Human or Demon, and one of four elements. Tap a monster to follow and attack it. Recover beside your faction's campfire.
 3. At level 3, open **Crowns** to claim a vacant title or duel the ruler. Dodge incoming shots and hold Space to attack. The simulation continues after you win.
-4. Open **Travel** to walk to Ember Reach. Press **J** to accept a hunt. Return to camp to forge weapons or buy tonics.
+4. Open **Travel** to walk to Ember Reach. Press **J** to accept a hunt. Return to your home camp to [reinforce your hero](docs/reinforcement.md) or buy tonics.
 5. Open **Legacy** and choose **Roam freely** or **Go dormant** before switching characters. Roaming heroes spend skill points and can gain or lose titles. Dormant heroes relinquish office and stop acting. You can reclaim either kind.
 
 | Action | Controls |

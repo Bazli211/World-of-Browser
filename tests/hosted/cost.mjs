@@ -42,5 +42,6 @@ for(const phase of ['idle','progress','stall','recover']){
   const mean=i=>rows.reduce((a,r)=>a+r[i],0)/rows.length
   cpu.sort((a,b)=>a-b)
   console.log('G25_COST',JSON.stringify({phase,pairs:cpu.length,request:mean(0),response:mean(1),gzip:mean(2),
-    p95:cpu[Math.ceil(cpu.length*.95)-1],p99:cpu[Math.ceil(cpu.length*.99)-1],max:cpu.at(-1)}))
+    memory:process.memoryUsage(),p50:cpu[Math.ceil(cpu.length*.5)-1],p95:cpu[Math.ceil(cpu.length*.95)-1],p99:cpu[Math.ceil(cpu.length*.99)-1],max:cpu.at(-1)}))
+  assert(cpu[Math.ceil(cpu.length*.95)-1]<=10)
 }

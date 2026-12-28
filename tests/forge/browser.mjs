@@ -12,6 +12,7 @@ const preload="window.confirm=()=>true;window.requestAnimationFrame=()=>1"
 try{
   for(const [file,mobile] of [['index.html',false],['Standard.html',true]]){
     const path=join(root,file)
+    let original
     for(const phase of ['seed','upgrade','resume','rollback']){
       await copyFile(phase==='seed'||phase==='rollback'?join('.accepted',file):file,path)
       await chrome(path+'.profile',async tab=>{
@@ -40,7 +41,13 @@ try{
           if(!mobile)await hit('[data-act=confirmImport]')
         }else if(mobile){
           await hit('[data-act=worlds]')
-          await hit('[data-act^="world-"]')
+          // World IDs are random. Verify both copies and reopen each by ID.
+          await wait(`document.querySelectorAll('[data-act^="world-"]').length===`+ (phase==='upgrade'?1:2))
+          const ids=await evaluate(`Array.from(document.querySelectorAll('[data-act^="world-"]'),b=>b.dataset.act)`)
+          if(phase==='upgrade')original=ids[0]
+          assert(ids.includes(original))
+          const id=phase==='resume'?ids.find(x=>x!==original):original
+          await hit('[data-act="'+id+'"]')
         }else await hit('[data-act=resume]')
         await wait('document.querySelector("#title").hidden')
         const saved='document.querySelector("#saved").textContent.startsWith("Saved")'

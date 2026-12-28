@@ -112,7 +112,12 @@ test('Two-generation room backup survives interrupted publication and restores u
   assert.deepEqual(files.map(f=>read(join(path,f))),saved)
   const v=await openVault(path,options)
   assert.equal(v.room.w.heroes[0].reinforcement,1)
-  await v.close()
+  await v.close(false)
+  // Only generation 3 is new. Damage it and force a second migration of 2.
+  writeFileSync(join(path,files[1]),'interrupted')
+  const retry=await openVault(path,options)
+  assert.equal(await now.encode(retry.room.w),await now.encode(v.room.w))
+  await retry.close()
   const archive=join(path,'before-v4')
   assert.deepEqual(files.map(f=>read(join(archive,f))),saved)
   const restored=await prior.openVault(archive,options)

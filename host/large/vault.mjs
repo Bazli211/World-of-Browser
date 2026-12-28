@@ -92,6 +92,10 @@ export async function openVault(path,{create=frontier,restore,hook=()=>{},standa
         if(!raw)continue
         const copy=join(archive,'generation-'+i+'.json'),tmp=copy+'.tmp'
         const prior=await readFile(copy,'utf8').catch(e=>{if(e.code!=='ENOENT')throw e})
+        // After the first v4 publication fails, its damaged slot may no longer
+        // match the archived v3 bytes. Keep that backup and verify the intact
+        // winning slot as usual. Two valid but conflicting copies still stop.
+        if(prior!==undefined&&!valid.some(g=>g.slot===i))continue
         if(prior===undefined){
           await unlink(tmp).catch(e=>{if(e.code!=='ENOENT')throw e})
           await flush(tmp,raw)

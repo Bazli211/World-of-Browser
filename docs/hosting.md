@@ -1,5 +1,7 @@
 # Optional two-player hosting
 
+See [F05.1 migration and rollback](reinforcement.md) for world schema 4, the shared camp rule and current host compatibility. Earlier formats below describe their respective milestones.
+
 For level-one Rowan and Mira use the [Standard room instructions](standard.md#private-play). Keep a separate room directory for each edition. The Frontier demonstration uses the older protocol.
 
 The standalone HTML stays offline. To try the prototype on a single computer, use Node.js 24 and run the following from the repository root.

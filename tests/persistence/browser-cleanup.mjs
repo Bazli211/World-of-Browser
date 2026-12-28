@@ -5,6 +5,7 @@ import {join} from 'node:path'
 import {createServer} from 'node:http'
 import {once} from 'node:events'
 import {setTimeout as delay} from 'node:timers/promises'
+import {historical} from '../forge/compare.mjs'
 import {decode} from '../../src/persistence/codec.ts'
 
 const log=(name,value)=>console.log('E2_'+name,JSON.stringify(value))
@@ -55,6 +56,7 @@ function install({openVault,encode,demo,tick,digest,check,until},name){
       await publish(v,s,phase)
       return s.id
     },
+    async portable(id){return (await (await open()).read(id)).raw},
     async inspect(id,take=false){
       const v=await open()
       if(take)await v.takeover(id)
@@ -85,6 +87,7 @@ function install({openVault,encode,demo,tick,digest,check,until},name){
     async prepare(id){
       const v=await open(),s=await v.takeover(id)
       tick(s.world)
+      window.portable=()=>encode(s.world)
       window.limited=async()=>{
         let attempts=0,failed,phase
         v.hook=p=>{phase=p;if(p==='stage:before')attempts++}
@@ -145,13 +148,15 @@ async function restart(tab,build){
     const {size,unused,tick,hash}=await transfer(a,b,id)
     assert.equal(tick,204+i)
     assert.equal(unused,build.name==='prior'?i+1:1)
-    series.push({tick,size,unused,hash})
+    const raw=await b.run((_,id)=>window.lab.portable(id),id)
+    assert.equal(createHash('sha256').update(raw).digest('hex'),hash)
+    series.push({tick,size,unused,hash,original:createHash('sha256').update(historical(raw)).digest('hex')})
   }
   const clean=await pages[0].run((_,id)=>window.lab.advance(id,false),id)
   assert.equal(clean.unused,0)
   log('HANDOFF',{build:build.name,series,clean})
   await closeTabs(pages)
-  return series.map(r=>r.hash)
+  return series.map(r=>r.original)
 }
 
 async function restrict(a,origin,quotaSize){
@@ -221,7 +226,7 @@ async function refusal(tab,call,url,dir,html){
 async function calibrate(chrome,dir,prior,current){
   const groups=[],servers=[]
   try{
-    for(const kib of [24,30,32,33,34,36,40,64,256,1024]){
+    for(const kib of [null,24,30,32,33,34,36,40,64,256,1024]){
       const server=createServer((req,res)=>{
         if(req.url!=='/'&&req.url!=='/e1'){res.writeHead(404);res.end();return}
         res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'})
@@ -252,9 +257,15 @@ async function calibrate(chrome,dir,prior,current){
       await ready.promise
       await Promise.all(groups.map(async({origin,kib,samples},index)=>{
         const b=pages[index]
-        const cap=Math.ceil(Math.max(samples[0].usage+kib*1024,samples[1].usage+4096,samples[2].usage+4096))
+        const cap=kib===null?114688:Math.ceil(Math.max(samples[0].usage+kib*1024,samples[1].usage+4096,samples[2].usage+4096))
         const usage=await restrict(b,origin,cap)
         Object.assign(samples[i],{cap,overrideUsage:usage},await b.run(()=>window.limited()))
+        if(kib===null&&i===2){
+          const raw=await b.run(()=>window.portable())
+          const exported=await decode(raw)
+          assert.equal(exported.tick,203)
+          Object.assign(samples[i],{exportTick:exported.tick,exportHash:hash(raw)})
+        }
       }))
     }).catch(err=>{ready.reject(err);throw err}))
     await Promise.all(jobs)
@@ -265,7 +276,7 @@ async function calibrate(chrome,dir,prior,current){
     // Test the observed admission regression independently of whether
     // browser allocation permits a threshold separating the two versions.
     for(const {kib,samples:[clean,old,next]} of groups){
-      if(clean.tick===203&&old.tick===203)assert.equal(next.tick,203,'Lost admission at '+kib+' KiB')
+      if(kib!==null&&clean.tick===203&&old.tick===203)assert.equal(next.tick,203,'Lost admission at '+kib+' KiB')
     }
   }finally{
     for(const server of servers)server.close()

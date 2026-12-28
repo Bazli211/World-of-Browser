@@ -42,7 +42,9 @@ export async function settle(room,deadline){
 }
 export async function cross(v,{stay=false,manual=false}={}){
   const {room}=v,{w}=room,guest=w.heroes[3]
-  const a=client(room,0),b=client(room,1)
+  // Reproduce the pre-repair host with its own version of the viewer.
+  const viewer=w.v===3?(await import(pathToFileURL(resolve(process.env.WOB_G0,'tests/large/client.mjs')))).client:client
+  const a=viewer(room,0),b=viewer(room,1)
   a.poll(0);b.poll(0)
   const home=w.regions[0].id
   assert.ok(b.state.view.gates.some(g=>g.to===home))
