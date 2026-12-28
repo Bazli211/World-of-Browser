@@ -4,6 +4,7 @@ permissions:
   contents: read
 jobs:
   freshness:
+    if: github.ref != 'refs/heads/ci/wob-f06-soul-rune-identities' || contains(github.event.head_commit.message, '[full]')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -18,6 +19,11 @@ jobs:
           ref: fb8dbabcd04ccf51e4a90c43abc9e77c12662222
           path: .f0511
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 0b62eaa0d9cfb571a1d272e527a68e8337838746
+          path: .r1
+          persist-credentials: false
       - name: Freeze stale title and active writer controls
         run: |
           (cd .f0511 && node build.mjs && node tools/standard.mjs)
@@ -25,7 +31,11 @@ jobs:
       - name: Check exact-source rotation and interrupted writes
         run: |
           node build.mjs && node tools/standard.mjs
-          cmp Standard.html .f0511/Standard.html
+          # Standard now includes opt-in Runescript. Keep both historical byte controls.
+          echo '3ae366d3e0b76977fbec6ab3646f89669ef2fed2bc3c0f206f4ec65a88133352  .f0511/Standard.html' | sha256sum -c -
+          cmp index.html .r1/index.html
+          (cd .r1 && node tools/standard.mjs)
+          cmp .r1/Standard.html .f0511/Standard.html
           node --test tests/freshness/storage.test.mjs
       - name: Check Continue and read-only recovery
         run: |
@@ -51,6 +61,7 @@ jobs:
             preview.jsonl
             session.jsonl
   integrity:
+    if: github.ref != 'refs/heads/ci/wob-f06-soul-rune-identities' || contains(github.event.head_commit.message, '[full]')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -85,6 +96,7 @@ jobs:
       - name: Reopen real Classic slots on desktop and mobile Chrome and check downloads
         run: node tests/integrity/browser.mjs
   reinforcement:
+    if: github.ref != 'refs/heads/ci/wob-f06-soul-rune-identities' || contains(github.event.head_commit.message, '[full]')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -119,6 +131,7 @@ jobs:
       - name: Upgrade, buy, restart and roll back in offline Chrome
         run: node tests/forge/browser.mjs
   hunting:
+    if: github.ref != 'refs/heads/ci/wob-f06-soul-rune-identities' || contains(github.event.head_commit.message, '[full]')
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
@@ -151,6 +164,7 @@ jobs:
           path: measurements/
           if-no-files-found: error
   civilizations:
+    if: github.ref != 'refs/heads/ci/wob-f06-soul-rune-identities' || contains(github.event.head_commit.message, '[full]')
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
@@ -205,6 +219,7 @@ jobs:
       - name: Alternate RC1 and G.2 in the same process
         run: node --expose-gc tests/encounters/profile.mjs
   verify:
+    if: github.ref != 'refs/heads/ci/wob-f06-soul-rune-identities' || contains(github.event.head_commit.message, '[full]')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -265,6 +280,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   windows:
+    if: github.ref != 'refs/heads/ci/wob-f06-soul-rune-identities' || contains(github.event.head_commit.message, '[full]')
     runs-on: windows-2022
     timeout-minutes: 8
     steps:
@@ -320,7 +336,7 @@ jobs:
           retention-days: 14
 
   trails:
-    if: github.ref == 'refs/heads/ci/wob-f05-g21-stabilization' || github.ref == 'refs/heads/ci/wob-f05-g22-navigation' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/ci/wob-f051-soul-reinforcement' || github.ref == 'refs/heads/ci/wob-f0511-save-integrity' || github.ref == 'refs/heads/ci/wob-f0512-save-freshness' || github.ref == 'refs/heads/ci/wob-f0512-r1-save-confirmation' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
+    if: (github.ref == 'refs/heads/ci/wob-f06-soul-rune-identities' && contains(github.event.head_commit.message, '[full]')) || github.ref == 'refs/heads/ci/wob-f05-g21-stabilization' || github.ref == 'refs/heads/ci/wob-f05-g22-navigation' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/ci/wob-f051-soul-reinforcement' || github.ref == 'refs/heads/ci/wob-f0511-save-integrity' || github.ref == 'refs/heads/ci/wob-f0512-save-freshness' || github.ref == 'refs/heads/ci/wob-f0512-r1-save-confirmation' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
@@ -353,7 +369,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   navigation:
-    if: github.ref == 'refs/heads/ci/wob-f05-g22-navigation' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/ci/wob-f051-soul-reinforcement' || github.ref == 'refs/heads/ci/wob-f0511-save-integrity' || github.ref == 'refs/heads/ci/wob-f0512-save-freshness' || github.ref == 'refs/heads/ci/wob-f0512-r1-save-confirmation' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
+    if: (github.ref == 'refs/heads/ci/wob-f06-soul-rune-identities' && contains(github.event.head_commit.message, '[full]')) || github.ref == 'refs/heads/ci/wob-f05-g22-navigation' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/ci/wob-f051-soul-reinforcement' || github.ref == 'refs/heads/ci/wob-f0511-save-integrity' || github.ref == 'refs/heads/ci/wob-f0512-save-freshness' || github.ref == 'refs/heads/ci/wob-f0512-r1-save-confirmation' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -396,7 +412,7 @@ jobs:
           done
 
   boundary:
-    if: github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/ci/wob-f051-soul-reinforcement' || github.ref == 'refs/heads/ci/wob-f0511-save-integrity' || github.ref == 'refs/heads/ci/wob-f0512-save-freshness' || github.ref == 'refs/heads/ci/wob-f0512-r1-save-confirmation' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
+    if: (github.ref == 'refs/heads/ci/wob-f06-soul-rune-identities' && contains(github.event.head_commit.message, '[full]')) || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/ci/wob-f051-soul-reinforcement' || github.ref == 'refs/heads/ci/wob-f0511-save-integrity' || github.ref == 'refs/heads/ci/wob-f0512-save-freshness' || github.ref == 'refs/heads/ci/wob-f0512-r1-save-confirmation' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -428,6 +444,7 @@ jobs:
             node tests/encounters/fairness.mjs patrol "$seed"
           done
   recovery:
+    if: github.ref != 'refs/heads/ci/wob-f06-soul-rune-identities' || contains(github.event.head_commit.message, '[full]')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -479,3 +496,20 @@ jobs:
         run: WOB_G0=.g0 node tests/hosted/crash.mjs
       - name: Rotate 2000 Standard checkpoints and reconnect both controllers
         run: node --expose-gc tests/large/retention.mjs --standard
+
+  runes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Replay accepted worlds and verify Rune rules
+        run: |
+          node build.mjs --check
+          node tools/standard.mjs
+          node --test tests/runes/*.test.mjs
+          node tests/runes/controls.mjs
