@@ -76,7 +76,9 @@ async function solo(tab,width){
  await t.invoke('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]})
  if(mobile)await t.invoke('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1})
  await click('#strict')
- assert.equal(await t.evaluate('getComputedStyle(document.querySelector("#strict")).backgroundColor'),'rgb(138, 242, 196)')
+ // The base button rule transitions over 120 ms. Sample the final computed colors.
+ await wait(t,'getComputedStyle(document.querySelector("#strict")).backgroundColor==="rgb(138, 242, 196)"',2500)
+ assert.equal(await t.evaluate('getComputedStyle(document.querySelector("#strict")).color'),'rgb(9, 28, 33)')
  await click(act('race'+origin))
  await t.evaluate('document.querySelector("#seed").value=21;document.querySelector("#size").value=128;answers.push(false)')
  const create='#creator button[type=submit]'

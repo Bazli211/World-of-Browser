@@ -505,6 +505,7 @@ jobs:
           node tools/standard.mjs
           node --test tests/runes/*.test.mjs
           node tests/runes/controls.mjs
+          node tests/runes/conformance.mjs
       - name: Offline creation, skill aiming, forge and two connected profiles
         run: node tests/runes/browser.mjs
       - uses: actions/upload-artifact@v4

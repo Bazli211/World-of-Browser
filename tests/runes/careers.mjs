@@ -28,7 +28,7 @@ for(const race of [0,1])for(const persona of ['Explorer','Warden','Hunter']){
  const natural=persona==='Explorer'
  if(!natural){h.persona=persona;h.life=newLife(persona)}
  assert(switchHero(w,{name:'Sky',race:1-race,affinity:0},'auto'))
- const log={seed,race,persona,natural,id,learn:null,equip:null,cast:null,hit:null,variant:null,funded:null,cost:null,entered:null,seam:null,returned:null,crown:null,eligible:0,away:0,payments:[],nearest:{},abilities:{},credited:0}
+ const log={seed,race,persona,natural,id,learn:null,equip:null,cast:null,hit:null,variant:null,funded:null,cost:null,entered:null,seam:null,returned:null,crown:null,eligible:0,away:0,payments:[],fallsAt:[],nearest:{},abilities:{},credited:0}
  const paid=new Map(),credit=new Set()
  hear((kind,a,seq,n,node)=>{
    if(a.id!==1)return
@@ -46,6 +46,10 @@ for(const race of [0,1])for(const persona of ['Explorer','Warden','Hunter']){
  })
  listen((event,d,r,a,before,prior,ok)=>{
    if(a.id!==1)return
+   if(event==='wound'&&a.hp<=before){
+     log.fallsAt.push({tick:d.tick,region:r.id,clock:r.clock,x:a.x,y:a.y,level:a.level,rank:a.reinforcement,ore:a.ore,channel:a.soul.channel,
+       lastCast:a.soul.seq,pending:a.soul.pending?.id,attackers:r.beasts.filter(b=>!b.spawn&&dist(b,a)<=1).map(b=>b.boss||b.kind)})
+   }
    if(event==='turn'&&a.ore>=3&&a.reinforcement<3){
      const gap=dist(a,camp(r,a.homeCamp))
      if((log.nearest[r.id]?.gap??Infinity)>gap)log.nearest[r.id]={gap,tick:d.tick,x:a.x,y:a.y,reason:a.trip?.reason||a.journey||a.life.goal}
@@ -77,6 +81,7 @@ for(const race of [0,1])for(const persona of ['Explorer','Warden','Hunter']){
      assert.equal(await encode(copy),raw)
      const reclaimed=switchHero(copy,{id:1},'auto')
      if(reclaimed)assert.deepEqual(player(copy).soul,h.soul)
+     assert.equal(h.falls,log.fallsAt.length)
      assert(log.eligible===log.payments.length&&log.eligible===h.reinforcement)
      for(const a of w.heroes)soul(a)
      const complete=!!(log.learn&&log.equip&&log.variant&&log.returned&&log.payments.length&&reclaimed)
