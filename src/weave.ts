@@ -94,7 +94,12 @@ export function weave(w,z,turns,deal,fx,settle?){
       const target=free(z,c)&&contacts(z,h,[c])[0]
       if(target){
         deal(h,target.b,4)
-        if(c.credit)award(h,c)
+        if(c.credit){
+          // Record only a paid pulse that overlaps a different wind-up.
+          // Resolution already detached any cast due on this same step.
+          if(c.refund&&h.soul.pending)h.soul.pending.latePulse=c.id
+          award(h,c)
+        }
       }
       c.pulse=0;c.credit=false;c.refund=false
     }else release(z,h,c,deal,fx)
