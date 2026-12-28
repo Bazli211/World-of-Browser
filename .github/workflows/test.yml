@@ -27,6 +27,12 @@ jobs:
         run: |
           (cd .f051 && node build.mjs && node tools/standard.mjs)
           node tests/integrity/matrix.mjs --control
+      - name: Verify both save layers, history and the shipped interface
+        run: |
+          node build.mjs && node tools/standard.mjs
+          git diff --exit-code index.html
+          node tests/integrity/matrix.mjs
+          node --test tests/integrity/*.test.mjs
   reinforcement:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
