@@ -4,7 +4,6 @@ permissions:
   contents: read
 jobs:
   freshness:
-    if: github.ref != 'refs/heads/ci/wob-f06-r1-blight-save-integrity' || contains(github.event.head_commit.message, '[full]')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -61,7 +60,6 @@ jobs:
             preview.jsonl
             session.jsonl
   integrity:
-    if: github.ref != 'refs/heads/ci/wob-f06-r1-blight-save-integrity' || contains(github.event.head_commit.message, '[full]')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -96,7 +94,6 @@ jobs:
       - name: Reopen real Classic slots on desktop and mobile Chrome and check downloads
         run: node tests/integrity/browser.mjs
   reinforcement:
-    if: github.ref != 'refs/heads/ci/wob-f06-r1-blight-save-integrity' || contains(github.event.head_commit.message, '[full]')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -131,7 +128,6 @@ jobs:
       - name: Upgrade, buy, restart and roll back in offline Chrome
         run: node tests/forge/browser.mjs
   hunting:
-    if: github.ref != 'refs/heads/ci/wob-f06-r1-blight-save-integrity' || contains(github.event.head_commit.message, '[full]')
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
@@ -164,7 +160,6 @@ jobs:
           path: measurements/
           if-no-files-found: error
   civilizations:
-    if: github.ref != 'refs/heads/ci/wob-f06-r1-blight-save-integrity' || contains(github.event.head_commit.message, '[full]')
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
@@ -219,7 +214,6 @@ jobs:
       - name: Alternate RC1 and G.2 in the same process
         run: node --expose-gc tests/encounters/profile.mjs
   verify:
-    if: github.ref != 'refs/heads/ci/wob-f06-r1-blight-save-integrity' || contains(github.event.head_commit.message, '[full]')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -280,7 +274,6 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   windows:
-    if: github.ref != 'refs/heads/ci/wob-f06-r1-blight-save-integrity' || contains(github.event.head_commit.message, '[full]')
     runs-on: windows-2022
     timeout-minutes: 8
     steps:
@@ -336,7 +329,7 @@ jobs:
           retention-days: 14
 
   trails:
-    if: github.ref == 'refs/heads/ci/wob-f06-r1-blight-save-integrity' && contains(github.event.head_commit.message, '[full]') || github.ref == 'refs/heads/ci/wob-f06-soul-rune-identities' || github.ref == 'refs/heads/ci/wob-f05-g21-stabilization' || github.ref == 'refs/heads/ci/wob-f05-g22-navigation' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/ci/wob-f051-soul-reinforcement' || github.ref == 'refs/heads/ci/wob-f0511-save-integrity' || github.ref == 'refs/heads/ci/wob-f0512-save-freshness' || github.ref == 'refs/heads/ci/wob-f0512-r1-save-confirmation' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
+    if: github.ref == 'refs/heads/ci/wob-f06-r1-blight-save-integrity' || github.ref == 'refs/heads/ci/wob-f06-soul-rune-identities' || github.ref == 'refs/heads/ci/wob-f05-g21-stabilization' || github.ref == 'refs/heads/ci/wob-f05-g22-navigation' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/ci/wob-f051-soul-reinforcement' || github.ref == 'refs/heads/ci/wob-f0511-save-integrity' || github.ref == 'refs/heads/ci/wob-f0512-save-freshness' || github.ref == 'refs/heads/ci/wob-f0512-r1-save-confirmation' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
@@ -369,7 +362,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   navigation:
-    if: github.ref == 'refs/heads/ci/wob-f06-r1-blight-save-integrity' && contains(github.event.head_commit.message, '[full]') || github.ref == 'refs/heads/ci/wob-f06-soul-rune-identities' || github.ref == 'refs/heads/ci/wob-f05-g22-navigation' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/ci/wob-f051-soul-reinforcement' || github.ref == 'refs/heads/ci/wob-f0511-save-integrity' || github.ref == 'refs/heads/ci/wob-f0512-save-freshness' || github.ref == 'refs/heads/ci/wob-f0512-r1-save-confirmation' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
+    if: github.ref == 'refs/heads/ci/wob-f06-r1-blight-save-integrity' || github.ref == 'refs/heads/ci/wob-f06-soul-rune-identities' || github.ref == 'refs/heads/ci/wob-f05-g22-navigation' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/ci/wob-f051-soul-reinforcement' || github.ref == 'refs/heads/ci/wob-f0511-save-integrity' || github.ref == 'refs/heads/ci/wob-f0512-save-freshness' || github.ref == 'refs/heads/ci/wob-f0512-r1-save-confirmation' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -412,7 +405,7 @@ jobs:
           done
 
   boundary:
-    if: github.ref == 'refs/heads/ci/wob-f06-r1-blight-save-integrity' && contains(github.event.head_commit.message, '[full]') || github.ref == 'refs/heads/ci/wob-f06-soul-rune-identities' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/ci/wob-f051-soul-reinforcement' || github.ref == 'refs/heads/ci/wob-f0511-save-integrity' || github.ref == 'refs/heads/ci/wob-f0512-save-freshness' || github.ref == 'refs/heads/ci/wob-f0512-r1-save-confirmation' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
+    if: github.ref == 'refs/heads/ci/wob-f06-r1-blight-save-integrity' || github.ref == 'refs/heads/ci/wob-f06-soul-rune-identities' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/ci/wob-f051-soul-reinforcement' || github.ref == 'refs/heads/ci/wob-f0511-save-integrity' || github.ref == 'refs/heads/ci/wob-f0512-save-freshness' || github.ref == 'refs/heads/ci/wob-f0512-r1-save-confirmation' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -444,7 +437,6 @@ jobs:
             node tests/encounters/fairness.mjs patrol "$seed"
           done
   recovery:
-    if: github.ref != 'refs/heads/ci/wob-f06-r1-blight-save-integrity' || contains(github.event.head_commit.message, '[full]')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -498,7 +490,6 @@ jobs:
         run: node --expose-gc tests/large/retention.mjs --standard
 
   runes:
-    if: github.ref != 'refs/heads/ci/wob-f06-r1-blight-save-integrity' || contains(github.event.head_commit.message, '[full]')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -524,7 +515,6 @@ jobs:
           path: rune-images/
 
   fieldwork:
-    if: github.ref != 'refs/heads/ci/wob-f06-r1-blight-save-integrity' || contains(github.event.head_commit.message, '[full]')
     strategy:
       fail-fast: false
       matrix:
@@ -553,7 +543,6 @@ jobs:
           path: traces
 
   observatory:
-    if: github.ref != 'refs/heads/ci/wob-f06-r1-blight-save-integrity' || contains(github.event.head_commit.message, '[full]')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -618,6 +607,7 @@ jobs:
           node tests/refund/compat.mjs > refund-report/compat.jsonl
           node tests/refund/host.mjs > refund-report/host.jsonl
           node tests/refund/interrupt.mjs > refund-report/interrupt.jsonl
+          node tests/refund/profile.mjs > refund-report/cost.jsonl
           node build.mjs --check
           cmp .f06/index.html index.html
           node tools/standard.mjs
