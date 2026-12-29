@@ -34,6 +34,11 @@ jobs:
               test "$(wc -l < "panel/$p-long.jsonl")" -eq 2
             done
           fi
+          fresh=$((SEED+100))
+          for p in parent combined; do
+            node tests/survival/career.mjs "$p" "$fresh" "$fresh" confirmation > "panel/$p-confirm.jsonl"
+            test "$(wc -l < "panel/$p-confirm.jsonl")" -eq 6
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -653,6 +658,7 @@ jobs:
           )
           node tests/survival/frozen.mjs | tee refund-report/frozen.jsonl
           node --test tests/survival/*.test.mjs
+          node --expose-gc tests/survival/cost.mjs .accepted > refund-report/matched.jsonl
           STORIES=refund-report node tests/survival/story.mjs .accepted > refund-report/story.jsonl
       - name: Pin the six F06 refusals and both successful controls
         shell: bash

@@ -8,7 +8,8 @@ import assert from 'node:assert/strict'
 import plan from './cohorts.json' with {type:'json'}
 const [,,name,from,until=from,group='development']=process.argv
 const first=Number(from),last=Number(until)
-assert(['development','extended'].includes(group))
+assert(['development','extended','confirmation'].includes(group))
+if(group!=='development')assert(['parent','combined'].includes(name))
 assert(plan.policies.includes(name)&&first>=plan[group][0]&&last<=plan[group][1]&&last>=first)
 const defense=!['walk','parent'].includes(name),walk=!['defense','parent'].includes(name)
 registerHooks({load(url,context,next){
