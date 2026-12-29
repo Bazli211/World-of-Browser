@@ -176,7 +176,38 @@ async function quota(){
     })
   }finally{server.close()}
 }
+async function career(race){
+  const {story}=await import('../survival/story.mjs')
+  const {frames,cuts}=await story(race)
+  for(const [phase,tick] of cuts){
+    const raw=frames.get(tick),label='career-'+race+'-'+tick
+    const profile=join(root,label),source=join(root,label+'.json')
+    const copy=await m.decode(raw)
+    m.tick(copy)
+    const next=await m.encode(copy)
+    await writeFile(source,raw)
+    let file
+    await chrome(profile,async(tab,call)=>{
+      const t=await open(tab,!!race)
+      await load(t,source,tick)
+      await pause(t,0,tick)
+      file=await download(t,call,raw)
+    })
+    await chrome(profile,async(tab,call)=>{
+      for(const portable of [false,true]){
+        const t=await open(tab,!!race)
+        if(portable)await load(t,file,tick)
+        else await resume(t,tick)
+        await pause(t,1,tick+1)
+        await download(t,call,next)
+        await t.close()
+      }
+    })
+    console.log('WORKSHOP',JSON.stringify({race,phase,tick,restartAndImport:hash(next)}))
+  }
+}
 try{
+  for(const race of [0,1])await career(race)
   for(const spell of spells)for(const mobile of [false,true])for(const cut of [24,25,26,23,27])await journey(spell,cut,mobile)
   await race()
   await quota()
