@@ -30,13 +30,15 @@ export function panelFor(book,origins,aimFor){
  }
  function preview(z,h,p,n,aim,t){
   const target=aimFor(z,h,p,n,aim),bend=n.op==='bend',mark=n.op==='detonate'
-  const ash=z.residue.filter(m=>m.kind==='ash'&&m.owner===h.id)
+  const ash=z.residue.filter(m=>m.kind==='ash'&&m.owner===h.id&&m.end>(z.age??z.clock))
   const chosen=target?.aim??aim??{dir:1,...(bend?{pivot:2,turn:1}:mark?{mark:ash[0]?.id}:{})}
   const path=target??aimFor(z,h,p,n,chosen)
   const issue=reason(h,n,t)||(!path?(mark?'No owned ash in reach along this ray':'Blocked direction'):'')
   let grid=''
   const occupied=b=>!b.spawn&&b.id!==undefined
-  for(let y=p.y-4;y<=p.y+4;y++)for(let x=p.x-4;x<=p.x+4;x++){
+  // Reignite can reach one tile beyond the four-tile ash selection range.
+  const radius=5
+  for(let y=p.y-radius;y<=p.y+radius;y++)for(let x=p.x-radius;x<=p.x+radius;x++){
    const at=b=>b.x===x&&b.y===y
    const hit=path?.cells.find(at),b=(z.fighters??z.beasts).find(b=>occupied(b)&&at(b))
    const m=ash.some(at)
