@@ -35,7 +35,7 @@ export function consider(w,z,h,p,move){
     if(!hits.length)continue
     const health=hits.reduce((sum,b)=>sum+b.hp,0)
     if(health<=8&&h.cooldown<=w.tick&&!z.fighters)continue
-    const control=n.group==='ground',pressure=h.hp<55||hits.length>1
+    const control=n.group==='ground',pressure=p.hp<55||hits.length>1
     const score=Math.min(n.base,health)-n.cost/5+(control&&(pressure||h.persona==='Warden')?16:0)+
       (n.op==='detonate'?9:0)+(n.op==='bend'&&h.persona==='Explorer'?4:0)
     if(score>best){intent={...basic,...a,aim:target.aim};best=score}
