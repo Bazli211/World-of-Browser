@@ -1,5 +1,9 @@
 # Candidate milestones
 
+## F06.1 · Autonomous survival and workshop visits
+
+[Runescript field decisions](autonomous-survival.md) follow the accepted regional clock repair. The candidate retains existing combat and service rules. Review reinforcement pace and crown participation separately before integration.
+
 ## F05.1.1 · Save integrity review
 
 [Classic recovery](save-integrity.md) protects both checkpoint layers and the only good copy during rotation. F05.1 and this repair remain gated together.
