@@ -65,6 +65,7 @@ for(const spell of spells)for(const start of [20,21]){
       cuts.push(save)
     }
   }
+  assert(first,'expected the new defense after settlement')
   const end=await m.encode(w)
   for(const cut of cuts){
     const copy=await m.decode(cut)

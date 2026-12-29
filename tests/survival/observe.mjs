@@ -7,6 +7,7 @@ import {hear} from '../runes/watch.mjs'
 
 const instrument={
   'engine.ts':[
+    ['return quiet // @basin','return (globalThis.__field?.("quiet",r,h),quiet) // @basin'],
     ['if(r.clock%24!==h.id%24)return {}','if(r.clock%24!==h.id%24){globalThis.__field?.("quiet",r,h);return {}}'],
     ['if(b)impact(w,r,b,h,fx,false,bolt.origin)',
       'if(b){globalThis.__field?.("impact",r,h,{target:b.id,intended:bolt.target,launch:h.cooldown-6});impact(w,r,b,h,fx,false,bolt.origin)}'],
@@ -14,6 +15,7 @@ const instrument={
   ],
   'runefield.ts':[
     ['execute(w,r,h,a,fx)','globalThis.__field?.("intent",r,h,{auto,action:a});execute(w,r,h,a,fx);globalThis.__field?.("step",r,h)'],
+    ['guards.set(h,b)','globalThis.__field?.("defend",r,h,{target:b.id});guards.set(h,b)'],
     ['r.bolts.push(','globalThis.__field?.("launch",r,h,{target:target.id});r.bolts.push(']
   ]
 }
