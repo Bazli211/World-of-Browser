@@ -72,6 +72,10 @@ function hero(w,h){
       const previous=s.form-rune(h,'wob.runes:kindle')?.cooldown
       ensure(!z.fighters&&n.op==='ash'&&c.due===age+1&&trained(h,'wob.runes:banked-ember'))
       ensure(previous>0&&bounded(c.accepted-previous,8,15)&&bounded(w.tick-c.accepted,1,5))
+      // An occupied region advances at least on multiples of three.
+      // Ashwake starts on local step five. Only the pulse step has run since.
+      ensure(Math.floor((c.accepted-1)/3)-Math.floor(previous/3)<5)
+      ensure(Math.floor(w.tick/3)-Math.floor(c.accepted/3)<=1)
       const peers=z.residue.filter(m=>m.owner===h.id&&m.seq===c.seq-1)
       const m=peers[0]
       ensure(peers.length===1&&m.id===c.latePulse&&m.id===h.id+'.'+m.seq+'.0')
