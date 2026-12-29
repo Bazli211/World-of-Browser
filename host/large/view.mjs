@@ -19,7 +19,8 @@ export function terrain(r,p){
   return Object.freeze({v:stamp(cells),cells})
 }
 const point=({x,y})=>({x,y})
-import {options,canStudy} from '../../src/runes.ts'
+import {warning} from '../../src/aim.ts'
+import {options,canStudy,rune} from '../../src/runes.ts'
 export function project(room,s){
   const w=room.w,h=w.heroes[s.id-1],d=duelFor(w,h)
   const entities={},pages={},self=structuredClone({
@@ -42,7 +43,7 @@ export function project(room,s){
       tells:w.heroes.flatMap(a=>{
         const p=a.soul.pending
         if(!p||(duelFor(w,a)??region(w,a))!==z)return []
-        return p.cells.filter(near).map(q=>({...point(q),owner:a.id,due:p.due}))
+        return warning(z,a,p.origin,rune(a,p.id),p,near).map(q=>({...point(q),owner:a.id,due:p.due,...(q.beyond&&{beyond:true})}))
       })}
   }
   if(room.standard)view.nav=s.nav??null

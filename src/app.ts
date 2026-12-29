@@ -30,7 +30,7 @@ import { signpost } from './frontier.ts'
 import { campbook } from './campbook.ts'
 import { panelFor } from './runepanel.ts'
 import { book as spells, origins, source } from './runes.ts'
-import { aimFor } from './aim.ts'
+import { previewAim, warning } from './aim.ts'
 import { ground, reachable } from './regions.ts'
 #end */
 const el=(id:string)=>document.getElementById(id)!
@@ -102,7 +102,7 @@ const recoveryLink=()=>copies.length?btn('previous','Previous version saves','li
 /* #standard
 const tracker=trailWatch()
 let strict=false,scriptBook,aiming
-const lens=panelFor(spells,origins,aimFor)
+const lens=panelFor(spells,origins,previewAim)
 const report=message=>{
   el('saved').textContent=message
   if(modal.open&&document.getElementById('checkpoint'))el('checkpoint').textContent=message
@@ -548,10 +548,11 @@ function draw(t:number){
 /* #standard
   if(world.progression){
     const z=duel??r,tells=[]
+    const shown=q=>q.x>=v.x&&q.x<v.x+v.cols&&q.y>=v.y&&q.y<v.y+v.rows
     for(const a of world.heroes){
       const p=a.soul.pending
       if(p&&(duelFor(world,a)??region(world,a))===z)
-        for(const tile of [p.origin,...p.cells])tells.push({...tile,hot:a.race})
+        for(const tile of [p.origin,...warning(z,a,p.origin,lens.item(p.id),p,shown)])tells.push({...tile,hot:a.race})
     }
     lens.draw(c,v,z.residue,tells,z.age??z.clock,t,ascii)
   }

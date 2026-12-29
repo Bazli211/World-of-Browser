@@ -38,14 +38,14 @@ export function panelFor(book,origins,aimFor){
   const occupied=b=>!b.spawn&&b.id!==undefined
   for(let y=p.y-4;y<=p.y+4;y++)for(let x=p.x-4;x<=p.x+4;x++){
    const at=b=>b.x===x&&b.y===y
-   const hit=path?.cells.some(at),b=(z.fighters??z.beasts).find(b=>occupied(b)&&at(b))
+   const hit=path?.cells.find(at),b=(z.fighters??z.beasts).find(b=>occupied(b)&&at(b))
    const m=ash.some(at)
-   const glyph=at(p)?'@':b?'!':m?'*':hit?'×':'·'
-   grid+='<i'+(hit?' class="lit"':'')+'>'+glyph+'</i>'
+   const glyph=at(p)?'@':b?'!':m?'*':hit?.beyond?'?':hit?'×':'·'
+   grid+='<i'+(hit?.beyond?' data-tail':'')+(hit?' class="lit"':'')+'>'+glyph+'</i>'
   }
   const coord=q=>q.x+','+q.y
   const body='<section class="inscription" style="--ink:'+origin(h).color+'"><div class="sight" aria-hidden="true">'+grid+'</div>'+
-    '<small>@ You · ! Target · * Ash · × Path</small><div class="runeRow">'+['North','East','South','West'].map((v,d)=>button('face'+d,v,false,d===chosen.dir)).join('')+'</div>'+
+    '<small>@ You · ! Target · * Ash · × Path</small>'+(path?.cells.some(c=>c.beyond)?'<small>? The line continues if the target moves.</small>':'')+'<div class="runeRow">'+['North','East','South','West'].map((v,d)=>button('face'+d,v,false,d===chosen.dir)).join('')+'</div>'+
     (bend?'<div class="runeRow">'+[1,2,3].map(k=>button('pivot'+k,'Bend '+k,false,chosen.pivot===k)).join('')+button('turnSide',chosen.turn===1?'↷ Right':'↶ Left')+'</div>':'')+
     (mark?'<div class="runeRow">'+ash.map(m=>button('ash'+m.id,'Ash '+coord(m),false,chosen.mark===m.id)).join('')+'</div>':'')+
     '<p role="status">'+(issue||path.cells.map(coord).join(' → '))+'</p><div class="runeRow">'+button('release','Cast '+n.name+' · '+n.cost+' '+resource(h),!!issue)+button('close','Cancel')+'</div></section>'
@@ -69,7 +69,8 @@ export function panelFor(book,origins,aimFor){
    const ice=m.kind==='frost',ash=m.kind==='ash',hot=ash||m.hot
    c.strokeStyle=c.fillStyle=hot?'#ffaf5e':'#a8fff1'
    const radius=s*(motion&&m.pulse?Math.min(.49,(m.pulse-now+2)/12):.38)
-   if(ascii)c.fillText(ash?'*':ice?'+':'!',x,y)
+   if(ascii)c.fillText(ash?'*':ice?'+':m.beyond?'?':'!',x,y)
+   else if(m.beyond)c.strokeRect(x-s*.3,y-s*.3,s*.6,s*.6)
    else if(hot){c.beginPath();c.arc(x,y,radius,0,Math.PI*2);c.stroke()}
    else{
     const q=motion&&!ice?Math.round(1.5*Math.sin(t/55)):0

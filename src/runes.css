@@ -17,3 +17,4 @@
 .sight i.lit{background:var(--ink);color:#111c21}
 #channel[hidden],.modes[hidden]{display:none}
 @media(max-width:460px){.inscription button{font-size:13px;padding:6px}.inscription p{font-size:13px}}
+.sight i[data-tail]{background:#101c28;color:var(--ink);outline:1px dashed;outline-offset:-2px}

@@ -4,7 +4,7 @@ const glyphs=(()=>{
  const dist=(a,b)=>Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))
  const open=(z,p)=>'.,:='.includes(cellAt(z.view,p.x,p.y))
 /*aim*/
- return panelFor(runeList,runeOrigins,aimFor)
+ return panelFor(runeList,runeOrigins,previewAim)
 })()
 const ink=el('ink')
 let preview,treeNode

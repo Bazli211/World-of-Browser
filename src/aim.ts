@@ -10,7 +10,7 @@ const enemies=(z,h)=>z.fighters?z.fighters.filter(f=>f.id!==h.id):z.beasts.filte
 export const context=z=>z.fighters?'trial-'+z.faction:z.id
 export const same=(a,b)=>a.x===b.x&&a.y===b.y
 export const order=(a,b)=>a.owner-b.owner||a.seq-b.seq
-export function shape(z,p,n,aim){
+export function shape(z,p,n,aim,probe=free){
   if(!aim||!bounded(aim.dir,0,3))return []
   const bend=n.op==='bend'
   if(bend&&(!bounded(aim.pivot,1,3)||![1,-1].includes(aim.turn)))return []
@@ -18,7 +18,7 @@ export function shape(z,p,n,aim){
   const tiles=[]
   for(let i=1;i<=n.range;i++){
     a=step(a,bend&&i>aim.pivot?(aim.dir+4+aim.turn)%4:aim.dir)
-    if(!free(z,a))break
+    if(!probe(z,a))break
     tiles.push(a)
     if(n.op==='fan'&&i===2)for(const k of [1,3]){
       const side=step(a,(aim.dir+k)%4)
@@ -54,7 +54,7 @@ export function aimFor(z,h,p,n,explicit){
     }else{
       const hits=contacts(z,h,cells),first=hits[0]
       if(!explicit&&!first)return
-      const line=first&&['ray','bend','ember'].includes(n.op)
+      const line=first&&stops(n)
       found.push({aim:a,cells:line?cells.slice(0,first.i+1):cells,score:first?.i??9,tile:first?key(z,first.b):0})
     }
   }
@@ -73,4 +73,18 @@ export function aimFor(z,h,p,n,explicit){
     }
   }
   return found.sort((a,b)=>a.score-b.score||a.tile-b.tile)[0]
+}
+
+const stops=n=>['ray','bend','ember'].includes(n.op)
+// A paid prefix describes contact at aim time. The opponent can move before
+// release. Trace only public cells, treating the hidden part as unknown.
+export function warning(z,h,p,n,c,visible=()=>true){
+  if(!stops(n))return c.cells.filter(visible)
+  const cells=shape(z,p,n,c.aim,(area,q)=>!visible(q)||free(area,q)).filter(visible)
+  const hit=contacts(z,h,cells)[0]
+  return hit?cells.map((q,i)=>i>hit.i?{...q,beyond:true}:q):cells
+}
+export function previewAim(z,h,p,n,aim){
+  const c=aimFor(z,h,p,n,aim)
+  return c&&{...c,cells:warning(z,h,p,n,c)}
 }
