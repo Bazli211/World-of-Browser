@@ -3,6 +3,43 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
+  survival:
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [2201,2202,2203,2204,2205,2206,2207,2208,2209,2210,2211,2212,2213,2214,2215,2216,2217,2218,2219,2220,2221,2222,2223,2224]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Match field decisions by origin, activity and policy
+        shell: bash
+        env:
+          SEED: ${{ matrix.seed }}
+        run: |
+          mkdir panel
+          for p in parent defense walk combined break; do
+            if [ "$SEED" = 2201 ] && [ "$p" = combined ]; then export TRACE=panel; else unset TRACE; fi
+            node tests/survival/career.mjs "$p" "$SEED" > "panel/$p.jsonl"
+            test "$(wc -l < "panel/$p.jsonl")" -eq 6
+          done
+          if (( SEED <= 2208 )); then
+            for p in parent combined; do
+              node tests/survival/career.mjs "$p" "$SEED" "$SEED" extended > "panel/$p-long.jsonl"
+              test "$(wc -l < "panel/$p-long.jsonl")" -eq 2
+            done
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: survival-${{ matrix.seed }}
+          path: panel/
+
   freshness:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
