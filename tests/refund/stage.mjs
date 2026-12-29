@@ -9,7 +9,7 @@ export async function engine(dir='.'){
   return Object.assign({},...await Promise.all(modules.map(f=>import(pathToFileURL(resolve(dir,f))))))
 }
 export const spells=['kindle','brand']
-export function setup(m,spell){
+export function setup(m,spell,opening='adjacent'){
   const w=m.start(1,false,2201,128),[vale,basin]=w.regions
   assert(m.switchHero(w,{id:4},'auto'))
   for(let i=0;i<100&&w.heroes[3].regionId!==basin.id;i++)m.tick(w,{travel:basin.id})
@@ -24,7 +24,10 @@ export function setup(m,spell){
   }
   for(const b of vale.beasts)if(!b.boss)b.move=vale.clock+10
   Object.assign(vale.beasts[1],{x:brand?26:25,y:10,move:vale.clock+6})
-  Object.assign(vale.beasts[6],{x:21,y:11})
+  // Keep the historical fight. In the pulse opening the creature moves
+  // into reach after the first otherwise idle defensive opportunity.
+  assert(['adjacent','pulse'].includes(opening))
+  Object.assign(vale.beasts[6],opening==='pulse'?{x:21,y:12,move:vale.clock+5}:{x:21,y:11})
   return w
 }
 export function input(spell){
@@ -38,7 +41,7 @@ export function advance(m,w,until,spell='kindle'){
   }
   return w
 }
-export async function fixture(m,spell='kindle',until=23){
-  const w=await m.decode(await m.encode(setup(m,spell)))
+export async function fixture(m,spell='kindle',until=23,opening='pulse'){
+  const w=await m.decode(await m.encode(setup(m,spell,opening)))
   return advance(m,w,until,spell)
 }

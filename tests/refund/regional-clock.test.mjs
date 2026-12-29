@@ -19,7 +19,7 @@ function possible(start,end,wanted,forceLast){
 }
 
 async function early(spell){
-  const w=await m.decode(await m.encode(setup(m,spell)))
+  const w=await m.decode(await m.encode(setup(m,spell,'pulse')))
   assert.equal(w.tick,11)
   for(let t=12;t<=23;t++){
     if(t===15||t===21)assert(m.switchHero(w,{id:4},'auto'))

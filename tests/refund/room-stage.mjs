@@ -3,7 +3,7 @@ import {engine,input} from './stage.mjs'
 const m=await engine()
 // Staged solo origin. Branch the clock before the spell, never edit a
 // pending action, hero ID, clock or receipt. Both controllers leave the Vale.
-export async function hosted(spell,delay=0){
+export async function hosted(spell,delay=0,opening='pulse'){
   const w=m.start(0,true,2201,128),[vale,basin]=w.regions
   const travel={travel:basin.id}
   while(w.tick<11+delay){
@@ -20,7 +20,8 @@ export async function hosted(spell,delay=0){
   }
   for(const b of vale.beasts)if(!b.boss)b.move=vale.clock+10
   Object.assign(vale.beasts[1],{x:spell==='brand'?26:25,y:10,move:vale.clock+6})
-  Object.assign(vale.beasts[6],{x:21,y:11,hp:12})
+  assert(['adjacent','pulse'].includes(opening))
+  Object.assign(vale.beasts[6],opening==='pulse'?{x:21,y:12,move:vale.clock+5,hp:12}:{x:21,y:11,hp:12})
   const u=await m.decode(await m.encode(w))
   const seat=new Map([[4,{}]])
   m.tick(u,input(spell),seat)
