@@ -7,6 +7,7 @@ import {hear} from '../runes/watch.mjs'
 
 const instrument={
   'engine.ts':[
+    ['if(step)return step // @basin','if(step){globalThis.__field?.("shop",r,h,step);return step} // @basin'],
     ['return quiet // @basin','return (globalThis.__field?.("quiet",r,h),quiet) // @basin'],
     ['if(r.clock%24!==h.id%24)return {}','if(r.clock%24!==h.id%24){globalThis.__field?.("quiet",r,h);return {}}'],
     ['if(b)impact(w,r,b,h,fx,false,bolt.origin)',
@@ -44,7 +45,7 @@ export function observed(tick,world,input={},guests=new Map(),only=0){
       row.action=structuredClone(extra.action)
       row.reason=h.soul.pending?'pending':h.trip?'expedition':extra.action.travel?'gate':
         extra.action.prey!==undefined?'hunt':extra.action.goal?'goal':extra.action.attack?'attack':
-        current.get(h.id)?.kind==='quiet'?'quiet':'hold'
+        current.get(h.id)?.kind==='shop'?'shop':current.get(h.id)?.kind==='quiet'?'quiet':'hold'
     }
     rows.push(row)
     current.set(h.id,row)

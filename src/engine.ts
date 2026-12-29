@@ -1,7 +1,7 @@
 // One deterministic 100 ms tick. Positions belong to exactly one local grid.
 import {bindSoul,denyLegacy,study,replenish} from './runes.ts' // @basin
 import {forget,frost,racial as fieldOrigin} from './weave.ts' // @basin
-import {fieldStep,quiet} from './runefield.ts' // @basin
+import {fieldStep,quiet,workshop} from './runefield.ts' // @basin
 import {practice} from './runebot.ts' // @basin
 import {steer} from './steering.ts' // @basin
 import {roam,returnSite} from './patrol.ts' // @basin
@@ -437,6 +437,10 @@ function brain(w:World,r:Region,h:Hero):Action{
     if(dist(h,goal))return {goal,attack:true}
     h.nextTrip=w.tick+1
   }
+  if(w.progression){ // @basin
+    const step=workshop(w,r,h,h.hp/maxHP(h)) // @basin
+    if(step)return step // @basin
+  } // @basin
   if(w.progression&&r.clock%24!==h.id%24&&!h.trip&&w.tick<h.nextTrip)return quiet // @basin
   if(r.clock%24!==h.id%24)return {}
   const retreat=h.persona==='Warden'?.50:h.persona==='Hunter'?.23:.32
