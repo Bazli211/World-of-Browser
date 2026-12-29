@@ -371,7 +371,7 @@ jobs:
           retention-days: 14
 
   trails:
-    if: github.ref == 'refs/heads/ci/wob-f061-autonomous-survival' || github.ref == 'refs/heads/ci/wob-f06-r1-1-regional-clock-integrity' || github.ref == 'refs/heads/ci/wob-f06-r1-blight-save-integrity' || github.ref == 'refs/heads/ci/wob-f06-soul-rune-identities' || github.ref == 'refs/heads/ci/wob-f05-g21-stabilization' || github.ref == 'refs/heads/ci/wob-f05-g22-navigation' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/ci/wob-f051-soul-reinforcement' || github.ref == 'refs/heads/ci/wob-f0511-save-integrity' || github.ref == 'refs/heads/ci/wob-f0512-save-freshness' || github.ref == 'refs/heads/ci/wob-f0512-r1-save-confirmation' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
+    if: github.ref == 'refs/heads/ci/wob-f062-rune-combat-balance' || github.ref == 'refs/heads/ci/wob-f061-autonomous-survival' || github.ref == 'refs/heads/ci/wob-f06-r1-1-regional-clock-integrity' || github.ref == 'refs/heads/ci/wob-f06-r1-blight-save-integrity' || github.ref == 'refs/heads/ci/wob-f06-soul-rune-identities' || github.ref == 'refs/heads/ci/wob-f05-g21-stabilization' || github.ref == 'refs/heads/ci/wob-f05-g22-navigation' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/ci/wob-f051-soul-reinforcement' || github.ref == 'refs/heads/ci/wob-f0511-save-integrity' || github.ref == 'refs/heads/ci/wob-f0512-save-freshness' || github.ref == 'refs/heads/ci/wob-f0512-r1-save-confirmation' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
@@ -404,7 +404,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   navigation:
-    if: github.ref == 'refs/heads/ci/wob-f061-autonomous-survival' || github.ref == 'refs/heads/ci/wob-f06-r1-1-regional-clock-integrity' || github.ref == 'refs/heads/ci/wob-f06-r1-blight-save-integrity' || github.ref == 'refs/heads/ci/wob-f06-soul-rune-identities' || github.ref == 'refs/heads/ci/wob-f05-g22-navigation' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/ci/wob-f051-soul-reinforcement' || github.ref == 'refs/heads/ci/wob-f0511-save-integrity' || github.ref == 'refs/heads/ci/wob-f0512-save-freshness' || github.ref == 'refs/heads/ci/wob-f0512-r1-save-confirmation' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
+    if: github.ref == 'refs/heads/ci/wob-f062-rune-combat-balance' || github.ref == 'refs/heads/ci/wob-f061-autonomous-survival' || github.ref == 'refs/heads/ci/wob-f06-r1-1-regional-clock-integrity' || github.ref == 'refs/heads/ci/wob-f06-r1-blight-save-integrity' || github.ref == 'refs/heads/ci/wob-f06-soul-rune-identities' || github.ref == 'refs/heads/ci/wob-f05-g22-navigation' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/ci/wob-f051-soul-reinforcement' || github.ref == 'refs/heads/ci/wob-f0511-save-integrity' || github.ref == 'refs/heads/ci/wob-f0512-save-freshness' || github.ref == 'refs/heads/ci/wob-f0512-r1-save-confirmation' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -447,7 +447,7 @@ jobs:
           done
 
   boundary:
-    if: github.ref == 'refs/heads/ci/wob-f061-autonomous-survival' || github.ref == 'refs/heads/ci/wob-f06-r1-1-regional-clock-integrity' || github.ref == 'refs/heads/ci/wob-f06-r1-blight-save-integrity' || github.ref == 'refs/heads/ci/wob-f06-soul-rune-identities' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/ci/wob-f051-soul-reinforcement' || github.ref == 'refs/heads/ci/wob-f0511-save-integrity' || github.ref == 'refs/heads/ci/wob-f0512-save-freshness' || github.ref == 'refs/heads/ci/wob-f0512-r1-save-confirmation' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
+    if: github.ref == 'refs/heads/ci/wob-f062-rune-combat-balance' || github.ref == 'refs/heads/ci/wob-f061-autonomous-survival' || github.ref == 'refs/heads/ci/wob-f06-r1-1-regional-clock-integrity' || github.ref == 'refs/heads/ci/wob-f06-r1-blight-save-integrity' || github.ref == 'refs/heads/ci/wob-f06-soul-rune-identities' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/ci/wob-f051-soul-reinforcement' || github.ref == 'refs/heads/ci/wob-f0511-save-integrity' || github.ref == 'refs/heads/ci/wob-f0512-save-freshness' || github.ref == 'refs/heads/ci/wob-f0512-r1-save-confirmation' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -546,10 +546,13 @@ jobs:
           node build.mjs --check
           node tools/standard.mjs
           node --test tests/runes/*.test.mjs
+          node --test tests/combat/*.test.mjs
           node tests/runes/controls.mjs
           node tests/runes/conformance.mjs
       - name: Offline creation, skill aiming, forge and two connected profiles
-        run: node tests/runes/browser.mjs
+        run: |
+          node tests/runes/browser.mjs
+          node tests/combat/browser.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
