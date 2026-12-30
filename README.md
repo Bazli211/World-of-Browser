@@ -1,5 +1,9 @@
 # World of Browser · v0.6.0-rc.1
 
+**First outing** · [Play alone or with a friend](docs/first-evening.md). Try an ordinary Runescript campaign, meet at Ash Camp and reopen your saved world. Practice trials use separate copies.
+
+This free, offline-first game welcomes local experiments under the [MIT license](LICENSE). Keep the notice. Export your world before experimenting, label your build, and use a separate browser profile and a separate room folder. Keep the original backup untouched. Friends should use matching content and the host’s client. Never post a private invitation or campaign save.
+
 [Release notes and save compatibility](RELEASE-NOTES.md) · [Standard guide](docs/standard.md) · [Private hosting](docs/hosting.md)
 
 **F06 playtest.** Choose [Runescript in Standard](docs/F06.md) to try Breathcaller or Emberheart in a separate world. Read the [workshop and save transfer guide](docs/reinforcement.md) before opening a previous save.
