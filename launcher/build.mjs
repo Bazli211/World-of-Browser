@@ -73,7 +73,8 @@ export function build(){
  const js=core+'\nconst clientHTML='+literal(client)+',soloFile='+literal(solo)+',buildID='+literal(tag)+'\n'+link+'\n'+app
  new Script(js)
  if(/<\/script/i.test(js))throw Error('Unexpected closing tag')
- const html=read('launcher/lobby.html').replace('/*style*/',()=>read('launcher/style.css'))
+ const html=read('launcher/lobby.html')
+   .replace('<!doctype html>',()=>'<!doctype html>\n<!--\n'+read('LICENSE')+'-->').replace('/*style*/',()=>read('launcher/style.css'))
    .replace('/*scene*/',()=>read('launcher/scene.js')).replace('/*runtime*/',()=>js)
  const bytes=Buffer.byteLength(html)
  if(bytes>512000)throw Error('Launcher too large '+bytes)

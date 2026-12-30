@@ -6,7 +6,25 @@ import (
  "net"
  "os"
  "github.com/pion/turn/v4"
+ "github.com/pion/stun/v3"
 )
+
+// Transit has no internet route. Only answer binding requests from the two
+// simulated home gateways. Never carry a game packet in this configuration.
+func bindings(conn net.PacketConn) {
+ buf:=make([]byte,2048)
+ for {
+   n,from,err:=conn.ReadFrom(buf)
+   if err!=nil{return}
+   addr:=from.(*net.UDPAddr)
+   if addr.IP.String()!="10.99.0.41"&&addr.IP.String()!="10.99.0.42"{continue}
+   m:=&stun.Message{Raw:buf[:n]}
+   if m.Decode()!=nil||m.Type!=stun.BindingRequest{continue}
+   reply:=stun.MustBuild(stun.NewTransactionIDSetter(m.TransactionID),stun.BindingSuccess,
+     &stun.XORMappedAddress{IP:addr.IP,Port:addr.Port},stun.Fingerprint)
+   conn.WriteTo(reply.Raw,addr)
+ }
+}
 
 func main() {
  host:=os.Args[1]
@@ -17,6 +35,13 @@ func main() {
  key:=turn.GenerateAuthKey("test","friends",input.Text())
  conn,err:=net.ListenPacket("udp4",host+":0")
  if err!=nil{panic(err)}
+ if len(os.Args)==3&&os.Args[2]=="stun"{
+   defer conn.Close()
+   go bindings(conn)
+   fmt.Println(conn.LocalAddr().(*net.UDPAddr).Port)
+   input.Scan()
+   return
+ }
  service,err:=turn.NewServer(turn.ServerConfig{
    Realm:"friends",
    AuthHandler:func(user,realm string,src net.Addr)([]byte,bool){

@@ -142,6 +142,7 @@ function warn(reason,retry=false){
  $('warning').hidden=false
  $('reason').textContent=reason
  $('retrySave').hidden=!retry
+ $('quit').hidden=!retry||!room?.pause?.startsWith('Save paused')
 }
 async function checkpoint(){
  if(saving)return saving
@@ -202,10 +203,10 @@ function disconnect(){
  online=false
  $('incoming').value=$('outgoing').value=$('secret').value=$('user').value=''
 }
-async function end(){
+async function end(discard=false){
  if(closing)return
  closing=true
- if(room){
+ if(room&&!discard){
    if(saving)await saving
    if(dirty&&!await checkpoint()){closing=false;return}
  }
@@ -215,6 +216,10 @@ async function end(){
  page('home')
 }
 $('end').onclick=()=>end()
+$('quit').onclick=()=>{
+ if(!host||saving||!room?.pause?.startsWith('Save paused'))return
+ if(confirm('Leave without saving this journey? Unsaved progress will be lost. Cancel to export a backup first.'))void end(true)
+}
 $('inviteAgain').onclick=async()=>{
  if(closing||online&&!confirm('Disconnect Mira and make a fresh invite? Progress will be saved first.'))return
  closing=true
@@ -272,7 +277,7 @@ function lost(c){
      room.seats[1].held=null
      room.seats[1].last=-Infinity
      $('connection').textContent='Friend left · Still hosting'
-     warn('Choose New invite to bring your friend back. The world keeps running.')
+     if(!room.pause)warn('Choose New invite to bring your friend back. The world keeps running.')
      // The local player can continue even after the data channel closes.
      port.onmessage=({data})=>{if(room&&!closing)port.postMessage(exchange(room,0,data))}
    }else{

@@ -17,7 +17,11 @@ Open Standard.html offline. Choose Runescript and try seed 21, Basin size 256. A
 3. Use Travel (M) to reach Basin, then Travel again to walk to Ash Camp. In a room choose To basin and Walk to Ash Camp. A check marks your own visit. You can get there first. A creature can block a path, so try backing up or another route.
 4. Return home to spend three of your own ore per reinforcement at the workshop. Or keep exploring. Offline, Legacy lets you leave a hero roaming and read their history while playing a successor. Time passes only while the world runs.
 
-## Private room
+## Two friends, one file
+
+Open [Friends](friends.md) for a two-player adventure. The host sends an invite and the guest sends back a reply. The host keeps the world. Neither player needs a terminal.
+
+## Optional dedicated private room
 
 The host needs a project copy and Node 24. Run the following from the project root in a private terminal. No installation of packages is needed. The guest only needs a browser.
 

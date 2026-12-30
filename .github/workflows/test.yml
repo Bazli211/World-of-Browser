@@ -4,7 +4,7 @@ permissions:
   contents: read
 jobs:
   counter-careers:
-    if: github.ref == 'refs/heads/ci/wob-f062-c1-gameplay-coop' || github.ref == 'refs/heads/ci/wob-f062-c-counterplay'
+    if: github.ref == 'refs/heads/ci/wob-f062-c2-friends-launcher' || github.ref == 'refs/heads/ci/wob-f062-c1-gameplay-coop' || github.ref == 'refs/heads/ci/wob-f062-c-counterplay'
     strategy:
       fail-fast: false
       matrix:
@@ -413,7 +413,7 @@ jobs:
           retention-days: 14
 
   trails:
-    if: github.ref == 'refs/heads/ci/wob-f062-c1-gameplay-coop' || github.ref == 'refs/heads/ci/wob-f062-c-counterplay' || github.ref == 'refs/heads/ci/wob-f062-rune-combat-balance' || github.ref == 'refs/heads/ci/wob-f061-autonomous-survival' || github.ref == 'refs/heads/ci/wob-f06-r1-1-regional-clock-integrity' || github.ref == 'refs/heads/ci/wob-f06-r1-blight-save-integrity' || github.ref == 'refs/heads/ci/wob-f06-soul-rune-identities' || github.ref == 'refs/heads/ci/wob-f05-g21-stabilization' || github.ref == 'refs/heads/ci/wob-f05-g22-navigation' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/ci/wob-f051-soul-reinforcement' || github.ref == 'refs/heads/ci/wob-f0511-save-integrity' || github.ref == 'refs/heads/ci/wob-f0512-save-freshness' || github.ref == 'refs/heads/ci/wob-f0512-r1-save-confirmation' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
+    if: github.ref == 'refs/heads/ci/wob-f062-c2-friends-launcher' || github.ref == 'refs/heads/ci/wob-f062-c1-gameplay-coop' || github.ref == 'refs/heads/ci/wob-f062-c-counterplay' || github.ref == 'refs/heads/ci/wob-f062-rune-combat-balance' || github.ref == 'refs/heads/ci/wob-f061-autonomous-survival' || github.ref == 'refs/heads/ci/wob-f06-r1-1-regional-clock-integrity' || github.ref == 'refs/heads/ci/wob-f06-r1-blight-save-integrity' || github.ref == 'refs/heads/ci/wob-f06-soul-rune-identities' || github.ref == 'refs/heads/ci/wob-f05-g21-stabilization' || github.ref == 'refs/heads/ci/wob-f05-g22-navigation' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/ci/wob-f051-soul-reinforcement' || github.ref == 'refs/heads/ci/wob-f0511-save-integrity' || github.ref == 'refs/heads/ci/wob-f0512-save-freshness' || github.ref == 'refs/heads/ci/wob-f0512-r1-save-confirmation' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
@@ -446,7 +446,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   navigation:
-    if: github.ref == 'refs/heads/ci/wob-f062-c1-gameplay-coop' || github.ref == 'refs/heads/ci/wob-f062-c-counterplay' || github.ref == 'refs/heads/ci/wob-f062-rune-combat-balance' || github.ref == 'refs/heads/ci/wob-f061-autonomous-survival' || github.ref == 'refs/heads/ci/wob-f06-r1-1-regional-clock-integrity' || github.ref == 'refs/heads/ci/wob-f06-r1-blight-save-integrity' || github.ref == 'refs/heads/ci/wob-f06-soul-rune-identities' || github.ref == 'refs/heads/ci/wob-f05-g22-navigation' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/ci/wob-f051-soul-reinforcement' || github.ref == 'refs/heads/ci/wob-f0511-save-integrity' || github.ref == 'refs/heads/ci/wob-f0512-save-freshness' || github.ref == 'refs/heads/ci/wob-f0512-r1-save-confirmation' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
+    if: github.ref == 'refs/heads/ci/wob-f062-c2-friends-launcher' || github.ref == 'refs/heads/ci/wob-f062-c1-gameplay-coop' || github.ref == 'refs/heads/ci/wob-f062-c-counterplay' || github.ref == 'refs/heads/ci/wob-f062-rune-combat-balance' || github.ref == 'refs/heads/ci/wob-f061-autonomous-survival' || github.ref == 'refs/heads/ci/wob-f06-r1-1-regional-clock-integrity' || github.ref == 'refs/heads/ci/wob-f06-r1-blight-save-integrity' || github.ref == 'refs/heads/ci/wob-f06-soul-rune-identities' || github.ref == 'refs/heads/ci/wob-f05-g22-navigation' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/ci/wob-f051-soul-reinforcement' || github.ref == 'refs/heads/ci/wob-f0511-save-integrity' || github.ref == 'refs/heads/ci/wob-f0512-save-freshness' || github.ref == 'refs/heads/ci/wob-f0512-r1-save-confirmation' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -489,7 +489,7 @@ jobs:
           done
 
   boundary:
-    if: github.ref == 'refs/heads/ci/wob-f062-c1-gameplay-coop' || github.ref == 'refs/heads/ci/wob-f062-c-counterplay' || github.ref == 'refs/heads/ci/wob-f062-rune-combat-balance' || github.ref == 'refs/heads/ci/wob-f061-autonomous-survival' || github.ref == 'refs/heads/ci/wob-f06-r1-1-regional-clock-integrity' || github.ref == 'refs/heads/ci/wob-f06-r1-blight-save-integrity' || github.ref == 'refs/heads/ci/wob-f06-soul-rune-identities' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/ci/wob-f051-soul-reinforcement' || github.ref == 'refs/heads/ci/wob-f0511-save-integrity' || github.ref == 'refs/heads/ci/wob-f0512-save-freshness' || github.ref == 'refs/heads/ci/wob-f0512-r1-save-confirmation' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
+    if: github.ref == 'refs/heads/ci/wob-f062-c2-friends-launcher' || github.ref == 'refs/heads/ci/wob-f062-c1-gameplay-coop' || github.ref == 'refs/heads/ci/wob-f062-c-counterplay' || github.ref == 'refs/heads/ci/wob-f062-rune-combat-balance' || github.ref == 'refs/heads/ci/wob-f061-autonomous-survival' || github.ref == 'refs/heads/ci/wob-f06-r1-1-regional-clock-integrity' || github.ref == 'refs/heads/ci/wob-f06-r1-blight-save-integrity' || github.ref == 'refs/heads/ci/wob-f06-soul-rune-identities' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/ci/wob-f051-soul-reinforcement' || github.ref == 'refs/heads/ci/wob-f0511-save-integrity' || github.ref == 'refs/heads/ci/wob-f0512-save-freshness' || github.ref == 'refs/heads/ci/wob-f0512-r1-save-confirmation' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -758,7 +758,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [direct, relay]
+        mode: [direct, relay, networks]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -771,18 +771,26 @@ jobs:
           node launcher/build.mjs
           sha256sum Friends.html
           printf '%s\n' '46ad5d70dfd1b6c463672a55bd4709c22b902f57623fd86f28dbc32bfb616807  index.html' 'f91c298c8f84c0c6178b355eafd27d4a76365960494e4bc68a3e15090e894324  Standard.html' | sha256sum -c -
-      - name: Temporary TURN fixture restricted to this runner
-        if: matrix.mode == 'relay'
+      - name: Prepare a temporary STUN or TURN test fixture
+        if: matrix.mode != 'direct'
         run: |
           dir=$(mktemp -d)
           cp tests/friends/relay.go "$dir/"
           cd "$dir"
           go mod init example.org/friends/test
           go get github.com/pion/turn/v4@v4.1.4
+          go mod tidy
           go build -o fixture relay.go
           echo "FRIENDS_TEST_RELAY=$dir/fixture" >> "$GITHUB_ENV"
       - name: Two independent Chrome processes and disk restart
-        run: node tests/friends/browser.mjs
+        env:
+          WOB_RUNNER: ${{ runner.environment }}
+        run: |
+          if [[ "${{ matrix.mode }}" == networks ]]; then
+            bash tests/friends/networks.sh
+          else
+            node tests/friends/browser.mjs
+          fi
       - name: Compare shipped browser engine with the private host
         if: always() && matrix.mode == 'direct'
         run: node --test tests/friends/launcher.test.mjs
