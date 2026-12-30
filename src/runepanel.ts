@@ -23,7 +23,8 @@ export function panelFor(book,origins,aimFor){
    function suggest(h,sight,camp='',menu='Skills'){
      const n=list(h)[1],slot=h.build.slots.indexOf(n.id)
      let message=''
-     if(h.level===1)message=sight?'Tap a creature to hunt, or move with WASD and hold Space.':'Explore the Vale to spot creatures. Tap a path to walk.'
+     if(camp&&camp.startsWith('✓'))message=camp
+     else if(h.level===1)message=sight?'Tap a creature to hunt, or move with WASD and hold Space.':'Explore the Vale to spot creatures. Tap a path to walk.'
      else if(h.level>=n.level&&h.points&&!h.build.ranks[n.id])message='You earned a point! Open '+menu+' (K) to learn '+n.name+' or pick another skill.'
      else if(h.build.ranks[n.id]&&slot<0)message='Open '+menu+' (K) and select '+n.name+' to equip it for free.'
      else if(slot>=0&&!h.soul.seq)message='Tap '+n.name+' or press '+(slot+1)+' to aim. Stand still while casting.'

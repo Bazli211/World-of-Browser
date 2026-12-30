@@ -122,11 +122,15 @@ let tips=lens.advice()
 function lesson(w,h,v){
   const r=region(w),box=el('lesson')
   box.hidden=true
-  if(!w.progression||modal.open||document.hidden||h.hp<=maxHP(h)/2||duelFor(w,h)||prey!==undefined||
+  if(!w.progression||modal.open||document.hidden||w.heroes.some(a=>a.regionId===h.regionId&&a.soul.pending)||h.hp<=maxHP(h)/2||duelFor(w,h)||prey!==undefined||
      goal||route||held.size||h.soul.pending||h.cooldown>w.tick||r.bolts.length||
      r.beasts.some(b=>!b.spawn&&dist(b,h)<=2)||/^Unsaved/.test(el('saved').textContent))return
   const sight=r.beasts.some(b=>!b.spawn&&b.x>=v.x&&b.x<v.x+v.cols&&b.y>=v.y&&b.y<v.y+v.rows&&reachable(r,b,h))
-  const hint=tips.suggest(h,sight)
+  const camp=ground(r)?.sites?.find(s=>s.id==='wob.frontier:ash-camp')
+  const trail=camp&&open(r,camp)&&reachable(r,camp,h)?
+    h.notes?.visited.includes(camp.id)?'✓ Ash Camp visited. Explore another trail or head home to the workshop.':'Open Travel (M) and walk to Ash Camp.':
+    r===w.regions[0]&&!h.notes?.visited.includes('wob.frontier:ash-camp')?'Try Travel (M) → Basin. Meet at Ash Camp.':''
+  const hint=tips.suggest(h,sight,trail)
   if(hint){change('nudge',html(hint));box.hidden=false}
 }
 const report=message=>{
@@ -198,6 +202,14 @@ function begin(name:string){
   })
 }
 function bookAction(id:string){
+  if(id==='outing'&&!world){
+    dialog('One world, two ways to play',
+      '<h3>Play alone</h3><p>Start here for free offline play. Runescript gives each hero one permanent Soul Rune. Use Saved worlds to continue in this browser. Export a backup before moving the game.</p>'+
+      '<p>Practice separately with Runescript → Import copy. Each trial waits for Ready.</p>'+
+      '<h3>Play with a friend</h3><p>The host runs the included project with Node 24 and keeps the room save. Start with the friend guide in START-HERE. The guest only opens the private Friend link in a browser.</p>'+
+      '<p>127.0.0.1 stays on this computer. An authorized LAN test needs an explicitly chosen private address and uses unencrypted HTTP. After a restart, ask for the new link.</p>'+btn('close','Back to creation','primary'),false)
+    return true
+  }
   if(id==='stopDrawing'){generation?.abort();return true}
   if(id==='hideTip'){tips.dismiss();el('lesson').hidden=true;map.focus({preventScroll:true});return true}
   if(book.busy)return true
@@ -333,7 +345,7 @@ function showTitle(creating=false){
       '<button type="button" data-act="'+act+i+'"'+pressed(i===selected)+'>'+pic(n.name)+n.name+'</button>').join('')
 /* #standard
     panel.innerHTML=heading(shifted?'A new legacy':'Explore the Basin')+
-      (shifted?'':'<div class="modes" role="group" aria-label="Progression"><button id="ordinary" data-act="ordinary"'+pressed(!strict)+'>Standard</button><button id="strict" data-act="strict"'+pressed(strict)+'>Runescript</button></div>')+
+      (shifted?'':btn('outing','Play alone or with a friend','link outing')+'<div class="modes" role="group" aria-label="Progression"><button id="ordinary" data-act="ordinary"'+pressed(!strict)+'>Standard</button><button id="strict" data-act="strict"'+pressed(strict)+'>Runescript</button></div>')+
 #classic */
     panel.innerHTML=heading(shifted?'A new legacy':'Create your hero')+
       (shifted?'':choicesForSave()+(preview!.error?'<p>Play without saving. Export before leaving.</p>':
@@ -481,6 +493,7 @@ function persist(){
 }
 function start(w:World,terrain=background(w,ascii)){
 /* #standard
+  const restoring=world===undefined
   if(world!==w)tips=lens.advice()
   cached=w
 #classic */
@@ -505,7 +518,7 @@ function start(w:World,terrain=background(w,ascii)){
   update();draw(performance.now());persist()
 // #end
 /* #standard
-  const trial=w.progression&&duelFor(w,h)
+  const trial=restoring&&w.progression&&duelFor(w,h)
   if(trial){welcomeTrial(w,h,trial);return}
   notify(w.tick===0?'Press M for Basin · Find Sun Spire and return home.':'Playing as '+h.name,5200)
 #classic */
@@ -683,7 +696,7 @@ function dialog(title:string,body:string,checkpoint=true){
 function guide(){
 /* #standard
   if(strict){
-    dialog('Runescript','<p>Choose your origin once. J opens the workshop, M shows trails and L opens Legacy.</p><p>Hold Space to strike. Q aims your signature. Use arrows in the preview, then Cast or Cancel. A step during the next two ticks breaks the spell without refund.</p><p>K opens your tree. Learn and equip techniques, then press 1–3. Plan Turn before casting or reverse once with R. An ash ring pulses after four ticks. Detonate only your own ash. A frost strip slows up to two foes.</p>'+btn('close','Back','primary'),false)
+    dialog('Runescript','<p>Try Travel (M) → Basin, then Travel → Ash Camp. A check marks your own visit. A creature may block the path. Try another direction or come back later.</p><p>Choose your origin once. J opens the workshop, M shows trails and L opens Legacy.</p><p>Hold Space to strike. Q aims your signature. Use arrows in the preview, then Cast or Cancel. A step during the next two ticks breaks the spell without refund.</p><p>K opens your tree. Learn and equip techniques, then press 1–3. Plan Turn before casting or reverse once with R. An ash ring pulses after four ticks. Detonate only your own ash. A frost strip slows up to two foes.</p>'+btn('close','Back','primary'),false)
     return
   }
   dialog('Field guide','<h3>Travel</h3><p>Open Travel with M or tap a blue gate (&gt;). The hero walks to the crossing. Click another tile to cancel. Gates connect regions in both directions. From the Vale, choose Basin. Press M again to walk to a bridge, pass or landmark. Reach Sun Spire and find the gate home. Use Legacy to check on your roaming heroes. Moonrise and Wayfarer are included.</p><h3>Win a crown</h3><p>Hunt the creatures with red marks to earn XP. At level 3, open Crowns to claim a vacant title or challenge its holder. You can keep playing as ruler.</p>'+
@@ -736,7 +749,7 @@ function menu(){
     btn('sound',music?'Mute sounds':'Enable sounds')+btn('export','Export world')+btn('import','Import world')+recoveryLink()+
 // #end
 /* #standard
-    btn('home','Save and return to title')+'</div><p><span id="checkpoint" role="status">'+html(el('saved').textContent)+'</span> · Keep a file backup before moving the game. Imports open from the title screen.</p>')
+    btn('home','Save and return to title')+'</div><p><span id="checkpoint" role="status">'+html(el('saved').textContent)+'</span> · Saved shows the last verified tick. Reopen via Saved worlds with the same mode. Export before moving the game.</p>')
 #classic */
     btn('home','Save and return to title')+btn('review','Review saved world')+'</div><p><span id="receipt" role="status">'+el('saved').textContent+'</span>. '+(pending?'Upgrade save incomplete. Keep the original and export this world before closing.':'Export a copy before moving the HTML file or clearing browser data.')+'</p>',false)
 // #end

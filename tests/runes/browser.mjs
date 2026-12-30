@@ -192,6 +192,12 @@ async function shared(){
    const url=i=>'http://127.0.0.1:'+server.address().port+'/#'+room.seats[i].token
    const a=await one(url(0)),b=await two(url(1),{mobile:true})
    for(const t of [a,b])await wait(t,"el('status').textContent==='Connected'")
+   for(const [i,t] of [a,b].entries()){
+     assert.match(await t.evaluate("el('stats').textContent"),/0 \/ 44 XP/)
+     assert.match(await t.evaluate("el('seat').textContent"),i?/Friend · Mira/:/Host · Rowan/)
+     assert(await t.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+     await capture(t,'first-hunt-'+i)
+   }
    await tap(a,'#glyph')
    await b.invoke('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1})
    await tap(b,'#burst',true);await tap(b,act('face1'),true)

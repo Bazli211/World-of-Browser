@@ -20,7 +20,10 @@ function refreshGlyphs(v,h){
  const safe=!v.area.arena&&!ink.open&&!attacking&&!goal&&!dir&&!recovery&&!state.notice&&
    p.hp>p.cap/2&&!h.soul.pending&&h.cooldown<=state.tick&&!v.shots.length&&!v.magic.tells.length&&
    !foes.some(([,b])=>Math.max(Math.abs(b.x-p.x),Math.abs(b.y-p.y))<=2)
- const tip=safe?tips.suggest(h,foes.length,'','Rune tree'):''
+ const camp=v.signs?.find(s=>s.name==='Ash Camp')
+ const trail=camp&&!camp.closed?(camp.visited?'✓ Ash Camp visited. Explore or head home to the workshop.':'Select Walk to Ash Camp.'):
+   v.gates?.some(g=>g.to==='wob.frontier:basin')?'Choose To basin and meet at Ash Camp.':''
+ const tip=safe&&!el('joining').open?tips.suggest(h,foes.length,trail,'Rune tree'):''
  el('lesson').hidden=!tip
  text('nudge',tip)
  const c=h.soul.pending

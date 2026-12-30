@@ -20,9 +20,13 @@ progress{width:100%;accent-color:#89e7bd;height:11px}#actions,#routes,#kit{displ
 #walkStop #retry{background:#9fefd2;color:#09201d}
 #note{min-height:23px}footer{padding:10px 0;border-top:1px solid #355051}summary{cursor:pointer;color:#9fefd2;padding:6px 0}
 @media(max-width:760px){body{padding:10px 12px}header{padding-bottom:7px}header b{font-size:10px}main{display:block;margin:6px 0}aside{border:0;padding:0}h1{font-size:24px}h2{font-size:19px}button{font-size:13px;padding:8px}#pad{grid-template-columns:repeat(4,1fr);max-width:none}#pad button:first-child,#pad button:nth-child(2),#pad button:last-child{grid-column:auto}#stats{line-height:1.35}#actions{margin:4px 0}canvas{max-height:47vh;max-width:47vh;margin:7px auto}}
+#joining{margin:6px 0;color:#c3dcd8;font-size:14px}#joining summary{cursor:pointer;padding:7px 0}#joining p{max-width:64ch}#together{color:#a6f2ce}#returnHelp{color:#ffd093}
 </style>
 <header><b>World of Browser &nbsp;/&nbsp; Frontier</b><span id="status" role="status">Synchronizing…</span><button hidden id="take">Take control</button></header>
-<div id="notice"></div>
+<div id="notice"></div><div role="status" id="returnHelp"></div>
+<details id="joining"><summary><span id="seat">Private room</span> · How to play together</summary>
+<p>Time continues in menus. Each hero earns their own XP and ore. Choose To basin, then Walk to Ash Camp. A check records your visit. Try another path if a creature stands in the way.</p>
+<p>The host keeps the save. Saved shows the last verified tick. Reopen your own link to rejoin. After a restart, use the new invitation. Keep both links private.</p></details>
 <fieldset id="controls" disabled>
 <main><section>
 <div class="line"><h1 id="name">The frontier</h1><button id="zoom">Zoom · Z</button></div>
@@ -34,7 +38,7 @@ progress{width:100%;accent-color:#89e7bd;height:11px}#actions,#routes,#kit{displ
 </div>
 <div id="actions"><button id="attack">Strike</button><button id="burst">Burst</button><button id="s0">1</button><button id="s1">2</button><button id="s2">3</button></div>
 <div id="note" aria-live="polite"></div>
-<div id="trail"></div><div id="routes"></div>
+<div id="together"></div><div id="trail"></div><div id="routes"></div>
 </section>
 <aside>
 <div class="line"><h2 id="hero">Traveller</h2><small id="hp"></small></div>

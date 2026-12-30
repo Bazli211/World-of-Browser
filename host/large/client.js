@@ -61,7 +61,13 @@ function resync(){
   if(!goal?.goal||!['wob-coop-6','wob-coop-7'].includes(protocol))return disable('Synchronizing…')
   dir=null;attacking=false;el('controls').disabled=true;say('Synchronizing…')
 }
-function disable(label){clearMotion();el('controls').disabled=true;say(label)}
+function disable(label){
+  clearMotion();el('controls').disabled=true;say(label)
+  if(protocol==='wob-coop-7')el('lesson').hidden=true
+  text('returnHelp',label==='Already in use'?'This seat is active. Return to your first tab. Take control only to replace it.':
+   label.startsWith('Reconnecting')?'Trying again. Check the connection and ask if the host stopped. After a restart use the new Friend or Host link.':
+   label.includes('recovery')?'The host needs to retry or export the save.':'')
+}
 function once(cmd){
   if(!active()||waiting)return
   if(queue.length+(head?1:0)>=32)return text('note','Action queue full')
@@ -142,6 +148,8 @@ function render(next){
   if(!v.magic&&next.effects.some(e=>e.kind==='burst'))message='Burst · tick '+next.tick
   flashes.push(...next.effects.map(e=>({...e,end:performance.now()+340})))
   state=next
+  text('returnHelp','')
+  text('seat',(a.id===1?'Host':'Friend')+' · '+h.name)
   text('name',v.area.name);text('hero',h.name+' · Lv '+a.level);text('hp',h.hp+' / '+h.cap+' HP')
   text('coord','X '+h.x+'  Y '+h.y);text('time','Tick '+next.tick+' · Saved '+(next.durable??'—'))
   text('stats',a.kills+' kills · '+a.gold+' gold · '+a.points+' points · '+a.xp+' / '+needed(a)+' XP')
@@ -187,6 +195,13 @@ function render(next){
   }
   if(json(kit)!==lastKit){lastKit=json(kit);buttons('kit',kit,once)}
   draw()
+  if(protocol==='wob-coop-7'||protocol==='wob-coop-6'){
+    // Existing reserved seats. Name only the other character inside the camera.
+    const ally=v.entities[a.id===1?'h4':'h1'],f=frameView
+    const seen=ally&&!v.area.arena&&ally.x>=f.x&&ally.y>=f.y&&ally.x<f.x+f.cols&&ally.y<f.y+f.rows
+    const camp=v.signs?.find(p=>p.name==='Ash Camp')
+    text('together',v.area.arena?'':(seen?'Nearby · '+ally.name+'  ':'')+(camp?.visited?'✓ You visited Ash Camp':''))
+  }
   if(v.magic)refreshGlyphs(v,a)
   if(/^Save paused|^Terrain|^Simulation|^Closing/.test(next.notice))disable('Paused · host recovery')
   else{el('controls').disabled=false;say('Connected')}

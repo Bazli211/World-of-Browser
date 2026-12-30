@@ -9,7 +9,7 @@ export function page(room,i){
   const pen=new Proxy({},{get:()=>()=>{}})
   const nodes=new Map()
   function el(id){
-    if(!nodes.has(id))nodes.set(id,{disabled:id==='controls',getContext:()=>pen,replaceChildren(){},
+    if(!nodes.has(id))nodes.set(id,{dataset:{},close(){this.open=false},showModal(){this.open=true},querySelector(){return null},disabled:id==='controls',getContext:()=>pen,replaceChildren(){},
       getBoundingClientRect:()=>({left:0,top:0,width:700,height:420})})
     return nodes.get(id)
   }

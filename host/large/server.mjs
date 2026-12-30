@@ -96,6 +96,11 @@ export async function main(create,folder='.wob-large',standard=false,strict=fals
   server.listen(port,address,()=>{
     if(lan)console.warn('Plain HTTP exposes play and invitations. Authorized, trusted private test network only.')
     const origin=(tls?'https://':'http://')+address+':'+port
+    if(standard){
+      console.log('Host and Friend · '+room.seats.map(s=>room.w.heroes[s.id-1].name).join(' / ')+'. The host saves this world. Time runs in menus.')
+      if(address==='127.0.0.1')console.log('These links only work on this computer. Open separate tabs to test both seats.')
+      console.log('Share only the Friend link privately. Guests need a browser. Restarting creates new links.')
+    }
     console.log('Private room · Ctrl+C to stop. Keep the links private.')
     room.seats.forEach((s,i)=>process.stdout.write((i?'Friend':'Host')+'  '+origin+'/#'+s.token+'\n'))
     console.log(room.notice||'Ready at tick '+room.durable,'· commands: save, retry, export, stop')
