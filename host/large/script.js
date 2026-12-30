@@ -30,9 +30,14 @@ function refreshGlyphs(v,h){
    b.textContent=(i||'B')+' · '+(n?glyphs.tag(h,n,state.tick):'Empty')
  }
  // A live room can consume the selected ash while the dialog is open.
- if(ink.open&&preview?.aim.mark&&!preview.issue&&!v.magic.marks.some(m=>
-   m.id===preview.aim.mark&&m.kind==='ash'&&m.owner===h.id&&m.end>v.magic.clock))
-   openGlyph(preview.i,preview.aim)
+ if(ink.open&&preview?.aim.mark&&!preview.issue){
+   const mark=v.magic.marks.find(m=>m.id===preview.aim.mark&&m.kind==='ash'&&m.owner===h.id&&m.end>v.magic.clock)
+   if(!mark)openGlyph(preview.i,preview.aim)
+   else{
+     const hint=ink.querySelector('[data-expiry]'),s=glyphs.ashHint(mark,v.magic.clock,preview.n.cost)
+     if(hint&&hint.textContent!==s)hint.textContent=s
+   }
+ }
  const passive=glyphs.item(h.build.slots[3])
  text('glyph','Rune tree · K · '+(passive?.name??'No passive'))
 }

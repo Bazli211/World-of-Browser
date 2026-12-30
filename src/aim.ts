@@ -79,6 +79,9 @@ const stops=n=>['ray','bend','ember'].includes(n.op)
 // A paid prefix describes contact at aim time. The opponent can move before
 // release. Trace only public cells, treating the hidden part as unknown.
 export function warning(z,h,p,n,c,visible=()=>true){
+  // A committed detonation cannot hit once the actual mark has vanished.
+  if(n.op==='detonate'&&c.due!==undefined&&!z.residue.some(m=>
+    m.kind==='ash'&&m.id===c.aim.mark&&m.owner===h.id&&m.end>clock(z)))return []
   if(!stops(n))return c.cells.filter(visible)
   const cells=shape(z,p,n,c.aim,(area,q)=>!visible(q)||free(area,q)).filter(visible)
   const hit=contacts(z,h,cells)[0]

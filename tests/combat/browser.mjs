@@ -149,6 +149,13 @@ async function hosted(outer){
      await t.evaluate('el("s1").click()')
      await grid(t,'reignite-room')
      const d=room.w.duels[0]
+     await t.evaluate("window.focusBefore=document.activeElement")
+     for(const [age,word] of [[40,'still costs 25 Blight'],[42,'before the next cast']]){
+       while(d.age<age)assert(room.step(performance.now()))
+       await wait(t,'document.querySelector("#ink [data-expiry]")?.textContent.includes('+JSON.stringify(word)+')')
+       assert(await t.evaluate('document.activeElement===window.focusBefore && !!document.querySelector("#ink [data-expiry][aria-live=polite]") && !document.querySelector("#ink [data-act=release]").disabled'))
+       await capture(t,'expiry-'+age)
+     }
      while(d.residue.length&&d.age<150)assert(room.step(performance.now()))
      await wait(t,'document.querySelector("#ink [data-act=release]:disabled")')
      assert.equal(await t.evaluate('document.querySelectorAll(".sight .lit").length'),0)

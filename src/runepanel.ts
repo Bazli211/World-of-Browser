@@ -28,6 +28,10 @@ export function panelFor(book,origins,aimFor){
    '<div class="runeRow">'+(!n.parent?'Use the signature key to aim.':!own?button('do-learn:'+n.id,locked||'Learn · 1 point',!!locked):
     slots.map(k=>button('do-slot:'+k+':'+(i===k?'':n.id),(i===k?'Remove ':'Equip ')+(k===3?'P':k+1))).join(''))+'</div></div></section>'
  }
+ function ashHint(m,now,cost){
+   if(!m||m.end<=now||m.end>now+3)return ''
+   return m.end===now+1?'Ash expires before the next cast.':'Ash expires before impact. An accepted cast still costs '+cost+' Blight.'
+ }
  function preview(z,h,p,n,aim,t){
   const target=aimFor(z,h,p,n,aim),bend=n.op==='bend',mark=n.op==='detonate'
   const ash=z.residue.filter(m=>m.kind==='ash'&&m.owner===h.id&&m.end>(z.age??z.clock))
@@ -50,6 +54,7 @@ export function panelFor(book,origins,aimFor){
     '<small>@ You · ! Target · * Ash · × Path</small>'+(path?.cells.some(c=>c.beyond)?'<small>? The line continues if the target moves.</small>':'')+'<div class="runeRow">'+['North','East','South','West'].map((v,d)=>button('face'+d,v,false,d===chosen.dir)).join('')+'</div>'+
     (bend?'<div class="runeRow">'+[1,2,3].map(k=>button('pivot'+k,'Bend '+k,false,chosen.pivot===k)).join('')+button('turnSide',chosen.turn===1?'↷ Right':'↶ Left')+'</div>':'')+
     (mark?'<div class="runeRow">'+ash.map(m=>button('ash'+m.id,'Ash '+coord(m),false,chosen.mark===m.id)).join('')+'</div>':'')+
+    (mark&&!issue?'<small data-expiry aria-live="polite">'+ashHint(ash.find(m=>m.id===chosen.mark),z.age??z.clock,n.cost)+'</small>':'')+
     '<p role="status">'+(issue||path.cells.map(coord).join(' → '))+'</p><div class="runeRow">'+button('release','Cast '+n.name+' · '+n.cost+' '+resource(h),!!issue)+button('close','Cancel')+'</div></section>'
   return {body,aim:chosen,issue}
  }
@@ -82,5 +87,5 @@ export function panelFor(book,origins,aimFor){
   }
   c.restore()
  }
- return {item,list,origin,resource,tag,hdr,state,reason,tree,preview,steer,draw}
+ return {ashHint,item,list,origin,resource,tag,hdr,state,reason,tree,preview,steer,draw}
 }
