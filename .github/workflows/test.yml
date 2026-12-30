@@ -758,7 +758,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [direct, relay, networks]
+        mode: [direct, relay, networks, restrictive]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -786,8 +786,8 @@ jobs:
         env:
           WOB_RUNNER: ${{ runner.environment }}
         run: |
-          if [[ "${{ matrix.mode }}" == networks ]]; then
-            bash tests/friends/networks.sh
+          if [[ "${{ matrix.mode }}" == networks || "${{ matrix.mode }}" == restrictive ]]; then
+            bash tests/friends/networks.sh "${{ matrix.mode }}"
           else
             node tests/friends/browser.mjs
           fi

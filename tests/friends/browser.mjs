@@ -15,6 +15,7 @@ const url=pathToFileURL(resolve('Friends.html')).href
 const options={selector:'#host',preload:'window.confirm=()=>true; window.faults=[]; window.addEventListener("error",e=>faults.push(e.message)); window.addEventListener("unhandledrejection",e=>faults.push(String(e.reason)))'}
 const relay=process.env.FRIENDS_TEST_RELAY,nat=!!process.env.WOB_NET
 let processTURN,details
+const routed=nat&&process.env.WOB_ROUTE==='stun'
 const results=[]
 const passed=label=>{results.push(label);console.log('PASS',label)}
 async function fixture(){
@@ -27,7 +28,7 @@ async function fixture(){
  assert(port>0&&port<65536,'TURN fixture start')
  // In the isolated transit network substitute just the STUN endpoint. Leave
  // the browser, offer, answer, candidate selection and game intact.
- if(nat)options.preload+=`;window.RTCPeerConnection=new Proxy(window.RTCPeerConnection,{
+ if(routed)options.preload+=`;window.RTCPeerConnection=new Proxy(window.RTCPeerConnection,{
    construct(RTC,[config]){
      if(config.iceServers.length!==1||config.iceServers[0].urls!=='stun:stun.cloudflare.com:3478')throw Error('Expected internet mode')
      return new RTC({iceServers:[{urls:'stun:10.99.0.1:${port}'}]})
@@ -56,6 +57,12 @@ async function setRoute(t,route){
 }
 async function transfer(t,other){
  await wait(t,"!$('send').hidden&&$('outgoing').value.length>30",'pairing code')
+ if(nat){
+   // Report only types and counts, never SDP, codes or pairing material.
+   const types=await t.evaluate("connection.pc.localDescription.sdp.split('\\r\\n').filter(s=>s.startsWith('a=candidate:')).map(s=>s.split(' ')[7])")
+   console.log('ICE candidate types',types)
+   assert(types.includes(routed?'srflx':'relay'))
+ }
  const value=await t.evaluate("$('outgoing').value")
  await act(other,"$('incoming').value="+JSON.stringify(value))
  await click(other,'make')
@@ -86,7 +93,8 @@ async function pair(h,g,route){
    if(route==='near')assert.equal(type,'host')
    assert.equal(await t.evaluate("$('outgoing').value.length+$('incoming').value.length+$('secret').value.length"),0)
  }
- if(nat){
+ if(nat&&!routed)passed('two isolated home networks · traffic restricted to the TURN fixture')
+ if(routed){
    await traversed(h,42)
    await traversed(g,41)
    passed('two isolated home networks · both selected the opposite gateway with no relay')
@@ -128,7 +136,7 @@ try{
      await wait(g,"$('error').textContent&&!connection&&!$('network').disabled",'invalid invite')
      await click(g,'exitSetup')
      passed('invalid invite recovery')
-     await pair(h,g,nat?'away':relay?'relay':'near')
+     await pair(h,g,routed?'away':relay?'relay':'near')
      await control(h,g)
      await wait(h,"room.w.tick>=10",'playing')
      await snap(h,'host')

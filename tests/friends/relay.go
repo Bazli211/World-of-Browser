@@ -1,4 +1,5 @@
-// Ephemeral, CI-only TURN fixture. The sole permitted peer is this runner.
+// Ephemeral STUN or TURN for the browser tests. Permit only the local runner
+// or the two isolated test gateways. Relay peers must be on this fixture.
 package main
 import (
  "bufio"
@@ -23,6 +24,7 @@ func bindings(conn net.PacketConn) {
    reply:=stun.MustBuild(stun.NewTransactionIDSetter(m.TransactionID),stun.BindingSuccess,
      &stun.XORMappedAddress{IP:addr.IP,Port:addr.Port},stun.Fingerprint)
    conn.WriteTo(reply.Raw,addr)
+   fmt.Fprintln(os.Stderr,"STUN binding served for simulated gateway",addr.IP.String())
  }
 }
 
@@ -42,10 +44,16 @@ func main() {
    input.Scan()
    return
  }
+ allowed:=func(peer net.IP)bool {
+   if len(os.Args)==3&&os.Args[2]=="turn"{
+     return peer.String()=="10.99.0.41"||peer.String()=="10.99.0.42"
+   }
+   return peer.Equal(ip)
+ }
  service,err:=turn.NewServer(turn.ServerConfig{
    Realm:"friends",
    AuthHandler:func(user,realm string,src net.Addr)([]byte,bool){
-     return key,user=="test"&&realm=="friends"&&src.(*net.UDPAddr).IP.Equal(ip)
+     return key,user=="test"&&realm=="friends"&&allowed(src.(*net.UDPAddr).IP)
    },
    PacketConnConfigs:[]turn.PacketConnConfig{{
      PacketConn:conn,
