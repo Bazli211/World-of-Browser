@@ -42,3 +42,32 @@ export function consider(w,z,h,p,move){
   }
   return intent??basic
 }
+
+// Five legal choices against a single snapshot. Keep the old approach on ties,
+// then prefer holding, stepping toward the opponent in X, away, north or south.
+export function footwork(t,d,h,p,b,old){
+  if(h.soul.pending||p.move>d.age)return {}
+  const side=Math.sign(b.x-p.x),dx=old.dx??(old.goal?side:0)
+  const dy=old.dy??(old.goal&&!dx?Math.sign(b.y-p.y):0)
+  const s=h.soul,ready=s.form<=t&&s.shared<=t&&s.channel>=20
+  const trained=h.build.slots.some(id=>id&&(id.endsWith(':focus')||id.endsWith(':brand')))
+  let best=-Infinity,move={}
+  for(const [x,y] of [[0,0],[side||1,0],[-side||-1,0],[0,-1],[0,1]]){
+    const q={x:p.x+x,y:p.y+y},r=dist(q,b)
+    if(q.x<0||q.y<0||q.x>14||q.y>8||!r)continue
+    const line=q.x===b.x||q.y===b.y
+    let value=-2*Math.abs(r-(h.race?1:3))
+    if(!q.x||q.x===14||!q.y||q.y===8)value-=2
+    if(line&&r<5)value+=2
+    if(ready){
+      if(line&&r<=(trained?4:3)||!h.race&&r===2&&Math.abs(q.x-b.x)!==Math.abs(q.y-b.y))value+=2
+      if(h.race&&s.channel>=25&&h.build.slots.includes('wob.runes:reignite')&&d.residue.some(m=>
+        m.owner===h.id&&m.kind==='ash'&&m.end>d.age+2&&dist(m,q)>0&&dist(m,q)<=4&&
+        (q.x===m.x||q.y===m.y)&&Math.abs(m.x-b.x)+Math.abs(m.y-b.y)<=1))value+=4
+    }
+    const preferred=x===dx&&y===dy
+    if(preferred)value+=6
+    if(value>best||preferred&&value===best){best=value;move={dx:x,dy:y}}
+  }
+  return move
+}

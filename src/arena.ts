@@ -1,5 +1,5 @@
 // Crown trials play on a separate grid. A fighter's original position and health stay in the world.
-import {consider} from './runebot.ts' // @basin
+import {consider,footwork} from './runebot.ts' // @basin
 import {duelRunes,arenaOrigin,expire} from './weave.ts' // @basin
 import { affinityOf, equipped } from './extensions.ts'
 import { available, bonus, incoming, reach, cast, offensive, tactic } from './skills.ts'
@@ -68,9 +68,12 @@ function hit(w:World,d:Duel,side:number,pulse=false,extra=0){
 export function fight(w:World,d:Duel,inputs:Map<number,Action>){
   d.age++
   if(w.progression){d.residue??=[];expire(d)} // @basin
+  // Choose uncontrolled trial steps together. Resolve in normal fighter order. // @basin
+  const moves=w.progression&&d.fighters.map((a,i)=>{const h=w.heroes[a.id-1],b=d.fighters[1-i];return inputs.has(a.id)?null:footwork(w.tick,d,h,a,b,bot(w,d,a,b,h))}) // @basin
   for(const [i,a] of d.fighters.entries()){
     const h=w.heroes[a.id-1],b=d.fighters[1-i]
     const cmd=inputs.get(a.id)??bot(w,d,a,b,h)
+    if(moves&&moves[i])Object.assign(cmd,moves[i],{goal:undefined}) // @basin
     if(w.progression&&h.soul.pending&&(!inputs.has(a.id)||!cmd.dx&&!cmd.dy))continue // @basin
     let {dx=0,dy=0}=cmd
     if(!dx&&!dy&&cmd.goal){
