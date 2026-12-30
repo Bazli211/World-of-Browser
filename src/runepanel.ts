@@ -16,17 +16,37 @@ export function panelFor(book,origins,aimFor){
  const reason=(h,n,t)=>pending(h)?'Channel in progress':time(h,n,t)>0?'Recovering · '+seconds(time(h,n,t)):
   h.soul.channel<n.cost?'Need '+(n.cost-h.soul.channel)+' more '+resource(h):''
  const button=(id,label,off=false,active=false)=>'<button type="button" data-act="'+id+'"'+(off?' disabled':'')+(active?' aria-pressed="true"':'')+'>'+label+'</button>'
+ // Suggestions are local to this page. They never issue a command or store a quest.
+ function advice(){
+   const hidden=new Set()
+   let current=''
+   function suggest(h,sight,camp='',menu='Skills'){
+     const n=list(h)[1],slot=h.build.slots.indexOf(n.id)
+     let message=''
+     if(h.level===1)message=sight?'Tap a creature to hunt, or move with WASD and hold Space.':'Explore the Vale to spot creatures. Tap a path to walk.'
+     else if(h.level>=n.level&&h.points&&!h.build.ranks[n.id])message='You earned a point! Open '+menu+' (K) to learn '+n.name+' or pick another skill.'
+     else if(h.build.ranks[n.id]&&slot<0)message='Open '+menu+' (K) and select '+n.name+' to equip it for free.'
+     else if(slot>=0&&!h.soul.seq)message='Tap '+n.name+' or press '+(slot+1)+' to aim. Stand still while casting.'
+     else message=camp
+     current=message
+     return hidden.has(current)?'':current
+   }
+   return {suggest,dismiss:()=>hidden.add(current)}
+ }
  function tree(h,id){
   const rows=list(h),n=rows.find(n=>n.id===id)??rows[0],own=!n.parent||h.build.ranks[n.id],i=h.build.slots.indexOf(n.id)
   const parent=item(n.parent),locked=h.level<n.level?'Level '+n.level+' required':parent?.parent&&!h.build.ranks[n.parent]?'Learn '+parent.name+' first':!h.points?'No free point':''
   const slots=n.kind==='passive'?[3]:[0,1,2]
+  const free=slots.find(k=>!h.build.slots[k])
+  const attach=k=>button('do-slot:'+k+':'+(i===k?'':n.id),
+    i<0&&k===free?'Equip in empty slot · '+(k===3?'P':k+1):(i===k?'Remove ':'Equip ')+(k===3?'P':k+1))
   return '<section class="inscription" style="--ink:'+origin(h).color+'"><div class="fork">'+[0,1,3,2,4].map(k=>{
    const a=rows[k]
    return button('node:'+a.id,(k?a.kind==='passive'?'◇ ':'↳ ':origin(h).glyph+' ')+a.name+'<small>'+(!a.parent?'Signature · Free':h.build.slots.includes(a.id)?'Equipped':h.build.ranks[a.id]?'Learned':'Lv '+a.level+' · 1 point')+'</small>',false,a===n)
   }).join('')+'</div><div class="etch"><b>'+n.name+'</b> · '+(n.parent?'Requires '+parent.name:'Level 1')+
    '<p>'+n.desc+'</p>'+(n.cost?'<small>'+n.cost+' '+resource(h)+' · '+n.group+' '+seconds(n.cooldown)+' · '+n.range+' tiles · Base '+n.base+'<br>Release after 2 ticks. A step interrupts without refund.</small>':'')+
    '<div class="runeRow">'+(!n.parent?'Use the signature key to aim.':!own?button('do-learn:'+n.id,locked||'Learn · 1 point',!!locked):
-    slots.map(k=>button('do-slot:'+k+':'+(i===k?'':n.id),(i===k?'Remove ':'Equip ')+(k===3?'P':k+1))).join(''))+'</div></div></section>'
+    (i<0?'<small>Learned · '+(free===undefined?'Choose a slot to replace':'Choose a slot')+'. Equipping is free.</small>':'')+slots.map(attach).join(''))+'</div></div></section>'
  }
  function ashHint(m,now,cost){
    if(!m||m.end<=now||m.end>now+3)return ''
@@ -55,7 +75,7 @@ export function panelFor(book,origins,aimFor){
     (bend?'<div class="runeRow">'+[1,2,3].map(k=>button('pivot'+k,'Bend '+k,false,chosen.pivot===k)).join('')+button('turnSide',chosen.turn===1?'↷ Right':'↶ Left')+'</div>':'')+
     (mark?'<div class="runeRow">'+ash.map(m=>button('ash'+m.id,'Ash '+coord(m),false,chosen.mark===m.id)).join('')+'</div>':'')+
     (mark&&!issue?'<small data-expiry aria-live="polite">'+ashHint(ash.find(m=>m.id===chosen.mark),z.age??z.clock,n.cost)+'</small>':'')+
-    '<p role="status">'+(issue||path.cells.map(coord).join(' → '))+'</p><div class="runeRow">'+button('release','Cast '+n.name+' · '+n.cost+' '+resource(h),!!issue)+button('close','Cancel')+'</div></section>'
+    '<p role="status">'+(issue?issue+(!path?' · Turn or step into an open lane.':' · Close and try again when ready.')+' No point spent.':path.cells.map(coord).join(' → '))+'</p><div class="runeRow">'+button('release','Cast '+n.name+' · '+n.cost+' '+resource(h),!!issue)+button('close','Cancel')+'</div></section>'
   return {body,aim:chosen,issue}
  }
  function steer(a,key){
@@ -87,5 +107,5 @@ export function panelFor(book,origins,aimFor){
   }
   c.restore()
  }
- return {ashHint,item,list,origin,resource,tag,hdr,state,reason,tree,preview,steer,draw}
+ return {advice,ashHint,item,list,origin,resource,tag,hdr,state,reason,tree,preview,steer,draw}
 }

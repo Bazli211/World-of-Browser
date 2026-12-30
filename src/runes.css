@@ -18,3 +18,6 @@
 #channel[hidden],.modes[hidden]{display:none}
 @media(max-width:460px){.inscription button{font-size:13px;padding:6px}.inscription p{font-size:13px}}
 .sight i[data-tail]{background:#101c28;color:var(--ink);outline:1px dashed;outline-offset:-2px}
+#lesson:not([hidden]){display:flex;align-items:center;gap:8px;justify-content:space-between;margin:4px auto;padding:0 0 0 12px;border-left:3px solid #83dfbb;background:#122c30;color:#d6f7e9;font:14px/1.35 system-ui;text-align:left}
+#lesson button{background:transparent;color:#b8f9da;font-size:20px;min-height:44px;min-width:44px;border:0}
+#lesson button:focus-visible{outline:2px solid #f0be72}

@@ -131,14 +131,20 @@ function render(next){
   navigation(v)
   if(goal?.prey!==undefined&&v.entities['b'+goal.prey]?.life!==goal.life||goal?.goal?.x===h.x&&goal.goal.y===h.y)goal=null
   if(next.outcome&&next.ack!==(state?.ack??0))message='Action '+next.outcome.seq+' · '+next.outcome.status
-  if(head&&head.seq<=next.ack)head=null
+  if(head&&head.seq<=next.ack){
+    if(v.magic&&next.outcome?.seq===head.seq&&head.cmd.startsWith('learn:')&&next.outcome.status==='applied')
+      message='Learned '+glyphs.item(head.cmd.slice(6)).name+' · Open Rune tree (K) to equip for free.'
+    if(v.magic&&next.outcome?.status==='rejected'&&/^(cast:|burst)/.test(head.cmd))
+      message='Cast stopped. Check recovery and aim down an open lane.'
+    head=null
+  }
   if(waiting&&waiting<=next.ack)waiting=0
-  if(next.effects.some(e=>e.kind==='burst'))message='Burst · tick '+next.tick
+  if(!v.magic&&next.effects.some(e=>e.kind==='burst'))message='Burst · tick '+next.tick
   flashes.push(...next.effects.map(e=>({...e,end:performance.now()+340})))
   state=next
   text('name',v.area.name);text('hero',h.name+' · Lv '+a.level);text('hp',h.hp+' / '+h.cap+' HP')
   text('coord','X '+h.x+'  Y '+h.y);text('time','Tick '+next.tick+' · Saved '+(next.durable??'—'))
-  text('stats',a.kills+' kills · '+a.gold+' gold · '+a.points+' points · '+a.xp+' XP')
+  text('stats',a.kills+' kills · '+a.gold+' gold · '+a.points+' points · '+a.xp+' / '+needed(a)+' XP')
   el('health').max=h.cap;el('health').value=h.hp
   text('note',message);text('notice',next.notice)
   el('trial').disabled=!a.trial
@@ -180,8 +186,8 @@ function render(next){
     }
   }
   if(json(kit)!==lastKit){lastKit=json(kit);buttons('kit',kit,once)}
-  if(v.magic)refreshGlyphs(v,a)
   draw()
+  if(v.magic)refreshGlyphs(v,a)
   if(/^Save paused|^Terrain|^Simulation|^Closing/.test(next.notice))disable('Paused · host recovery')
   else{el('controls').disabled=false;say('Connected')}
 }

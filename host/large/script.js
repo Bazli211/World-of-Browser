@@ -6,7 +6,8 @@ const glyphs=(()=>{
 /*aim*/
  return panelFor(runeList,runeOrigins,previewAim)
 })()
-const ink=el('ink')
+const ink=el('ink'),tips=glyphs.advice()
+el('hideTip').onclick=()=>{tips.dismiss();el('lesson').hidden=true}
 let preview,treeNode
 function glyphZone(v){
  const units=Object.entries(v.entities).filter(([key])=>key.startsWith(v.area.arena?'h':'b')).map(([key,a])=>({...a,id:+key.slice(1)}))
@@ -14,6 +15,14 @@ function glyphZone(v){
 }
 function refreshGlyphs(v,h){
  text('signature','Tap '+glyphs.list(h)[0].name+' or press B to aim.')
+ const p=v.entities['h'+h.id],f=frameView
+ const foes=Object.entries(v.entities).filter(([k,b])=>k[0]==='b'&&b.x>=f.x&&b.x<f.x+f.cols&&b.y>=f.y&&b.y<f.y+f.rows)
+ const safe=!v.area.arena&&!ink.open&&!attacking&&!goal&&!dir&&!recovery&&!state.notice&&
+   p.hp>p.cap/2&&!h.soul.pending&&h.cooldown<=state.tick&&!v.shots.length&&!v.magic.tells.length&&
+   !foes.some(([,b])=>Math.max(Math.abs(b.x-p.x),Math.abs(b.y-p.y))<=2)
+ const tip=safe?tips.suggest(h,foes.length,'','Rune tree'):''
+ el('lesson').hidden=!tip
+ text('nudge',tip)
  const c=h.soul.pending
  const guide=c?.aim.pivot&&!c.guided
  const label=glyphs.state(h,state.tick,v.magic.clock)
@@ -48,13 +57,13 @@ function reverseBend(){
 }
 function openGlyph(i,aim){
  if(!active())return
- clearMotion()
+ clearMotion();el('lesson').hidden=true
  const v=state.view,h=v.self,p=v.entities['h'+h.id]
  const n=i===-1?glyphs.list(h)[0]:glyphs.item(h.build.slots[i])
  if(!n&&i!==undefined)return
  preview=n?{...glyphs.preview(glyphZone(v),h,p,n,aim,state.tick),i,n}:null
  ink.innerHTML='<small>Live room · Time continues</small><h2>'+glyphs.hdr(h)+'</h2>'+
-  (n?preview.body:'<p>'+h.points+' free points · Lv '+h.level+'</p>'+glyphs.tree(h,treeNode)+'<button data-act="close">Back</button>')
+  (n?preview.body:'<p>'+h.points+' free points · Lv '+h.level+' · '+h.xp+' / '+needed(h)+' XP</p>'+glyphs.tree(h,treeNode)+'<button data-act="close">Back</button>')
  if(!ink.open)ink.showModal()
  ink.querySelector('[data-act=release]:enabled')?.focus()
 }
@@ -65,7 +74,13 @@ ink.onclick=event=>{
  if(id==='close'){ink.close();return}
  if(!active())return
  if(id.startsWith('node:')){treeNode=id.slice(5);openGlyph();return}
- if(id.startsWith('do-')){once(id.slice(3));ink.close();return}
+ if(id.startsWith('do-')){
+   if(!ink.open)return
+   if(head||queue.length||waiting){text('note','Waiting for the previous action. Try again in a moment.');ink.close();return}
+   once(id.slice(3))
+   ink.close()
+   return
+ }
  if(!preview)return
  const {n,i,aim,issue}=preview
  if(glyphs.steer(aim,id)){openGlyph(i,aim);return}

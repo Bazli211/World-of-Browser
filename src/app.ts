@@ -118,6 +118,17 @@ function welcomeTrial(w,h,d){
   modal.querySelector('[data-act=ready]').focus()
 }
 const lens=panelFor(spells,origins,previewAim)
+let tips=lens.advice()
+function lesson(w,h,v){
+  const r=region(w),box=el('lesson')
+  box.hidden=true
+  if(!w.progression||modal.open||document.hidden||h.hp<=maxHP(h)/2||duelFor(w,h)||prey!==undefined||
+     goal||route||held.size||h.soul.pending||h.cooldown>w.tick||r.bolts.length||
+     r.beasts.some(b=>!b.spawn&&dist(b,h)<=2)||/^Unsaved/.test(el('saved').textContent))return
+  const sight=r.beasts.some(b=>!b.spawn&&b.x>=v.x&&b.x<v.x+v.cols&&b.y>=v.y&&b.y<v.y+v.rows&&reachable(r,b,h))
+  const hint=tips.suggest(h,sight)
+  if(hint){change('nudge',html(hint));box.hidden=false}
+}
 const report=message=>{
   el('saved').textContent=message
   if(modal.open&&document.getElementById('checkpoint'))el('checkpoint').textContent=message
@@ -188,6 +199,7 @@ function begin(name:string){
 }
 function bookAction(id:string){
   if(id==='stopDrawing'){generation?.abort();return true}
+  if(id==='hideTip'){tips.dismiss();el('lesson').hidden=true;map.focus({preventScroll:true});return true}
   if(book.busy)return true
   if(atDoor){
     if(id==='ready'){
@@ -469,6 +481,7 @@ function persist(){
 }
 function start(w:World,terrain=background(w,ascii)){
 /* #standard
+  if(world!==w)tips=lens.advice()
   cached=w
 #classic */
   if(!session){cancelImport();cached=w;recovery=false;older=false}
@@ -587,6 +600,9 @@ function draw(t:number){
   }
 #end */
   view=v
+/* #standard
+  lesson(world,h,v)
+#end */
 }
 function advance(t:number){
   const w=world!,h=player(w),prior=w.news[0],fall=h.falls,lvl=h.level
@@ -655,6 +671,9 @@ function frame(now:number){
 }
 function dialog(title:string,body:string,checkpoint=true){
   clearInput()
+/* #standard
+  el('lesson').hidden=true
+#end */
   if(checkpoint)persist()
   modal.innerHTML='<button class="x" data-act="close" aria-label="Close">×</button>'+heading(title)+body
   icons(modal)
@@ -793,7 +812,7 @@ function skills(browse=false){
 /* #standard
   if(world.progression){
     const h=player(world)
-    dialog(lens.hdr(h),'<p>Level '+h.level+' · '+h.points+' free points · Reinforcement '+h.reinforcement+'/3</p>'+lens.tree(h,selectedSkill)+
+    dialog(lens.hdr(h),'<p>Level '+h.level+' · '+h.points+' free points · '+h.xp+' / '+needed(h)+' XP · Reinforcement '+h.reinforcement+'/3</p>'+lens.tree(h,selectedSkill)+
       '<h3>Training · 1 point</h3><div class="runeRow">'+btn('power','Power '+h.power+'/4')+btn('guard','Guard '+h.guard)+'</div>'+
       '<p>Mastery · '+h.mastery+' hits · '+(h.path||'Reach level 3 and 12 hits to specialize.')+'</p>'+
       (!h.path&&h.level>=3&&h.mastery>=12?btn('do-fury','Fury · +5 attack')+btn('do-ward','Ward · +35 HP'):'')+
