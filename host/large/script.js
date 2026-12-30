@@ -13,6 +13,7 @@ function glyphZone(v){
  return {...v.area,view:v,age:v.age,clock:v.magic.clock,residue:v.magic.marks,[v.area.arena?'fighters':'beasts']:units}
 }
 function refreshGlyphs(v,h){
+ text('signature','Tap '+glyphs.list(h)[0].name+' or press B to aim.')
  const c=h.soul.pending
  const guide=c?.aim.pivot&&!c.guided
  const label=glyphs.state(h,state.tick,v.magic.clock)

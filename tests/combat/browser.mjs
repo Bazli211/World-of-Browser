@@ -67,7 +67,7 @@ for(const op of ['fillText','strokeRect']){
 `
 const preload=trace+`
 window.confirm=()=>true
-let frame,now=0
+let frame,now=0;performance.now=()=>now
 window.requestAnimationFrame=fn=>{frame=fn;return 1}
 window.pump=()=>frame(now+=100)
 window.clickOn=q=>document.querySelector(q).click()
@@ -116,6 +116,7 @@ async function local(mode){
    const {nodeId}=await t.invoke('DOM.querySelector',{nodeId:doc.root.nodeId,selector:'#import'})
    await t.invoke('DOM.setFileInputFiles',{nodeId,files:[path]})
    await wait(t,'document.querySelector("#title").hidden&&document.querySelector("#saved").textContent.startsWith("Saved")')
+   await t.evaluate('clickOn("[data-act=ready]")')
    if(!mode){
      await wait(t,'proof.boxes>0')
      await capture(t,'brand-pixel')

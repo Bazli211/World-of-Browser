@@ -22,6 +22,6 @@ export function entry(version=legacy){
   if(strict)screen=screen.replace('</style>',read('../../src/runes.css')+'dialog{background:#122525;border:1px solid #497378;color:inherit;border-radius:12px;width:min(410px,94vw)}dialog::backdrop{background:#041116b8}#ink{text-align:center}#glyph{display:block;width:100%}</style>')
     .replace('<div id="actions">','<div id="channel"></div><button id="glyph">Rune tree · K</button><div id="actions">')
     .replace('<footer>','<dialog id="ink" aria-label="Runescript"></dialog><footer>')
-    .replace('B casts Burst.','B aims your signature. R reverses a bend during wind-up.')
+    .replace('B casts Burst.','<span id="signature">B aims your signature.</span> R reverses a bend during wind-up.')
   return screen.replaceAll('Frontier',protocol===legacy?'Frontier':'Standard').replace('/*client*/',()=>code)
 }

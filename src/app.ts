@@ -101,7 +101,22 @@ const owner=()=>world?player(world):undefined
 const recoveryLink=()=>copies.length?btn('previous','Previous version saves','link'):''
 /* #standard
 const tracker=trailWatch()
-let strict=false,scriptBook,aiming
+let strict=false,scriptBook,aiming,atDoor=false
+modal.addEventListener('cancel',e=>{if(atDoor)e.preventDefault()})
+function welcomeTrial(w,h,d){
+  atDoor=true
+  el('notice').textContent=''
+  const rune=origins[h.race],signature=html(lens.list(h)[0].name)
+  modal.innerHTML=heading('Crown trial paused')+
+    '<div class="pledge" style="--ink:'+rune.color+'"><strong>'+rune.glyph+' '+html(rune.name)+'</strong>'+
+    '<small>Origin · '+(h.race?'Demon':'Human')+' &nbsp; Faction · '+html(factionsIn(w)[h.faction].name)+'</small></div>'+
+    '<p>A pledge changes your faction. Your Soul Rune stays yours.</p>'+
+    '<p>Tap a tile or use the arrows to move. Tap Attack or hold Space to fire. Tap <b>'+signature+'</b> or press Q to aim, then choose Cast.</p>'+
+    '<div class="stack">'+btn('ready',d.age?'Resume fight':'Ready','primary')+btn('home','Back to title')+'</div>'
+  icons(modal)
+  modal.showModal()
+  modal.querySelector('[data-act=ready]').focus()
+}
 const lens=panelFor(spells,origins,previewAim)
 const report=message=>{
   el('saved').textContent=message
@@ -174,6 +189,14 @@ function begin(name:string){
 function bookAction(id:string){
   if(id==='stopDrawing'){generation?.abort();return true}
   if(book.busy)return true
+  if(atDoor){
+    if(id==='ready'){
+      atDoor=false
+      clearInput();last=performance.now()
+      modal.close();map.focus({preventScroll:true})
+    }
+    if(id!=='home')return true
+  }
   if(!world&&(id==='ordinary'||id==='strict')){
     strict=id==='strict'
     book=strict?(scriptBook??=campbook(report,true)):ordinary
@@ -205,7 +228,7 @@ function bookAction(id:string){
     const w=world
     runBook(async()=>{
       if(!await book.save(w,true)&&!confirm('Progress has not been saved. Return to title and discard unsaved changes? Cancel to export first.'))return
-      cached=world=undefined;shifted=false;affinity=0;showTitle()
+      atDoor=false;cached=world=undefined;shifted=false;affinity=0;showTitle()
     })
     return true
   }
@@ -469,6 +492,8 @@ function start(w:World,terrain=background(w,ascii)){
   update();draw(performance.now());persist()
 // #end
 /* #standard
+  const trial=w.progression&&duelFor(w,h)
+  if(trial){welcomeTrial(w,h,trial);return}
   notify(w.tick===0?'Press M for Basin · Find Sun Spire and return home.':'Playing as '+h.name,5200)
 #classic */
   notify(w.tick===0?'Hunt monsters to reach level 3 and claim a crown.':'Playing as '+h.name,3200)
@@ -525,6 +550,10 @@ function update(){
   el('crowns').classList.toggle('selected',ready(w,h)&&!w.crowns.includes(h.id))
   change('tip',d?'Dodge, hold Space to fire · Q within 3 tiles':window.innerWidth<=760?'Tap ground to move or a foe to hunt.':'WASD to move · Hold Space to attack · Click a foe to hunt · Esc for menu')
 /* #standard
+  if(w.progression){
+    change('info','Faction · '+html(factionsIn(w)[h.faction].name))
+    if(d)change('tip','Tap to move · Space to fire · Q to aim '+html(lens.list(h)[0].name))
+  }
   const sites=ground(region(w))?.sites
   if(!d&&sites){
     const marker=goal&&sites.find(s=>!dist(s,goal!))
@@ -798,7 +827,11 @@ function crowns(){
   dialog(w.crowns.length===2?'The two crowns':'Faction crowns',factionsIn(w).map((f,i)=>{
     const ruler=w.heroes.find(a=>a.id===w.crowns[i])
     return '<div class="row"><div><b>'+html(f.title)+'</b><small>'+html(f.name)+' realm</small><small>'+html(diplomacy(w,i))+'</small></div><div>'+(ruler?html(ruler.name)+' · Lv. '+ruler.level+'<small>Legitimacy '+legitimacy(w,ruler)+'/100</small><small>'+(nextContest(w,ruler)>w.tick?'Ordinary NPC bids in '+Math.ceil((nextContest(w,ruler)-w.tick)/10)+'s':'Open to NPC bids')+'</small>':'Vacant')+'</div></div>'
+/* #standard
+  }).join('')+'<p>Vacant titles are claimed immediately. Fight a ruler in a 24-second trial. Move to dodge, attack within 10 tiles and '+(w.progression?'aim '+html(lens.list(h)[0].name)+' with Q or its button':'burst within 3')+'. Highest remaining HP percentage wins. Ties favour the ruler. A loss costs 30 seconds of recovery.</p>'+
+#classic */
   }).join('')+'<p>Vacant titles are claimed immediately. Fight a ruler in a 24-second trial. Move to dodge, attack within 10 tiles and burst within 3. Highest remaining HP percentage wins. Ties favour the ruler. A loss costs 30 seconds of recovery.</p>'+
+// #end
     (msg?'<p>'+msg+'</p>':btn('trial',w.crowns[h.faction]?'Challenge ruler':'Claim title','primary'))+
     politics(w,h)+btn('chronicle','Political history')+'<h3>World chronicle</h3><div id="events">'+w.news.map(n=>'<p><em>D'+dayAt(n.time)+'</em>'+html(n.msg)+'</p>').join('')+'</div>')
 }
@@ -1112,7 +1145,11 @@ function action(id:string){
     case 'crowns':crowns();break
     case 'trial':
       command(world!,owner()!,'trial');update()
+/* #standard
+      if(duelFor(world!,owner()!)){modal.close();clearInput();effects=[];draw(performance.now());persist();notify(world.progression?'Dodge and fire · Q aims '+lens.list(owner())[0].name:'Dodge and fire · Burst within 3 tiles')}
+#classic */
       if(duelFor(world!,owner()!)){modal.close();clearInput();effects=[];draw(performance.now());persist();notify('Dodge and fire · Burst within 3 tiles')}
+// #end
       else crowns()
       break
     case 'journal':journal();break
@@ -1139,6 +1176,9 @@ document.addEventListener('click',event=>{
   if(b&&!b.disabled&&b.isConnected!==false&&!(event.detail>1&&b.dataset.act?.startsWith('do-forge:')))action(b.dataset.act!)
 })
 modal.addEventListener('click',e=>{
+/* #standard
+  if(atDoor)return
+#end */
   const r=modal.getBoundingClientRect()
   if(e.target===modal&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))modal.close()
 })
