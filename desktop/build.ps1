@@ -1,4 +1,4 @@
-param([switch]$Standard)
+param([switch]$Standard, [switch]$Friends)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
@@ -19,6 +19,12 @@ using System.Reflection;
 [assembly: AssemblyInformationalVersion("$version")]
 "@ | Set-Content -Encoding ASCII -LiteralPath $metadata
 $flags = @()
+if ($Friends) {
+    if ($Standard) { throw "Choose one edition" }
+    $game = Join-Path $root 'Friends.html'
+    $exe = Join-Path $out 'World-of-Browser-Friends.exe'
+    $flags += '/define:FRIENDS'
+}
 if ($Standard) {
     $game = Join-Path $root 'Standard.html'
     $exe = Join-Path $out 'World-of-Browser-Standard.exe'

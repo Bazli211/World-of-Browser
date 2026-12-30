@@ -14,7 +14,9 @@ internal static class Launcher
         {
             string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WorldOfBrowser");
             Directory.CreateDirectory(dir);
-#if STANDARD
+#if FRIENDS
+            string path = Path.Combine(dir, "Friends.html");
+#elif STANDARD
             string path = Path.Combine(dir, "Standard.html");
 #else
             string path = Path.Combine(dir, "index.html");

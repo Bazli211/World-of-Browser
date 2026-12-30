@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src blob: data:; frame-src 'self' about:; base-uri 'none'; form-action 'none'">
+<title>World of Browser · By the fire</title>
+<style>/*style*/</style>
+</head><body>
+<main id="lobby">
+<header><strong><svg aria-hidden="true" viewBox="0 0 24 26" width="26" height="28"><path fill="#faac67" d="M2 21V11h3V8h3V4h2V0h3v5h3v4h2v3h2V8h2v13h-3v3H5v-3Z"/><path fill="#ffedba" d="M8 24v-7h2v-5h3v4h2v3h2v5z"/></svg>World of Browser</strong><button id="help" class="link">How to play</button></header>
+<div class="folio">
+<div id="art"><canvas id="camp" width="384" height="416" role="img" aria-label="Rowan and Mira beside a campfire above a moonlit river"></canvas>
+<div class="legend"><span>01 &nbsp;✦&nbsp; THE VALE</span><h1>By the fire</h1><p>Two travellers. One shared adventure.</p></div></div>
+<div class="panel">
+<section id="home">
+<small>RUNESCRIPT &nbsp; / &nbsp; TWO PLAYERS</small>
+<h2>Gather your party</h2>
+<p>Learn a spell, hunt together and meet at Ash Camp. Either friend can keep the world.</p>
+<button id="host" class="choice main"><span>Host a world<em>Start fresh as Rowan</em></span><i>↗</i></button>
+<button id="join" class="choice"><span>Join a friend<em>Bring an invite and play as Mira</em></span><i>↗</i></button>
+<button id="resume" class="choice"><span>Continue a world<em>Host again or open a backup</em></span><i>→</i></button>
+<button class="link solo" id="solo">Play solo offline &nbsp; →</button>
+</section>
+<section id="create" hidden>
+<button class="back link">← Home</button>
+<h2>A new world</h2>
+<p>You keep the save. Pick a permanent Soul Rune for each hero together.</p>
+<label>Rowan · You<select id="rowan"><option value="1">Demon · Emberheart</option><option value="0">Human · Breathcaller</option></select></label>
+<label>Mira · Friend<select id="mira"><option value="0">Human · Breathcaller</option><option value="1">Demon · Emberheart</option></select></label>
+<div class="row"><label>World seed<input type="number" value="21" min="1" max="4294967295" id="seed"></label>
+<label>Basin size<select id="size"><option>128</option><option selected>256</option><option>1000</option></select></label></div>
+<p class="fine">Seed 21 is our suggested first trip. Keep this file in the same place and export a backup before moving it.</p>
+<button class="main wide" id="createRoom">Create world →</button>
+</section>
+<section hidden id="library">
+<button class="back link">← Home</button><h2>Return to the Vale</h2>
+<p>Only the host keeps shared saves. Worlds are local to this browser. Choose the copy you want to continue.</p>
+<div id="records"></div>
+<button id="more" class="link" hidden>Show more worlds</button>
+<hr><label>Import a shared Runescript backup<input type="file" accept=".json" id="backup"></label>
+<p class="fine">Use your own exported two-player file. Importing creates a separate copy.</p>
+</section>
+<section hidden id="connect">
+<button class="back link" id="exitSetup">← Home</button>
+<h2 id="heading">Invite a friend</h2>
+<p id="role"></p>
+<fieldset id="network">
+<label>Where are you playing?<select id="route">
+<option value="near">Same Wi-Fi · local only</option>
+<option value="away">Different Wi-Fi · internet</option>
+<option value="relay">Private TURN relay · advanced</option>
+</select></label>
+<p class="fine" id="explain"></p>
+<div id="relay" hidden>
+<label>Relay address<input id="url" autocomplete="off" placeholder="turns:relay.example.org:5349"></label>
+<div class="row"><label>Username<input id="user" autocomplete="off"></label><label>Temporary password<input type="password" id="secret" autocomplete="off"></label></div>
+</div>
+</fieldset>
+<div id="receive" hidden>
+<label><span id="pasteLabel">1 · Paste the invite</span><textarea id="incoming" rows="2" spellcheck="false" autocomplete="off" maxlength="36000"></textarea></label>
+</div>
+<button class="main wide" id="make">Make invite</button>
+<div id="send" hidden>
+<label><span id="copyLabel"></span><textarea readonly id="outgoing" rows="2" spellcheck="false"></textarea></label>
+<button class="wide" id="copy">Copy invite</button>
+</div>
+<div id="finish"></div>
+<p id="progress" role="status"></p>
+<button id="again" hidden class="link">Start a new connection</button>
+<p class="fine">Use a private chat with someone you trust. Codes can contain network addresses. Keep both tabs open.</p>
+</section>
+<section id="guide" hidden>
+<button class="back link">← Home</button><h2>Two friends, one world</h2>
+<ol><li>Open matching copies of this file in recent Chrome or Edge. Pick the same network option on both devices.</li>
+<li>One of you chooses <b>Host</b>. Copy the invite into a private chat.</li>
+<li>Your friend chooses <b>Join</b>, pastes the invite and sends the reply back. The host pastes it and chooses <b>Connect</b>.</li>
+<li>Tap a creature or hold Space. Press K for the Rune tree. Try Focus or Brand, then travel to Basin and look for Ash Camp.</li></ol>
+<p>Keep the host tab active. Time runs in menus. Use <b>Save &amp; close</b> and share fresh codes next time.</p>
+<p class="fine">For different networks, try internet mode. Some routers require a TURN relay. Never forward ports. Solo play and local mode use no outside service.</p>
+</section>
+<p id="error" role="alert"></p>
+</div></div>
+<footer><span>Free to play &amp; modify · MIT</span><span id="build"></span></footer>
+</main>
+<div id="session" hidden>
+<nav><b id="connection" role="status"></b><span id="keep"></span>
+<button id="inviteAgain">New invite</button><button id="export">Export backup</button>
+<button class="main" id="end">Save &amp; close</button></nav>
+<div id="warning" hidden role="alert"><span id="reason"></span> <button id="retrySave">Retry save</button></div>
+<div id="play"></div>
+</div>
+<noscript>Open this file in a browser with JavaScript enabled.</noscript>
+<script>/*scene*/</script>
+<script id="gameCode">/*runtime*/</script>
+</body></html>

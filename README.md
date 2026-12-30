@@ -1,5 +1,7 @@
 # World of Browser · v0.6.0-rc.1
 
+**New two-player launcher** · [Open a shared world without installing Node](docs/friends.md). Exchange an invite and a reply in your private chat.
+
 **First outing** · [Play alone or with a friend](docs/first-evening.md). Try an ordinary Runescript campaign, meet at Ash Camp and reopen your saved world. Practice trials use separate copies.
 
 This free, offline-first game welcomes local experiments under the [MIT license](LICENSE). Keep the notice. Export your world before experimenting, label your build, and use a separate browser profile and a separate room folder. Keep the original backup untouched. Friends should use matching content and the host’s client. Never post a private invitation or campaign save.

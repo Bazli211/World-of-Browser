@@ -7,7 +7,7 @@ import {pathToFileURL} from 'node:url'
 import {Script} from 'node:vm'
 
 import {edition} from '../edition.mjs'
-export function bundle(entry='src/persistence/harness.ts'){
+export function bundle(entry='src/persistence/harness.ts',host=false){
   const standard=entry==='src/app.ts'
   const done=new Set(),pending=new Set(),scripts=[],sizes={shared:0,geography:0,persistence:0,demo:0}
   const read=file=>readFileSync(file,'utf8').replaceAll('\r\n','\n')
@@ -16,7 +16,8 @@ export function bundle(entry='src/persistence/harness.ts'){
     if(done.has(name))return name
     if(pending.has(name)||!/^\w+(?:\/\w+)*$/.test(name))throw Error('Unsupported dependency '+name)
     pending.add(name)
-    const source=edition(read(file),standard).replace(/^.*\/\/ @host\n/gm,'')
+    const selected=edition(read(file),standard)
+    const source=host?selected:selected.replace(/^.*\/\/ @host\n/gm,'')
     let js=stripTypeScriptTypes(source)
       .replace(/ {2,}/g,(gap,i)=>source.slice(i,i+gap.length)===gap?gap:' ')
       .replace(/^import (\w+) from ['"](.+?\.json)['"] with .*$/gm,(_,id,path)=>
