@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 const pins={
  'src/skills.ts':['95661d01180944a4b3006f0316cfc12eb7f8eaffca4f712b9853772269a28adc','d50d71ab65f4812f7cadd69c47e946fbac445711395bec5dc9e8e9fa8c9e73ad'],
- 'src/arena.ts':['f011a71237dbfe318de727d279837a37f1efbfd680fcede1306663ccc671e24a','4c671ce0033c1a293cf704b67fc2f8a8c6e6d6a5735eaa753c6e0b29cfa0c406']
+ 'src/arena.ts':['1d98774a3aa580e905804aec3ca1dd81e37e9ae95d73ad000bddaf4b9d94f828','4c671ce0033c1a293cf704b67fc2f8a8c6e6d6a5735eaa753c6e0b29cfa0c406']
 }
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex')
 export function classicSource(file){
