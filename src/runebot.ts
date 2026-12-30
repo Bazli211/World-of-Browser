@@ -1,5 +1,6 @@
 import {dist} from './regions.ts'
-import {options,choice,canStudy} from './runes.ts'
+import {options,choice,canStudy,rune} from './runes.ts'
+import {warning,same} from './aim.ts'
 import {aimFor} from './weave.ts'
 
 // Only permitted nodes enter the planner. Earlier ancestors precede upgrades.
@@ -45,10 +46,11 @@ export function consider(w,z,h,p,move){
 
 // Five legal choices against a single snapshot. Keep the old approach on ties,
 // then prefer holding, stepping toward the opponent in X, away, north or south.
-export function footwork(t,d,h,p,b,old){
+export function footwork(t,d,h,p,b,old,threat=[]){
   if(h.soul.pending||p.move>d.age)return {}
-  const side=Math.sign(b.x-p.x),dx=old.dx??(old.goal?side:0)
-  const dy=old.dy??(old.goal&&!dx?Math.sign(b.y-p.y):0)
+  const side=Math.sign(b.x-p.x);let dx=old.dx??(old.goal?side:0)
+  let dy=old.dy??(old.goal&&!dx?Math.sign(b.y-p.y):0)
+  if(p.x+dx<0||p.x+dx>14||p.y+dy<0||p.y+dy>8)dx=dy=0
   const s=h.soul,ready=s.form<=t&&s.shared<=t&&s.channel>=20
   const trained=h.build.slots.some(id=>id&&(id.endsWith(':focus')||id.endsWith(':brand')))
   let best=-Infinity,move={}
@@ -65,9 +67,19 @@ export function footwork(t,d,h,p,b,old){
         m.owner===h.id&&m.kind==='ash'&&m.end>d.age+2&&dist(m,q)>0&&dist(m,q)<=4&&
         (q.x===m.x||q.y===m.y)&&Math.abs(m.x-b.x)+Math.abs(m.y-b.y)<=1))value+=4
     }
+    // A voluntary step spends the next move too. A setup is quiet until
+    // it actually pulses. Never infer a shot's future line or a Turn guide.
+    if(threat.some(v=>same(v,q)))value-=7
+    if(d.residue.some(m=>same(m,q)&&(m.kind==='frost'||m.owner!==h.id&&m.pulse>=d.age&&m.pulse<=d.age+1)))value-=3
     const preferred=x===dx&&y===dy
     if(preferred)value+=6
     if(value>best||preferred&&value===best){best=value;move={dx:x,dy:y}}
   }
   return move
+}
+
+// Same projection as the host. No opponent resources enter the planner.
+export function trialWarning(d,other){
+  const c=other.soul.pending
+  return c?warning(d,other,c.origin,rune(other,c.id),c):[]
 }
