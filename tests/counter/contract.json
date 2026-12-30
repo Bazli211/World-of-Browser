@@ -1,0 +1,146 @@
+{
+  "baseline": "84bee6e00a291fa92626d6467bda3034236cab23",
+  "main": "2c4654f96304cb39bb5e5cf55f593ead8f722ad5",
+  "revision": 1,
+  "builds": [
+    [
+      3,
+      "12"
+    ],
+    [
+      3,
+      "34"
+    ],
+    [
+      3,
+      "13"
+    ],
+    [
+      5,
+      "1234"
+    ],
+    [
+      5,
+      "12pp"
+    ],
+    [
+      5,
+      "34gg"
+    ],
+    [
+      12,
+      "1234ppppggg"
+    ],
+    [
+      12,
+      "1234pppgggg"
+    ]
+  ],
+  "paths": [
+    "",
+    "ward",
+    "fury"
+  ],
+  "ranks": [
+    0,
+    3,
+    1,
+    2
+  ],
+  "offsets": [
+    0,
+    258
+  ],
+  "mastery": 12,
+  "channel": 100,
+  "development": {
+    "ids": [
+      1,
+      4
+    ],
+    "careers": [
+      2501,
+      2524
+    ],
+    "origin": "Explorer",
+    "reflection": false
+  },
+  "locked": {
+    "ids": [
+      [
+        1,
+        2
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        3,
+        4
+      ]
+    ],
+    "assignment": "pair index = offset modulo 3. Cross ID flip and incumbent independently. Reflect the whole horizontal opening on odd offset blocks of three. Never select policies using these results.",
+    "careers": [
+      2601,
+      2624
+    ],
+    "origin": "Explorer"
+  },
+  "holdOut": [
+    2701,
+    2724
+  ],
+  "extended": "first 8, both origins at 60000 ticks. 24 x 2 x Explorer, Hunter, Warden at 12000",
+  "controllers": [
+    "auto",
+    "responsive1",
+    "responsive2"
+  ],
+  "opening": [
+    2,
+    4,
+    12,
+    4
+  ],
+  "movement": "wait and legal cardinal steps. Resolve ties in favor of B, then stay, then deterministic relative axis order. Keep authoritative collisions.",
+  "labels": "H and D by surviving HP. X double knockout and T timeout. Title by clamped fractions, defender on ties.",
+  "score": "pool H/(H+D) over offsets, roles and ID orders in each build x rank x path. Average cells within each level. Average the three levels equally. No exclusion. Empty decisive cell blocks.",
+  "gates": {
+    "eachPanel": [
+      45,
+      55
+    ],
+    "eachLevel": [
+      40,
+      60
+    ],
+    "reviewCell": [
+      35,
+      65
+    ],
+    "minDecisive": 32,
+    "reviewRoleIdOrientationPP": 5,
+    "maxAdditionalDrawPP": 3,
+    "maxNewTimeout": 0,
+    "durationReviewPct": 20,
+    "simpleLossReviewPP": 5,
+    "maxOrdinaryPct": 25,
+    "reviewStrictPct": 10,
+    "reviewStandard": 343276,
+    "standardCI": 364336,
+    "classic": 203675,
+    "hostP95": 10,
+    "misses": 0
+  },
+  "exclusions": [],
+  "diagnostics": [
+    "center gaps 2,4,6,8,10 x mirror",
+    "wall corner vertical off-axis",
+    "Hunter Warden partial alternative tier and same-origin",
+    "partial and full 5x5",
+    "simple and mixed assignments both ways"
+  ],
+  "delay": "decision from completed t. Immutable command slot for t+delay. One command, no post-move recompute by player.",
+  "rehearsal": "selectors use an inclusive offset prefix. No locked selectors for policy selection."
+}
