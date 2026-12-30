@@ -3,6 +3,48 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
+  counter-careers:
+    if: github.ref == 'refs/heads/ci/wob-f062-c-counterplay'
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [2501,2502,2503,2504,2505,2506,2507,2508,2509,2510,2511,2512,2513,2514,2515,2516,2517,2518,2519,2520,2521,2522,2523,2524]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 84bee6e00a291fa92626d6467bda3034236cab23
+          path: .combat-b
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Paired development and frozen careers
+        env:
+          SEED: ${{ matrix.seed }}
+        run: |
+          mkdir careers
+          expected=6
+          if (( SEED <= 2508 )); then expected=8; fi
+          for seed in "$SEED" "$((SEED+100))"; do
+            node tests/counter/careers.mjs .combat-b "$seed" > "careers/B-$seed.jsonl" &
+            old=$!
+            node tests/counter/careers.mjs . "$seed" > "careers/C-$seed.jsonl"
+            wait "$old"
+            for build in B C; do
+              test "$(wc -l < "careers/$build-$seed.jsonl")" -eq "$expected"
+            done
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: counter-careers-${{ matrix.seed }}
+          path: careers/
+
   survival:
     strategy:
       fail-fast: false
@@ -371,7 +413,7 @@ jobs:
           retention-days: 14
 
   trails:
-    if: github.ref == 'refs/heads/ci/wob-f062-rune-combat-balance' || github.ref == 'refs/heads/ci/wob-f061-autonomous-survival' || github.ref == 'refs/heads/ci/wob-f06-r1-1-regional-clock-integrity' || github.ref == 'refs/heads/ci/wob-f06-r1-blight-save-integrity' || github.ref == 'refs/heads/ci/wob-f06-soul-rune-identities' || github.ref == 'refs/heads/ci/wob-f05-g21-stabilization' || github.ref == 'refs/heads/ci/wob-f05-g22-navigation' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/ci/wob-f051-soul-reinforcement' || github.ref == 'refs/heads/ci/wob-f0511-save-integrity' || github.ref == 'refs/heads/ci/wob-f0512-save-freshness' || github.ref == 'refs/heads/ci/wob-f0512-r1-save-confirmation' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
+    if: github.ref == 'refs/heads/ci/wob-f062-c-counterplay' || github.ref == 'refs/heads/ci/wob-f062-rune-combat-balance' || github.ref == 'refs/heads/ci/wob-f061-autonomous-survival' || github.ref == 'refs/heads/ci/wob-f06-r1-1-regional-clock-integrity' || github.ref == 'refs/heads/ci/wob-f06-r1-blight-save-integrity' || github.ref == 'refs/heads/ci/wob-f06-soul-rune-identities' || github.ref == 'refs/heads/ci/wob-f05-g21-stabilization' || github.ref == 'refs/heads/ci/wob-f05-g22-navigation' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/ci/wob-f051-soul-reinforcement' || github.ref == 'refs/heads/ci/wob-f0511-save-integrity' || github.ref == 'refs/heads/ci/wob-f0512-save-freshness' || github.ref == 'refs/heads/ci/wob-f0512-r1-save-confirmation' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
@@ -404,7 +446,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   navigation:
-    if: github.ref == 'refs/heads/ci/wob-f062-rune-combat-balance' || github.ref == 'refs/heads/ci/wob-f061-autonomous-survival' || github.ref == 'refs/heads/ci/wob-f06-r1-1-regional-clock-integrity' || github.ref == 'refs/heads/ci/wob-f06-r1-blight-save-integrity' || github.ref == 'refs/heads/ci/wob-f06-soul-rune-identities' || github.ref == 'refs/heads/ci/wob-f05-g22-navigation' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/ci/wob-f051-soul-reinforcement' || github.ref == 'refs/heads/ci/wob-f0511-save-integrity' || github.ref == 'refs/heads/ci/wob-f0512-save-freshness' || github.ref == 'refs/heads/ci/wob-f0512-r1-save-confirmation' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
+    if: github.ref == 'refs/heads/ci/wob-f062-c-counterplay' || github.ref == 'refs/heads/ci/wob-f062-rune-combat-balance' || github.ref == 'refs/heads/ci/wob-f061-autonomous-survival' || github.ref == 'refs/heads/ci/wob-f06-r1-1-regional-clock-integrity' || github.ref == 'refs/heads/ci/wob-f06-r1-blight-save-integrity' || github.ref == 'refs/heads/ci/wob-f06-soul-rune-identities' || github.ref == 'refs/heads/ci/wob-f05-g22-navigation' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/ci/wob-f051-soul-reinforcement' || github.ref == 'refs/heads/ci/wob-f0511-save-integrity' || github.ref == 'refs/heads/ci/wob-f0512-save-freshness' || github.ref == 'refs/heads/ci/wob-f0512-r1-save-confirmation' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -447,7 +489,7 @@ jobs:
           done
 
   boundary:
-    if: github.ref == 'refs/heads/ci/wob-f062-rune-combat-balance' || github.ref == 'refs/heads/ci/wob-f061-autonomous-survival' || github.ref == 'refs/heads/ci/wob-f06-r1-1-regional-clock-integrity' || github.ref == 'refs/heads/ci/wob-f06-r1-blight-save-integrity' || github.ref == 'refs/heads/ci/wob-f06-soul-rune-identities' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/ci/wob-f051-soul-reinforcement' || github.ref == 'refs/heads/ci/wob-f0511-save-integrity' || github.ref == 'refs/heads/ci/wob-f0512-save-freshness' || github.ref == 'refs/heads/ci/wob-f0512-r1-save-confirmation' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
+    if: github.ref == 'refs/heads/ci/wob-f062-c-counterplay' || github.ref == 'refs/heads/ci/wob-f062-rune-combat-balance' || github.ref == 'refs/heads/ci/wob-f061-autonomous-survival' || github.ref == 'refs/heads/ci/wob-f06-r1-1-regional-clock-integrity' || github.ref == 'refs/heads/ci/wob-f06-r1-blight-save-integrity' || github.ref == 'refs/heads/ci/wob-f06-soul-rune-identities' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/ci/wob-f051-soul-reinforcement' || github.ref == 'refs/heads/ci/wob-f0511-save-integrity' || github.ref == 'refs/heads/ci/wob-f0512-save-freshness' || github.ref == 'refs/heads/ci/wob-f0512-r1-save-confirmation' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -547,12 +589,15 @@ jobs:
           node tools/standard.mjs
           node --test tests/runes/*.test.mjs
           node --test tests/combat/*.test.mjs
+          node --test tests/counter/*.test.mjs
+          node tests/counter/starts.mjs
           node tests/runes/controls.mjs
           node tests/runes/conformance.mjs
       - name: Offline creation, skill aiming, forge and two connected profiles
         run: |
           node tests/runes/browser.mjs
           node tests/combat/browser.mjs
+          node tests/counter/practice-browser.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
