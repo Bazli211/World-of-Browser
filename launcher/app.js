@@ -8,7 +8,7 @@ let store,writer,room,port,host=false,timer,connection,dirty=false,saving,closin
 const error=s=>$('error').textContent=s||''
 const setProgress=s=>$('progress').textContent=s
 const storageProblem='Cannot open shared storage. Enable browser storage and use the same browser profile. Keep a portable backup.'
-$('build').textContent='C.2 · '+buildID.slice(0,7)
+$('build').textContent='Link · '+buildID.slice(0,7)
 function page(name){
  error('')
  $('lobby').hidden=name==='session'
@@ -40,10 +40,6 @@ $('solo').onclick=offline
 $('help').onclick=()=>page('guide')
 $('host').onclick=()=>page('create')
 $('join').onclick=()=>{host=false;setup()}
-function version(){
- if(!window.RTCPeerConnection||!window.CompressionStream||!window.DecompressionStream||!crypto?.randomUUID)
-   fail('Open this file in a recent Chrome or Edge browser. Messaging app previews cannot host a world.')
-}
 async function database(){
  version()
  if(!store)try{store=await openVault('wob-friends-1')}catch{fail(storageProblem)}
@@ -187,21 +183,31 @@ $('export').onclick=async()=>{
    $('connection').textContent='Backup requested · tick '+copy.tick
  }catch{warn('Cannot export this world. Keep the last verified save.',true)}
 }
+// A point walk is valid only while its movement sample still exists.
+function retireMotion(seat){
+ seat.last=-Infinity
+ seat.held=null
+ modules.walk.resetWalk(seat)
+}
 function unmount(){
  clearInterval(timer)
  port?.close();port=null
  $('play').replaceChildren()
- if(room)for(const seat of room.seats){seat.last=-Infinity;seat.held=null}
+ if(room)for(const seat of room.seats)retireMotion(seat)
+}
+function clearCodes(){
+ for(const id of ['incoming','outgoing','secret','user'])if($(id))$(id).value=''
 }
 function disconnect(){
  const old=connection
  connection=null
  if(old){
    clearTimeout(old.deadline)
+   clearTimeout(old.silence)
    old.pc.close()
  }
  online=false
- $('incoming').value=$('outgoing').value=$('secret').value=$('user').value=''
+ clearCodes()
 }
 async function end(discard=false){
  if(closing)return
@@ -233,6 +239,7 @@ window.addEventListener('beforeunload',e=>{
  if(dirty){e.preventDefault();e.returnValue=''}
 })
 document.addEventListener('visibilitychange',()=>{
+ if(document.hidden&&connection&&!online)connection.hidden=true
  if(document.hidden&&room&&dirty&&!closing)void checkpoint()
 })
 for(const back of document.querySelectorAll('.back'))back.onclick=()=>{
@@ -249,17 +256,36 @@ function mount(c){
  $('connection').textContent=host?'Rowan · Hosting':'Mira · Joined'
  $('keep').textContent=host?'':'Host keeps the save'
  $('warning').hidden=true
+ const labels={
+   READ:'The map message could not be assembled.',WORLD:'The world update was rejected.',
+   DRAW:'The view could not be drawn. Try the saved file in another current browser.',
+   LIVE:'View ready. Check that the tick increases.',
+   PAUSE:'The host has paused the simulation.',DENIED:'Seat refused. Get a new invite.',WAIT:'The reply timed out.',
+   PART:'Receiving a multi-part map…'
+ }
+ const note=s=>{$('probeLine').textContent=s}
+ note('OPEN · Starting the game panel…')
  const pair=new MessageChannel(),frame=document.createElement('iframe')
  frame.title='World of Browser · Shared world'
  frame.sandbox='allow-scripts'
+ let stageStarted=false
  port=pair.port1
  port.onmessage=({data})=>{
    if(connection!==c||!online||closing)return
+   if(Object.hasOwn(labels,data?.screenCheck)){
+     if(!host||!['LIVE','PART'].includes(data.screenCheck))note(data.screenCheck+' · '+labels[data.screenCheck])
+     return
+   }
+   if(!host&&!stageStarted){
+     if(data.body?.join!==undefined)note('JOIN · Waiting for the seat reply…')
+     else{stageStarted=true;note('MAP · Waiting for the first map…')}
+   }
    if(host)port.postMessage(exchange(room,0,data))
    else try{sendFrame(c.ch,data)}catch{lost(c)}
  }
  frame.onload=()=>{
    if(connection===c&&online){
+     note(host?'HOST · Waiting for Mira to request a seat…':'PANEL · Waiting for the game panel to start…')
      frame.contentWindow.postMessage('seat','*',[pair.port2])
      frame.focus()
    }
@@ -268,24 +294,26 @@ function mount(c){
  $('play').replaceChildren(frame)
  if(host){saved();timer=setInterval(step,100)}
 }
-function lost(c){
+function lost(c,why='CHANNEL'){
  if(connection!==c)return
  const wasLive=online
+ clearTimeout(c.silence)
+ if(!wasLive)linkReport(c,why)
  disconnect()
  if(wasLive){
    if(host){
-     room.seats[1].held=null
-     room.seats[1].last=-Infinity
+     retireMotion(room.seats[1])
      $('connection').textContent='Friend left · Still hosting'
      if(!room.pause)warn('Choose New invite to bring your friend back. The world keeps running.')
      // The local player can continue even after the data channel closes.
-     port.onmessage=({data})=>{if(room&&!closing)port.postMessage(exchange(room,0,data))}
+     $('probeLine').textContent='LEFT · Mira disconnected.'
+     port.onmessage=({data})=>{if(room&&!closing&&!data?.screenCheck)port.postMessage(exchange(room,0,data))}
    }else{
      unmount();page('home')
      error('Room disconnected. The host keeps the world. Ask for a new invite to join again.')
    }
  }else{
-   setProgress('Connection did not open. Check both windows and try a fresh invite. A restricted network may need a TURN relay.')
+   $('network').hidden=true
    $('again').hidden=false
    $('make').hidden=true
    $('send').hidden=$('receive').hidden=true
@@ -298,11 +326,10 @@ function attach(c,ch){
    if(connection!==c||online)return
    online=true
    clearTimeout(c.deadline)
-   $('incoming').value=$('outgoing').value=$('secret').value=$('user').value=''
+   clearCodes()
    mount(c)
  }
  ch.onclose=ch.onerror=()=>lost(c)
- if(ch.readyState==='open')ch.onopen()
  let since=0,count=0
  const accept=receiver(host?2048:280000,m=>{
    if(connection!==c||!online)return
@@ -311,39 +338,15 @@ function attach(c,ch){
    const now=performance.now()
    if(now-since>1000){since=now;count=0}
    if(++count>80)fail('Too many messages')
-   sendFrame(ch,exchange(room,1,m))
+   const answer=exchange(room,1,m)
+   sendFrame(ch,answer)
+   const label=answer.status!==200?'DENIED · Request declined.':m.body.join!==undefined?'SEAT · Seat sent, waiting for map request.':
+     m.body.rev>0?'ACK · Mira acknowledged a world update.':'SENT · Map sent, awaiting confirmation.'
+   if($('probeLine').textContent!==label)$('probeLine').textContent=label
  })
  ch.onmessage=e=>{try{accept(e.data)}catch{lost(c)}}
+ if(ch.readyState==='open')ch.onopen()
 }
-function explain(){
- const mode=$('route').value
- $('relay').hidden=mode!=='relay'
- $('explain').textContent=mode==='near'?'Stay on the same local network. No internet service is contacted.':
- mode==='away'?'Uses Cloudflare STUN to find a direct route. It sees your public address. Some networks need a relay.':
- 'Both players need temporary TURN access from a trusted provider. Only relay routes are used. Details stay out of the codes.'
-}
-$('route').onchange=explain
-function setup(){
- disconnect()
- page('connect')
- $('heading').textContent=host?'Invite a friend':'Join a friend'
- $('role').textContent=host?'You keep the save · Seed '+room.w.seed+' · Tick '+room.durable+'. Your friend opens the same launcher and chooses Join.':'Your friend keeps the save. Choose the same network option, then paste their code.'
- $('exitSetup').textContent=host?'← Keep saved world and leave':'← Home'
- $('route').value='near'
- $('network').disabled=false
- $('incoming').value=''
- $('send').hidden=$('again').hidden=true
- $('receive').hidden=host
- $('pasteLabel').textContent='1 · Paste their invite'
- $('connect').insertBefore($('receive'),$('make'))
- $('make').textContent=host?'Make invite':'Make reply'
- $('make').hidden=false
- $('make').disabled=false
- $('copy').textContent=host?'Copy invite':'Copy reply'
- setProgress('')
- explain()
-}
-$('again').onclick=setup
 $('copy').onclick=async()=>{
  const box=$('outgoing')
  box.select()
@@ -354,70 +357,3 @@ $('copy').onclick=async()=>{
    $('copy').textContent=document.execCommand('copy')?'Copied ✓':'Select the code and copy it manually'
  }
 }
-function timeout(c,ms){
- clearTimeout(c.deadline)
- c.deadline=setTimeout(()=>lost(c),ms)
-}
-async function begin(){
- version()
- const route=$('route').value
- const config=peerConfig(route,{urls:$('url').value.trim(),username:$('user').value,credential:$('secret').value})
- const c=connection={pc:new RTCPeerConnection(config),id:crypto.randomUUID(),route}
- const pc=c.pc
- $('network').disabled=true
- $('secret').value=$('user').value=''
- setProgress('Looking for a route…')
- pc.onconnectionstatechange=()=>{
-   if(connection!==c)return
-   if(['failed','closed'].includes(pc.connectionState))lost(c)
-   else if(pc.connectionState==='disconnected'){
-     $('connection').textContent='Connection interrupted…'
-     timeout(c,15000)
-   }else if(pc.connectionState==='connected'&&online){
-     clearTimeout(c.deadline)
-     $('connection').textContent=host?'Rowan · Hosting':'Mira · Joined'
-   }
- }
- try{
-   if(host)attach(c,pc.createDataChannel('Ash Camp'))
-   else{
-     const invite=await readCode(buildID,route,'offer',$('incoming').value)
-     if(connection!==c)return
-     c.id=invite.id
-     pc.ondatachannel=e=>attach(c,e.channel)
-     await pc.setRemoteDescription(invite.description)
-   }
-   const description=await gather(pc,host?await pc.createOffer():await pc.createAnswer())
-   const code=await makeCode(buildID,route,c.id,description)
-   if(connection!==c||online)return
-   $('outgoing').value=code
-   $('send').hidden=false
-   $('copyLabel').textContent=host?'1 · Send your invite privately':'2 · Send this reply back privately'
-   $('receive').hidden=!host
-   $('incoming').value=''
-   $('again').hidden=false
-   $('make').hidden=!host
-   if(host){
-     $('finish').before($('receive'),$('make'))
-     $('pasteLabel').textContent='2 · Paste their reply'
-     $('make').textContent='Connect'
-   }
-   setProgress(host?'Keep this tab open until your friend replies.':'Keep this tab open. The game starts when the host connects.')
-   timeout(c,300000)
- }catch(e){
-   if(connection!==c)return
-   setup()
-   throw e
- }
-}
-async function finish(c){
- const answer=await readCode(buildID,c.route,'answer',$('incoming').value,c.id)
- if(c!==connection)return
- await c.pc.setRemoteDescription(answer.description)
- if(c!==connection||online)return
- $('incoming').value=''
- $('make').hidden=$('receive').hidden=$('send').hidden=true
- setProgress('Connecting… Both friends should keep this window open.')
- timeout(c,25000)
-}
-$('make').onclick=e=>busy(e.currentTarget,()=>connection?finish(connection):begin())

@@ -244,6 +244,7 @@ window.onkeyup=e=>{if(dir===directions[e.key.toLowerCase()])dir=null;if(e.key===
 window.onblur=clearMotion
 document.onvisibilitychange=clearMotion
 window.onresize=draw
+function reportStage(){}
 async function send(data){
   const timer=new AbortController(),cancel=setTimeout(()=>timer.abort(),3000)
   try{
@@ -281,14 +282,20 @@ async function poll(){
     const raw=await send({binding,control:controller,rev:sync?0:state.rev,cursor:state?.cursor??0,
       part:cache.transfer?.part??'',index:cache.transfer?.items.length??0,
       input:active()?{n:++number,ctx:state.view.ctx,a,...(a.goal&&['wob-coop-6','wob-coop-7'].includes(protocol)&&!state.view.area.arena?{walk:walkNumber}:{})}:null,order:active()?head??null:null})
+    let phase='READ'
     try{
       const m=assemble(cache,raw,binding,performance.now())
       if(m){
+        phase='WORLD'
         const next=apply(state,m,binding)
-        if(next!==state)render(next)
+        phase='DRAW'
+        if(next!==state){
+          render(next)
+          reportStage(active()?'LIVE':'PAUSE')
+        }
         sync=false
-      }else{resync();delay=0}
-    }catch{cache={};sync=true;resync()}
+      }else{reportStage('PART');resync();delay=0}
+    }catch{reportStage(phase);cache={};sync=true;resync()}
   }catch{
     if(!stopped){joining=true;disable('Reconnecting…');delay=1000}
   }finally{if(!stopped)setTimeout(poll,delay)}

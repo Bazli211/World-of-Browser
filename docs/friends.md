@@ -29,3 +29,9 @@ Next time, the host chooses **Continue a world** and the latest saved copy, then
 Use the same build on both computers. The guest gets the ordinary second-seat game view. Treat a modded host like any other private game run by a friend. Source is MIT licensed. Keep the license with copies. For developers, Node 24 can regenerate Friends.html with `node launcher/build.mjs`. Run `node --test tests/friends/launcher.test.mjs` and, on a desktop with Chrome installed, `node tests/friends/browser.mjs`. The separate CI relay fixture is for testing only.
 
 Network references include [Cloudflare STUN and TURN](https://developers.cloudflare.com/realtime/turn/) and [WebRTC TURN](https://webrtc.org/getting-started/turn-server).
+
+## If a direct connection fails
+
+**Test this browser** tries two peers on one device. A pass cannot test a second device's network. A local timeout does not prevent trying a [private room link](rooms.md) on a configured site. That edition exchanges encrypted messages through a WebSocket and needs no WebRTC, invite reply or game installation. The two editions use different invitations.
+
+A connection report separates time since code creation from time since the host accepted the reply. The three counts describe local, public and relay candidates. A zero in the last position means no relay candidate was available. The report cannot identify a firewall rule or prove a tab switch caused failure. Share only the report, never your invitation or a relay credential.

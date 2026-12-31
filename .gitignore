@@ -15,3 +15,8 @@ desktop/out/
 /.wob-runes/
 /Friends.html
 /friends-proof/
+/rooms/game.txt
+
+.wrangler/
+.dev.vars*
+.env*

@@ -13,11 +13,12 @@
 <div class="panel">
 <section id="home">
 <small>RUNESCRIPT &nbsp; / &nbsp; TWO PLAYERS</small>
-<h2>Gather your party</h2>
-<p>Learn a spell, hunt together and meet at Ash Camp. The host keeps the save.</p>
+<h2>Check your game</h2>
+<p>Explore together, learn a spell and meet at Ash Camp. The host keeps the save.</p>
 <button id="host" class="choice main"><span>Host a world<em>Start fresh as Rowan</em></span><i>↗</i></button>
 <button id="join" class="choice"><span>Join a friend<em>Bring an invite and play as Mira</em></span><i>↗</i></button>
 <button id="resume" class="choice"><span>Continue a world<em>Host again or open a backup</em></span><i>→</i></button>
+<div id="optional"><button id="loop" class="link">Test this browser</button><p class="fine" id="result" role="status"></p></div>
 <button class="link solo" id="solo">Play solo offline &nbsp; →</button>
 </section>
 <section id="create" hidden>
@@ -44,9 +45,9 @@
 <h2 id="heading">Invite a friend</h2>
 <p id="role"></p>
 <fieldset id="network">
-<label>Where are you playing?<select id="route">
-<option value="near">Same Wi-Fi · local only</option>
-<option value="away">Different Wi-Fi · internet</option>
+<label>Connection method · match on both devices<select id="route">
+<option value="near">Local only · no internet</option>
+<option value="away">Direct + Cloudflare STUN</option>
 <option value="relay">Private TURN relay · advanced</option>
 </select></label>
 <p class="fine" id="explain"></p>
@@ -65,17 +66,21 @@
 </div>
 <div id="finish"></div>
 <p id="progress" role="status"></p>
+<div id="summary" hidden><div style="padding:14px;border:1px solid #43766a;border-radius:12px;background:#0b1e1d"><small>CONNECTION REPORT</small>
+<p id="trace" style="margin:6px 0;color:var(--teal);overflow-wrap:anywhere;font:14px/1.6 monospace;user-select:all"></p>
+<div class="fine">Counts show local / public / relay routes. No addresses or codes included.</div>
+<button id="copyTrace" class="wide">Copy connection report</button></div></div>
 <button id="again" hidden class="link">Start a new connection</button>
 <p class="fine">Use a private chat with someone you trust. Codes can contain network addresses. Keep both tabs open.</p>
 </section>
 <section id="guide" hidden>
 <button class="back link">← Home</button><h2>Two friends, one world</h2>
-<ol><li>Open matching copies of this file in recent Chrome or Edge. Pick the same network option on both devices.</li>
+<ol><li>Use matching copies in an updated browser. The local test is optional. Pick the same network option on both devices.</li>
 <li>One of you chooses <b>Host</b>. Copy the invite into a private chat.</li>
 <li>Your friend chooses <b>Join</b>, pastes the invite and sends the reply back. The host pastes it and chooses <b>Connect</b>.</li>
 <li>Tap a creature or hold Space. Press K for the Rune tree. Try Focus or Brand, then travel to Basin and look for Ash Camp.</li></ol>
 <p>Keep the host tab active. Time runs in menus. Use <b>Save &amp; close</b> and share fresh codes next time.</p>
-<p class="fine">For different networks, try internet mode. Some routers require a TURN relay. Never forward ports. Solo play and local mode use no outside service.</p>
+<p class="fine">For a hotspot or separate networks, try Direct + Cloudflare STUN. Some routers require a TURN relay. Never forward ports. Solo play and local mode use no outside service.</p>
 </section>
 <p id="error" role="alert"></p>
 </div></div>
@@ -86,6 +91,7 @@
 <button id="inviteAgain">New invite</button><button id="export">Export backup</button>
 <button class="main" id="end">Save &amp; close</button></nav>
 <div id="warning" hidden role="alert"><span id="reason"></span> <button id="retrySave">Retry save</button> <button id="quit" hidden>Leave without saving</button></div>
+<div id="probeLine" style="padding:6px 3vw;color:#ffe0a8;background:#193330;font:14px/1.45 system-ui;overflow-wrap:anywhere"></div>
 <div id="play"></div>
 </div>
 <noscript>Open this file in a browser with JavaScript enabled.</noscript>
