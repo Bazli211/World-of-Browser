@@ -35,6 +35,7 @@ jobs:
           path: friends-proof/
           if-no-files-found: ignore
   counter-careers:
+    needs: private-rooms
     if: github.ref == 'refs/heads/ci/wob-f062-c3-friends-connect' || github.ref == 'refs/heads/ci/wob-f062-c2-friends-launcher' || github.ref == 'refs/heads/ci/wob-f062-c1-gameplay-coop' || github.ref == 'refs/heads/ci/wob-f062-c-counterplay'
     strategy:
       fail-fast: false
@@ -77,6 +78,7 @@ jobs:
           path: careers/
 
   survival:
+    needs: private-rooms
     strategy:
       fail-fast: false
       matrix:
@@ -243,6 +245,7 @@ jobs:
       - name: Upgrade, buy, restart and roll back in offline Chrome
         run: node tests/forge/browser.mjs
   hunting:
+    needs: private-rooms
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
@@ -444,6 +447,7 @@ jobs:
           retention-days: 14
 
   trails:
+    needs: private-rooms
     if: github.ref == 'refs/heads/ci/wob-f062-c3-friends-connect' || github.ref == 'refs/heads/ci/wob-f062-c2-friends-launcher' || github.ref == 'refs/heads/ci/wob-f062-c1-gameplay-coop' || github.ref == 'refs/heads/ci/wob-f062-c-counterplay' || github.ref == 'refs/heads/ci/wob-f062-rune-combat-balance' || github.ref == 'refs/heads/ci/wob-f061-autonomous-survival' || github.ref == 'refs/heads/ci/wob-f06-r1-1-regional-clock-integrity' || github.ref == 'refs/heads/ci/wob-f06-r1-blight-save-integrity' || github.ref == 'refs/heads/ci/wob-f06-soul-rune-identities' || github.ref == 'refs/heads/ci/wob-f05-g21-stabilization' || github.ref == 'refs/heads/ci/wob-f05-g22-navigation' || github.ref == 'refs/heads/ci/wob-f05-g23-boundary-navigation' || github.ref == 'refs/heads/ci/wob-f05-g24-small-map-navigation' || github.ref == 'refs/heads/ci/wob-f05-g25-hosted-navigation-recovery' || github.ref == 'refs/heads/ci/wob-f05-g251-navigation-progress' || github.ref == 'refs/heads/ci/wob-f051-soul-reinforcement' || github.ref == 'refs/heads/ci/wob-f0511-save-integrity' || github.ref == 'refs/heads/ci/wob-f0512-save-freshness' || github.ref == 'refs/heads/ci/wob-f0512-r1-save-confirmation' || github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
     runs-on: ubuntu-24.04
     timeout-minutes: 35
@@ -638,6 +642,7 @@ jobs:
           path: rune-images/
 
   fieldwork:
+    needs: private-rooms
     strategy:
       fail-fast: false
       matrix:
